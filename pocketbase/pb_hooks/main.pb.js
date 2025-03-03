@@ -34,20 +34,23 @@ onRecordsListRequest((e) => {
 
 
 onRecordCreateRequest((e) => {
-    var name = e.record.get("name")
-    var email = e.record.get("email")
-    var telefon = e.record.get("telefon")
-    var strasse = e.record.get("strasse")
-    var hausnummer = e.record.get("hausnummer")
-    var anzahl = e.record.get("anzahl")
-    var kommentar = e.record.get("kommentar")
-    var angebot = e.record.get("angebot")
+    const data = {
+        name: e.record.get("name"),
+        email: e.record.get("email"),
+        telefon: e.record.get("telefon"),
+        strasse: e.record.get("strasse"),
+        hausnummer: e.record.get("hausnummer"),
+        anzahl: e.record.get("anzahl"),
+        kommentar: e.record.get("kommentar"),
+        angebot: e.record.get("angebot"),
+        token: null
+    }
     
     const config = require(`${__hooks}/config.js`)
     const utils = require(`${__hooks}/utils.js`)
 
-    if (strasse && hausnummer) {
-        const geoJson = utils.geocodeAddress(strasse, hausnummer, config.event_plz, config.event_ort, config.event_land, config.google_maps_api_key);
+    if (data.strasse && data.hausnummer) {
+        const geoJson = utils.geocodeAddress(data.strasse, data.hausnummer, config.event_plz, config.event_ort, config.event_land, config.google_maps_api_key);
         if (geoJson) {
             console.log("setting koordinaten to " + geoJson);
             e.record.set("koordinaten", geoJson);
@@ -56,9 +59,15 @@ onRecordCreateRequest((e) => {
 
     e.next()
     
-    var token = e.record.get("token")
+    data.token = e.record.get("token")
+    data.id = e.record.get("id")
 
     console.log("sending mail to " + config.mail_recipient);
+    
+    const html = $template.loadFiles(
+        `${__hooks}/templates/${config.mail_new_entry_body_template}`
+    ).render({config: config, entry: data})
+
 
     const message = new MailerMessage({
         from: {
@@ -67,7 +76,7 @@ onRecordCreateRequest((e) => {
         },
         to:      [{address: config.mail_recipient}],
         subject: config.mail_new_entry_subject,
-        html:    config.mail_new_entry_subject +
+        html:    html /*config.mail_new_entry_subject +
             `Name: ${name}<br/>
             Email: ${email}<br/>
             Telefon: ${telefon}<br/>
@@ -75,7 +84,7 @@ onRecordCreateRequest((e) => {
             Angebot: ${angebot}<br/>
             Kommentar: ${kommentar}<br/>
             <a href="${config.pocketbase_uri}/reject/${e.record.get('id')}?token=${token}">ABLEHNEN</a>&nbsp;&nbsp;&nbsp;
-            <a href="${config.pocketbase_uri}/accept/${e.record.get('id')}?token=${token}">AKZEPTIEREN</a>`
+            <a href="${config.pocketbase_uri}/accept/${e.record.get('id')}?token=${token}">AKZEPTIEREN</a>`*/
         // bcc, cc and custom headers are also supported...
     });
 

@@ -45,6 +45,10 @@ module.exports = {
         if (email) {
             console.log("send Bestätigungsmail an " + email);
 
+            const html = $template.loadFiles(
+                `${__hooks}/templates/${config.confirmation_body_template}`
+            ).render()
+
             const message = new MailerMessage({
                 from: {
                     address: $app.settings().meta.senderAddress,
@@ -53,7 +57,8 @@ module.exports = {
                 to:     [{address: email}],
                 bcc:    [{address: $app.settings().meta.senderAddress}],
                 subject: config.confirmation_subject,
-                html:    config.confirmation_body
+                //html:    config.confirmation_body
+                html: html
             });
             console.log("sending NOW")
             $app.newMailClient().send(message);

@@ -18,9 +18,9 @@ module.exports = {
     /** Daten zur Infomail, die nach Eintragung eines neuen Stands an den Admin geht */
     mail_recipient: "your@mail.com",
     mail_new_entry_subject: "Neuer Eintrag",
-    mail_new_entry_body: "Ein neuer Eintrag wurde hinzugefügt. Hier sind die Daten:",
+    mail_new_entry_body_template: "Email-NeuerEintrag.html",
     
     /** Daten zu Bestätigungsmail, die Teilnehmer*innen nach Verifizierung durch den Admin erhalten */
     confirmation_subject: "Teilnahme bestätigt",
-    confirmation_body: `Deine Teilnahme wurde <b>bestätigt</b>`
+    confirmation_body_template: `Email-Teilnahmebestaetigung.html`,
 }
