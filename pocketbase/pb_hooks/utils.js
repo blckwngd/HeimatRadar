@@ -57,7 +57,6 @@ module.exports = {
                 to:     [{address: email}],
                 bcc:    [{address: $app.settings().meta.senderAddress}],
                 subject: config.confirmation_subject,
-                //html:    config.confirmation_body
                 html: html
             });
             console.log("sending NOW")
@@ -66,5 +65,24 @@ module.exports = {
             console.log("Keine Mailadresse angegeben - Bestätigungsmail wird nicht versendet.")
         }
         return true;
+    },
+
+    i18n: (language) => {
+        
+        let fsys, file, content;
+        try {
+            console.log(1)
+            fsys = $app.newFilesystem();
+            console.log(2)
+            console.log(`${__hooks}/i18n/${language}.json`)
+            //file = fsys.getFile(`${__hooks}\\i18n\\${language}.json`)
+            file = $filesystem.fileFromPath(`${__hooks}\\i18n\\${language}.json`)
+            console.log(3)
+        } finally {
+            //file?.close();
+            fsys?.close();
+        }
+        return JSON.parse(toString(file))
     }
+
 }

@@ -76,15 +76,7 @@ onRecordCreateRequest((e) => {
         },
         to:      [{address: config.mail_recipient}],
         subject: config.mail_new_entry_subject,
-        html:    html /*config.mail_new_entry_subject +
-            `Name: ${name}<br/>
-            Email: ${email}<br/>
-            Telefon: ${telefon}<br/>
-            Adresse: ${strasse} ${hausnummer}<br/>
-            Angebot: ${angebot}<br/>
-            Kommentar: ${kommentar}<br/>
-            <a href="${config.pocketbase_uri}/reject/${e.record.get('id')}?token=${token}">ABLEHNEN</a>&nbsp;&nbsp;&nbsp;
-            <a href="${config.pocketbase_uri}/accept/${e.record.get('id')}?token=${token}">AKZEPTIEREN</a>`*/
+        html:    html
         // bcc, cc and custom headers are also supported...
     });
 
@@ -170,4 +162,27 @@ routerAdd("GET", "/accept/{id}", (e) => {
         return e.json(401, { "message": "Nicht authorisiert" })
     }
 
+})
+
+/** serve static files */
+routerAdd("GET", "/{path...}", $apis.static($os.dirFS(`${__hooks}/static`), false))
+
+/** Page: registrierung */
+routerAdd("get", "/registrierung", (e) => {
+
+    const config = require(`${__hooks}/config.js`)
+    const utils = require(`${__hooks}/utils.js`)
+
+    const i18n = utils.i18n("de")
+
+    console.log(i18n)
+
+    const html = $template.loadFiles(
+        `${__hooks}/views/registrierung.html`
+    ).render({
+        "config": config,
+        "i18n": i18n
+    })
+
+    return e.html(200, html)
 })
