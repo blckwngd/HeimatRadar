@@ -75,14 +75,16 @@ module.exports = {
             fsys = $app.newFilesystem();
             console.log(2)
             console.log(`${__hooks}/i18n/${language}.json`)
-            //file = fsys.getFile(`${__hooks}\\i18n\\${language}.json`)
-            file = $filesystem.fileFromPath(`${__hooks}\\i18n\\${language}.json`)
+            //file = fsys.getFile(`G:/WORKSPACE/HeimatRadar/pocketbase/pb_hooks/i18n/de.json`)
+            //file = $filesystem.fileFromPath(`${__hooks}\\i18n\\${language}.json`)
             console.log(3)
+            content = toString(file.reader)
+            console.log(content)
         } finally {
             //file?.close();
             fsys?.close();
         }
-        return JSON.parse(toString(file))
+        return JSON.parse(toString(file.reader))
     }
 
 }

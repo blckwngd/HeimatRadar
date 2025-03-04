@@ -173,9 +173,10 @@ routerAdd("get", "/registrierung", (e) => {
     const config = require(`${__hooks}/config.js`)
     const utils = require(`${__hooks}/utils.js`)
 
-    const i18n = utils.i18n("de")
+    const i18n = require(`${__hooks}/i18n/de.json`) //utils.i18n("de")
 
-    console.log(i18n)
+    console.log("i18n:")
+    console.log(i18n.reg.bezeichnung)
 
     const html = $template.loadFiles(
         `${__hooks}/views/registrierung.html`
