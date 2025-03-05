@@ -1,20 +1,7 @@
 <?php
 
-  /** MYSQL Zugangsdaten */
-  define("MYSQL_USER", "");
-  define("MYSQL_PASS", "");
-  
-  /** MYSQL Server Adresse und Port*/
-  define("MYSQL_HOST", "localhost");
-  define("MYSQL_PORT", 3306);
-
-  /** MYSQL Datenbank und Tabelle */
-  define("MYSQL_DB", "test");
-  define("MYSQL_TABLE", "heimatradar");
-
-  /** Benutzername und Passwort für administrative Arbeiten */
-  define("ADMIN_USER", "admin");
-  define("ADMIN_PASS", "");
+  /** Verbindungs-URL zu Backend-Server (Pocketbase) */
+  define("POCKETBASE_URI", "http://127.0.0.1:8090");
 
   /** Setze hier eine sichere, lange Zeichenkette, mit der API-Anfragen authentifiziert werden.  */
   define("API_SECRET", "");
