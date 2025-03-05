@@ -165,24 +165,31 @@ routerAdd("GET", "/accept/{id}", (e) => {
 })
 
 /** serve static files */
-routerAdd("GET", "/{path...}", $apis.static($os.dirFS(`${__hooks}/static`), false))
+routerAdd("GET", "/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
 
 /** Page: registrierung */
-routerAdd("get", "/registrierung", (e) => {
+/*routerAdd("GET", "/registrierung", (e) => {
+    e.redirect(307, "/l/de/registrierung")
+})
+routerAdd("GET", "/l/{lang}/registrierung", (e) => {*/
+routerAdd("GET", "/registrierung", (e) => {
 
     const config = require(`${__hooks}/config.js`)
     const utils = require(`${__hooks}/utils.js`)
+    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
 
-    const i18n = require(`${__hooks}/i18n/de.json`) //utils.i18n("de")
-
-    console.log("i18n:")
-    console.log(i18n.reg.bezeichnung)
+    console.log(`language: ${language}`)
+    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
 
     const html = $template.loadFiles(
-        `${__hooks}/views/registrierung.html`
+        `${__hooks}/views/registrierung.html`,
+        `${__hooks}/views/header.html`
     ).render({
         "config": config,
-        "i18n": i18n
+        "i18n": i18n,
+        "active": "registrierung",
+        "isLoggedIn": false,
+        "selectedLanguage": language
     })
 
     return e.html(200, html)
