@@ -68,23 +68,18 @@ module.exports = {
     },
 
     i18n: (language) => {
-        
-        let fsys, file, content;
-        try {
-            console.log(1)
-            fsys = $app.newFilesystem();
-            console.log(2)
-            console.log(`${__hooks}/i18n/${language}.json`)
-            //file = fsys.getFile(`G:/WORKSPACE/HeimatRadar/pocketbase/pb_hooks/i18n/de.json`)
-            //file = $filesystem.fileFromPath(`${__hooks}\\i18n\\${language}.json`)
-            console.log(3)
-            content = toString(file.reader)
-            console.log(content)
-        } finally {
-            //file?.close();
-            fsys?.close();
+        // todo: lade i18n file entsprechend der gewählten Sprache.
+        // Stelle sicher, dass keine Manipulation des Dateipfads möglich ist!
+    },
+
+    checkLanguage: (requestedLanguage, availableLanguages) => {
+        let keys = Object.keys(availableLanguages)
+        if (keys.includes(requestedLanguage)) {
+            return requestedLanguage
+        } else {
+            // TODO: maybe make this configurable in config.js
+            return "de"
         }
-        return JSON.parse(toString(file.reader))
     }
 
 }

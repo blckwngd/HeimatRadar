@@ -3,6 +3,12 @@ module.exports = {
     /** Google Maps API Key (für Geocoding) */
     google_maps_api_key: "DEIN_KEY_HIER",
     
+    /** Liste der verfügbaren Sprachen */
+    languages: {
+        de: "Deutsch",
+        en: "Englisch"
+    },
+    
     /** Basis-URL der Pocketbase-Instanz für HeimatRadar */
     pocketbase_uri: "http://127.0.0.1:8090",
 
