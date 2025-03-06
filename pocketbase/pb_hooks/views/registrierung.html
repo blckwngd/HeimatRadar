@@ -3,10 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <script type="text/javascript" language="javascript">
-      const POCKETBASE_URI = "<?= POCKETBASE_URI ?>";
-    </script>
     
     <!-- PicoCSS | https://picocss.com/ -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
@@ -17,6 +13,9 @@
     <!-- HeimatRadar -->
     <link href='/inc/heimatradar/heimatradar.css' rel='stylesheet' />
     <script src='/inc/heimatradar/heimatradar.js'></script>
+    <script type="text/javascript" language="javascript">
+      const pb = new PocketBase({{.config.pocketbase_uri}})
+    </script>
   
     <!--<title data-i18n="reg.titel">{{.i18n.title}}</title>-->
     <title>{{.i18n.reg.titel}}</title>
@@ -281,7 +280,7 @@
         
         btn.ariaBusy = false;
 
-        window.location.href="registrierung-done.php";
+        window.location.href="/registriert";
         
     } catch (error) {
         console.error('Fehler beim Eintragen:', error);
