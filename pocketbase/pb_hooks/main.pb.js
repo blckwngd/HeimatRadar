@@ -195,6 +195,7 @@ routerAdd("GET", "/registrierung", (e) => {
     return e.html(200, html)
 })
 
+/** Page: registriert */
 routerAdd("GET", "/registriert", (e) => {
 
     const config = require(`${__hooks}/config.js`)
@@ -211,6 +212,29 @@ routerAdd("GET", "/registriert", (e) => {
         "active": "registrierung",
         "isLoggedIn": false,
         "selectedLanguage": language
+    })
+
+    return e.html(200, html)
+})
+
+/** Page: karte */
+routerAdd("GET", "/karte", (e) => {
+
+    const config = require(`${__hooks}/config.js`)
+    const utils = require(`${__hooks}/utils.js`)
+    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
+    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
+
+    const html = $template.loadFiles(
+        `${__hooks}/views/karte.html`,
+        `${__hooks}/views/header.html`
+    ).render({
+        "config": config,
+        "i18n": i18n,
+        "active": "karte",
+        "isLoggedIn": false,
+        "selectedLanguage": language,
+        "printView": false
     })
 
     return e.html(200, html)
