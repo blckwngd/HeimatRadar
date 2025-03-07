@@ -15,20 +15,19 @@
     <li><a href="karte?l={{.selectedLanguage}}" class='{{if eq .active "karte"}}primary{{else}}secondary{{end}}' data-i18n="karte.bezeichnung">{{.i18n.karte.bezeichnung}}</a></li>
     <li><a href="registrierung?l={{.selectedLanguage}}" class='{{if eq .active "registrierung"}}primary{{else}}secondary{{end}}' data-i18n="reg.bezeichnung">{{.i18n.reg.bezeichnung}}</a></li>
   </ul>
-  
   <ul role="menuitem">
     <li>
         <select class="form-select" id="languageSelect">
           {{range $key, $lang := .config.languages}}
-            <option value="{{$key}}">{{$lang}}</option>
+            <option value="{{$key}}"{{if eq $.selectedLanguage $key}} selected{{end}}>{{$lang}}</option>
           {{end}}
         </select>
     </li>
     <li>
         {{if .isLoggedIn}}
-            <a href="logout.php" class="<?= active('login.php') ?>" data-i18n="logout">{{.i18n.logout}}</a></li>
+            <a href="/logout" class='{{if eq .active "login"}}active{{end}}' data-i18n="logout">{{.i18n.logout}}</a></li>
         {{else}}
-            <a href="login.php" class="<?= active('login.php') ?>" data-i18n="login.bezeichnung">{{.i18n.login.bezeichnung}}</a></li>
+            <a href="/login" class='{{if eq .active "login"}}active{{end}}' data-i18n="login.bezeichnung">{{.i18n.login.bezeichnung}}</a></li>
         {{end}}
     </li>
   </ul>
