@@ -44,6 +44,10 @@ async function updateTable(staende, isPrintView) {
   // if (typeof staende[0] != "object") // nur ein Element, kein Array
   if (!Array.isArray(staende)) // nur ein Element, kein Array
     staende = [staende];
+  if (staende.length == 0) {
+    console.log("empty")
+    return
+  }
   for (var i in staende) {
     var stand = staende[i];
     numStaende += parseInt(stand.anzahl) || 0;
@@ -130,8 +134,14 @@ async function updateTable(staende, isPrintView) {
 }
 
 async function updateMap(map, staende, isPrintView) {
+  console.log("Staende")
+  console.log(staende)
   if (typeof staende[0] != "object") // nur ein Element, kein Array
     staende = [staende];
+  if (staende.length == 0) {
+    console.log("empty")
+    return
+  }
   for (var i in staende) {
     var stand = staende[i];
     var found = false;
@@ -152,7 +162,10 @@ async function updateMap(map, staende, isPrintView) {
         }
     });
     if (!found) {
-      var marker = L.marker([stand.lat, stand.lon], {icon:myMarker, title:`${stand.strasse}: ${stand.angebot}`});
+      //var marker = L.marker([stand.lat, stand.lon], {icon:myMarker, title:`${stand.strasse}: ${stand.angebot}`});
+      console.log("stand");
+      console.log(stand);
+      var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse}: ${stand.angebot}`});
       marker.dbId = stand.id;
       marker.dbStrasse = stand.strasse;
       marker.dbAngebot = stand.angebot;
@@ -173,8 +186,9 @@ async function updateData(map, isPrintView) {
   staende0 = staende;
 }
 
-function initHeimatRadar(isPrintView) {
-  map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView([50.45, 7.543], 15);
+function initHeimatRadar(isPrintView, initialCoords, initialZoom) {
+
+  map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(initialCoords, initialZoom);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
@@ -187,7 +201,11 @@ function initHeimatRadar(isPrintView) {
   }
   
   // fetch a paginated records list
-  const resultList = pb.collection('staende').getList(1, 500,).then((e) => {console.log("THEN!", e);});
+  const resultList = pb.collection('staende').getList(1, 500,).then((e) => {
+    console.log("THEN!", e);
+    updateMap(map, e.items, isPrintView)
+    updateTable(e.items, isPrintView)
+  });
 
   updateMap(map, staende0, isPrintView)
   updateTable(staende0, isPrintView)

@@ -21,6 +21,10 @@ module.exports = {
     /** Land der Veranstaltung */
     event_land: "Deutschland",
 
+    /** Start-Ausschnitt der Karte */
+    initial_coords: [50.45, 7.543],
+    initial_zoom: 15,
+
     /** Daten zur Infomail, die nach Eintragung eines neuen Stands an den Admin geht */
     mail_recipient: "your@mail.com",
     mail_new_entry_subject: "Neuer Eintrag",
