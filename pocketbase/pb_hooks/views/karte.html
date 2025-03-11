@@ -7,7 +7,8 @@
     
     
     <!-- PicoCSS | https://picocss.com/ -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <!--<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">-->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
 
     <!-- LeafletJS | https://leafletjs.com/ -->  
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.8.0/dist/leaflet.css" integrity="sha512-hoalWLoI8r4UszCkZ5kL8vayOGVae1oxXe/2A4AO6J9+580uKHDO3JdHb7NzwwzK5xr/Fs0W40kiNHxM9vyTtQ==" crossorigin="" />
@@ -49,14 +50,26 @@
 
       var staende0 = [];
 
-      window.onload = () => { initHeimatRadar({{.isPrintView}}, {{.config.initial_coords}}, {{.config.initial_zoom}}) };
+      window.onload = () => {
+        initHeimatRadar({
+          isPrintView: {{.isPrintView}},
+          initialCoords: {{.config.initial_coords}},
+          initialZoom: {{.config.initial_zoom}},
+          eventPlz: {{.config.event_plz}},
+          eventCity: {{.config.event_ort}},
+          eventCountry: {{.config.eventCountry}},
+          isLoggedIn: {{.isLoggedIn}},
+          selectedLanguage: {{.selectedLanguage}}
+        })
+      };
     </script>
 
   </head>
   <body>
 
-      <main class="container">
-        
+    <main class="container" style="padding-block-end: 21px; padding-block-start: 21px;">  
+    <section class="pico">
+
         {{if not .isPrintView}}
           {{template "header" .}}
         {{end}}
@@ -69,40 +82,50 @@
 
       <div id="summary"></div><br/>
 
+    </main>
+    </section>
+
+    <section>
     <div id="map"></div>
     {{if .isPrintView}}<div id="qr"><img src="/qrcode_karte.png"></div>{{end}}
+    </section>
     
-    
-    <div class="container mt-5">
-      
-      {{if .isPrintView}}
-        <br/><i>Tipp: Um die Tabelle zu durchsuchen, nutzen Sie die Suchfunktion Ihres Browsers</i>
-      {{end}}
+    <section class="pico">&nbsp;</section>
+    <section class="pico">
+      <div class="container mt-5">
+        
+        {{if .isPrintView}}
+          <br/><i>Tipp: Um die Tabelle zu durchsuchen, nutzen Sie die Suchfunktion Ihres Browsers</i>
+        {{end}}
 
-      <div id="table">
-        <table>
-          <thead>
-            <tr>
-              {{if and .isLoggedIn not .isPrintView}}
-              <th data-i18n="reg.inputName_label">{{.i18n.reg.inputName_label}}</th>
-              <th data-i18n="reg.inputEmail_label">{{.i18n.reg.inputEmail_label}}</th>
-              <th data-i18n="reg.inputPhone_label">{{.i18n.reg.inputPhone_label}}</th>
-              {{end}}
-              <th style="width:170pt;" data-i18n="reg.inputStrasse_label">{{.i18n.reg.inputStrasse_label}}</th>
-              <th style="width:80px;"><center><small data-i18n="reg.inputAnzahl_label">{{.i18n.reg.inputAnzahl_label}}</small></center></th>
-              <th data-i18n="reg.inputAngebot_label">{{.i18n.reg.inputAngebot_label}}</th>
+        <div id="table">
+          <table class="striped">
+            <thead>
+              <tr>
+                {{if and .isLoggedIn not .isPrintView}}
+                <th scope="col" data-i18n="reg.inputName_label">{{.i18n.reg.inputName_label}}</th>
+                <th data-i18n="reg.inputEmail_label">{{.i18n.reg.inputEmail_label}}</th>
+                <th data-i18n="reg.inputPhone_label">{{.i18n.reg.inputPhone_label}}</th>
+                {{end}}
+                <th style="width:170pt;" data-i18n="reg.inputStrasse_label">{{.i18n.reg.inputStrasse_label}}</th>
+                <th style="width:80px;"><center><small data-i18n="reg.inputAnzahl_label">{{.i18n.reg.inputAnzahl_label}}</small></center></th>
+                <th data-i18n="reg.inputAngebot_label">{{.i18n.reg.inputAngebot_label}}</th>
 
-              {{if and .isLoggedIn not .isPrintView}}
-              <th data-i18n="reg.inputKommentar_label">{{.i18n.reg.inputKommentar_label}}</th>
-              <th data-i18n="karte.inputAktionen_label">{{.i18n.reg.inputAktionen_label}}</th>
-              {{end}}
-            </tr>
-          </thead>
-          <tbody id="tableContent">
-          </tbody>
-        </table>
+                {{if and .isLoggedIn not .isPrintView}}
+                <th data-i18n="reg.inputKommentar_label">{{.i18n.reg.inputKommentar_label}}</th>
+                <th data-i18n="karte.inputAktionen_label">{{.i18n.reg.inputAktionen_label}}</th>
+                {{end}}
+              </tr>
+            </thead>
+            <tbody id="tableContent">
+            </tbody>
+          </table>
+        </div>
       </div>
-  </main>
+    </section>
+
+    </main>
+
   </body>
 
   <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->

@@ -37,27 +37,27 @@ async function verify(id) {
   }
 }
 
-async function updateTable(staende, isPrintView) {
-  console.log(staende);
-  var el = document.getElementById("tableContent");
-  var numStaende = 0;
+async function updateTable(staende, config) {
+  console.log(staende)
+  let isLoggedIn = config.isLoggedIn || false
+  var el = document.getElementById("tableContent")
+  var numStaende = 0
   // if (typeof staende[0] != "object") // nur ein Element, kein Array
   if (!Array.isArray(staende)) // nur ein Element, kein Array
-    staende = [staende];
+    staende = [staende]
   if (staende.length == 0) {
-    console.log("empty")
     return
   }
   for (var i in staende) {
     var stand = staende[i];
     numStaende += parseInt(stand.anzahl) || 0;
-    var link = isPrintView ? '' : `<br/>(<a href="bingmaps:?cp=${stand.strasse}, 56566 Neuwied" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse}, 56566 Neuwied" target="_blank">In Maps öffnen</a></a>)`;
+    var link = config.isPrintView ? '' : `<br/>(<a href="bingmaps:?cp=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>)`;
     var found = false;
     var elStand = document.getElementById("stand" + stand.id);
     if (elStand) {
       // update table element
       var els = elStand.getElementsByTagName("td");
-      var addr = stand.strasse + ", 56566 Neuwied";
+      var addr = stand.strasse + ", ${config.eventPlz} ${config.eventCity}";
       if (isLoggedIn) {
         els[0].innerHTML = (stand.name || '-') + (stand.wannValidiert ? " ✔" : " ❓");
         els[1].innerHTML = stand.email || '-';
@@ -75,7 +75,7 @@ async function updateTable(staende, isPrintView) {
       var elStand = document.createElement("tr");
       elStand.id = "stand" + stand.id;
 
-      if (isLoggedIn && !isPrintView) {
+      if (isLoggedIn && !config.isPrintView) {
         var eName = document.createElement("td");
         eName.innerHTML = `${stand.name}` || '-';
         eName.innerHTML += (stand.wannValidiert ? " ✔" : " ❓");
@@ -103,7 +103,7 @@ async function updateTable(staende, isPrintView) {
       eAngebot.innerHTML = stand.angebot || '-';
       elStand.appendChild(eAngebot);
 
-      if (isLoggedIn && !isPrintView) {
+      if (isLoggedIn && !config.isPrintView) {
         var eKommentar = document.createElement("td");
         eKommentar.innerHTML = stand.kommentar || '-';
         elStand.appendChild(eKommentar);
@@ -118,63 +118,57 @@ async function updateTable(staende, isPrintView) {
       }
 
       elStand.originalId = stand.id;
-      if (!isPrintView) {
+      if (!config.isPrintView) {
         elStand.addEventListener("mouseover", highlightStand);
       }
       el.appendChild(elStand);
     }
   }
   var elSum = document.getElementById("summary");
-  if (isPrintView) {
-    elSum.innerHTML = "Es nehmen <b>" + numStaende + "</b> Stände an <b>" + staende.length + "</b> Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>"
+  if (config.isPrintView) {
+    elSum.innerHTML = `Es nehmen <b>${numStaende}</b> Stände an <b>${staende.length}</b> Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>`
   } else {
-    elSum.innerHTML = "Es sind bereits <b>" + numStaende + "</b> Stände an <b>" + staende.length + "</b> Standorten registriert! (<a href=\"?print\">Druckversion</a>) (<a href=\"#\" onclick=\"toggleFullscreen()\">Vollbild</a>)"
+    elSum.innerHTML = `Es sind bereits <b>${numStaende}</b> Stände an <b>${staende.length}</b> Standorten registriert! (<a href="?l=${config.selectedLanguage}&print">Druckversion</a>) (<a href="#" onclick="toggleFullscreen()">Vollbild</a>)`
   }
   
 }
 
-async function updateMap(map, staende, isPrintView) {
-  console.log("Staende")
-  console.log(staende)
+async function updateMap(map, staende, config) {
   if (typeof staende[0] != "object") // nur ein Element, kein Array
     staende = [staende];
   if (staende.length == 0) {
-    console.log("empty")
     return
   }
   for (var i in staende) {
     var stand = staende[i];
     var found = false;
-    var link = isPrintView ? '' : `<a href="bingmaps:?cp=${stand.strasse}, 56566 Neuwied" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse}, 56566 Neuwied" target="_blank">In Maps öffnen</a></a>`;
+    var link = config.isPrintView ? '' : `<a href="bingmaps:?cp=${stand.strasse}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>`;
     map.eachLayer(function(layer){
         if (typeof layer.dbId != "undefined" && layer.dbId == stand.id) {
           found = true;
           if (layer.dbStrasse !== stand.strasse) {
             layer.dbStrasse = stand.strasse;
             layer.options.title = layer._icon.title = `${stand.strasse}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse}</b><br>${stand.angebot}<br/>${link}`);
+            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
           }
           if (layer.dbAngebot !== stand.angebot) {
             layer.dbAngebot = stand.angebot;
             layer.options.title = layer._icon.title = `${stand.strasse}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse}</b><br>${stand.angebot}<br/>${link}`);
+            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
           }
         }
     });
     if (!found) {
-      //var marker = L.marker([stand.lat, stand.lon], {icon:myMarker, title:`${stand.strasse}: ${stand.angebot}`});
-      console.log("stand");
-      console.log(stand);
       var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse}: ${stand.angebot}`});
       marker.dbId = stand.id;
       marker.dbStrasse = stand.strasse;
       marker.dbAngebot = stand.angebot;
       marker.addTo(map);
-      marker.bindPopup(`<b>${stand.strasse}</b><br>${stand.angebot}<br/>${link}`);
+      marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
     }
   }
   
-  if (isPrintView) { fitView(); }
+  if (config.isPrintView) { fitView(); }
   
 }
 
@@ -186,30 +180,27 @@ async function updateData(map, isPrintView) {
   staende0 = staende;
 }
 
-function initHeimatRadar(isPrintView, initialCoords, initialZoom) {
+function initHeimatRadar(config) {
 
-  map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(initialCoords, initialZoom);
+  map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
       tileSize: 512,
       zoomOffset: -1
   }).addTo(map);
-  if (isPrintView) {
+  if (config.isPrintView) {
     map.removeControl(map.zoomControl)
     map.removeControl(map.attributionControl)
   }
   
   // fetch a paginated records list
   const resultList = pb.collection('staende').getList(1, 500,).then((e) => {
-    console.log("THEN!", e);
-    updateMap(map, e.items, isPrintView)
-    updateTable(e.items, isPrintView)
+    updateMap(map, e.items, config)
+    updateTable(e.items, config)
   });
 
-  updateMap(map, staende0, isPrintView)
-  updateTable(staende0, isPrintView)
-  if (!isPrintView) {
+  if (!config.isPrintView) {
     //window.setInterval(function(){updateData(map, isPrintView)}, 5000)
     map.addControl(
       new L.Control.Gps({
@@ -219,8 +210,6 @@ function initHeimatRadar(isPrintView, initialCoords, initialZoom) {
       })
     );
   }
-  
-  //map.locate({setView: false, maxZoom: 16});
   
 }
 

@@ -224,6 +224,7 @@ routerAdd("GET", "/karte", (e) => {
     const utils = require(`${__hooks}/utils.js`)
     const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
     const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
+    const isPrintView = e.requestInfo().query.hasOwnProperty("print")
 
     const html = $template.loadFiles(
         `${__hooks}/views/karte.html`,
@@ -234,7 +235,7 @@ routerAdd("GET", "/karte", (e) => {
         "active": "karte",
         "isLoggedIn": false,
         "selectedLanguage": language,
-        "printView": false
+        "isPrintView": isPrintView
     })
 
     return e.html(200, html)
