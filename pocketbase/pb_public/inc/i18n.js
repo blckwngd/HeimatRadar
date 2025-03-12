@@ -14,18 +14,21 @@ var translator = new Translator({
   filesLocation: "/i18n"
 });
 
+/*
 translator.fetch(["de", "en"]).then(() => {
   // Calling `translatePageTo()` without any parameters
   // will translate to the default language.
   translator.translatePageTo();
   registerLanguageToggle();
 });
-
+*/
 function registerLanguageToggle() {
+  /*
   var select = document.querySelector("select");
 
   select.addEventListener("change", evt => {
     var language = evt.target.value;
     translator.translatePageTo(language);
   });
+  */
 }

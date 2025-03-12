@@ -38,7 +38,6 @@ async function verify(id) {
 }
 
 async function updateTable(staende, config) {
-  console.log(staende)
   let isLoggedIn = config.isLoggedIn || false
   var el = document.getElementById("tableContent")
   var numStaende = 0
@@ -125,11 +124,17 @@ async function updateTable(staende, config) {
     }
   }
   var elSum = document.getElementById("summary");
+  let summary = config.isPrintView ? config.i18n.karte.zusammenfassung_druckansicht : config.i18n.karte.zusammenfassung
+  summary = summary.replace("%1", `${numStaende}`)
+  summary = summary.replace("%2", `${staende.length}`)
+  summary = summary.replace("%3", `?l=${config.selectedLanguage}&print`)
+  elSum.innerHTML = summary
+  /*
   if (config.isPrintView) {
     elSum.innerHTML = `Es nehmen <b>${numStaende}</b> Stände an <b>${staende.length}</b> Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>`
   } else {
     elSum.innerHTML = `Es sind bereits <b>${numStaende}</b> Stände an <b>${staende.length}</b> Standorten registriert! (<a href="?l=${config.selectedLanguage}&print">Druckversion</a>) (<a href="#" onclick="toggleFullscreen()">Vollbild</a>)`
-  }
+  }*/
   
 }
 
@@ -148,18 +153,18 @@ async function updateMap(map, staende, config) {
           found = true;
           if (layer.dbStrasse !== stand.strasse) {
             layer.dbStrasse = stand.strasse;
-            layer.options.title = layer._icon.title = `${stand.strasse}: ${stand.angebot}`;
+            layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
             layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
           }
           if (layer.dbAngebot !== stand.angebot) {
             layer.dbAngebot = stand.angebot;
-            layer.options.title = layer._icon.title = `${stand.strasse}: ${stand.angebot}`;
+            layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
             layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
           }
         }
     });
     if (!found) {
-      var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse}: ${stand.angebot}`});
+      var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`});
       marker.dbId = stand.id;
       marker.dbStrasse = stand.strasse;
       marker.dbAngebot = stand.angebot;
@@ -231,4 +236,9 @@ function fitView() {
 
 function toggleFullscreen() {
   map.toggleFullscreen()
+}
+
+function setLanguage(selectEl) {
+  var value = selectEl.value;
+  location.href=`?l=${value}`
 }

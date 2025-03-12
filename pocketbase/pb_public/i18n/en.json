@@ -64,7 +64,9 @@
         "inputAktionen_label": "Actions",
         "inputVerify_label": "verify",
         "inputUnverify_question": "do you want to take this entry offline for maintenance?",
-        "inputDelete_label": "delete"
+        "inputDelete_label": "delete",
+        "zusammenfassung_druckansicht": "There are %1 booths at %2 locations.<br/>Interactive map on <b>www.rethink-ev.de</b>",
+        "zusammenfassung": "%1 booths have signed up at %2 locations! (<a href='%3'>print version</a>) (<a href='#' onclick='toggleFullscreen()'>fullscreen</a>)"
     },
     
     "login": {

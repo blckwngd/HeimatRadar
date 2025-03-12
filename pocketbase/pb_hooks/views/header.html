@@ -17,9 +17,9 @@
   </ul>
   <ul role="menuitem">
     <li>
-        <select class="form-select" id="languageSelect">
+        <select class="form-select" id="languageSelect" onchange="setLanguage(this)">
           {{range $key, $lang := .config.languages}}
-            <option value="{{$key}}"{{if eq $.selectedLanguage $key}} selected{{end}}>{{$lang}}</option>
+            <option value="{{$key}}" {{if eq $.selectedLanguage $key}} selected{{end}}>{{$lang}}</option>
           {{end}}
         </select>
     </li>
