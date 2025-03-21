@@ -64,7 +64,7 @@
         "inputUnverify_question": "soll der Eintrag zur Überarbeitung offline genommen werden?",
         "inputDelete_label": "Löschen",
         "zusammenfassung_druckansicht": "Es nehmen %1 Stände an %2 Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>",
-        "zusammenfassung": "Es sind bereits %1 Stände an <b>%2</b> Standorten registriert! (<a href='%3'>Druckversion</a>) (<a href='#' onclick='toggleFullscreen()'>Vollbild</a>)"
+        "zusammenfassung": "Es sind bereits <b>%1 Stände an %2 Standorten</b> registriert! (<a href='%3'>Druckversion</a>) (<a href='#' onclick='toggleFullscreen()'>Vollbild</a>)"
     },
     
     "login": {
@@ -82,5 +82,6 @@
     "akzeptiert": "Akzeptiert",
     "pflichtfeld": "Pflichtfeld",
     "loggedIn": "Du bist eingeloggt",
-    "logout": "ausloggen"
+    "logout": "ausloggen",
+    "fusszeile": "<a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚"
 }
