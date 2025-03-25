@@ -27,16 +27,16 @@
 
 <h2 data-i18n="login.titel">{{.i18n.login.titel}}</h2>
 
-<h3 style="color:red;">Hier Fehlermeldungen ausgeben</h3>
+<h3 style="color:red; display:none;">Hier Fehlermeldungen ausgeben</h3>
 
-<form action="login" class="needs-validation" novalidate method="POST">
+<form action="login" id="loginForm" class="needs-validation" novalidate method="POST">
 
   
   <fieldset>
     <label for="username" class="myFormLabel" data-i18n="login.inputUsername_label">{{.i18n.login.inputUsername_label}}</label>&nbsp;
     <input
       type="text"
-      name="username"
+      id="username"
       class="form-control"
       data-i18n="login.inputUsername_platzhalter"
       data-i18n-attr="placeholder"
@@ -50,7 +50,7 @@
     <label for="password" class="myFormLabel" data-i18n="login.inputPassword_label">{{.i18n.login.inputPassword_label}}</label>&nbsp;
     <input
       type="password"
-      name="password"
+      id="password"
       class="form-control"
       data-i18n="login.inputPassword_platzhalter"
       data-i18n-attr="placeholder"
@@ -79,23 +79,42 @@
 </div>
 
 <script>
-  (function () {
-    'use strict';
-    window.addEventListener('load', function () {
-      // Fetch all the forms we want to apply custom Bootstrap validation styles to
-      var forms = document.getElementsByClassName('needs-validation');
-      // Loop over them and prevent submission
-      var validation = Array.prototype.filter.call(forms, function (form) {
-        form.addEventListener('submit', function (event) {
-          if (form.checkValidity() === false) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-          form.classList.add('was-validated');
-        }, false);
-      });
-    }, false);
-  })();
+  const form = document.getElementById("loginForm")
+  const btn = document.getElementById("btnSubmit");
+
+  function processForm(e) {
+    btn.ariaBusy = true;
+
+    e.preventDefault();
+
+    if (form.checkValidity() === false) {
+      alert('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
+      return false;
+    } else {
+      form.classList.add('was-validated');
+    }
+
+    let username = document.getElementById("username").value
+    let password = document.getElementById("password").value
+    console.log(username, password)
+    pb.collection("users").authWithPassword(username, password).then((e) => {
+      btn.ariaBusy = false
+      alert("Login erfolgreich.")
+      window.location.href="registrierung"
+    }).catch((e) => {
+      alert("Login fehlgeschlagen. Bitte versuche es erneut.")
+      btn.ariaBusy = false;
+    })
+
+    return false;
+  }
+
+  if (form.attachEvent) {
+  form.attachEvent("submit", processForm);
+  } else {
+  form.addEventListener("submit", processForm);
+  }
+
 </script>
 
 <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->

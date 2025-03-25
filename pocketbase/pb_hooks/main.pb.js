@@ -181,6 +181,10 @@ routerAdd("GET", "/registrierung", (e) => {
     console.log(`language: ${language}`)
     const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
 
+    console.log("auth/su");
+    console.log(e.auth);
+    console.log(e.hasSuperuserAuth());
+
     const html = $template.loadFiles(
         `${__hooks}/views/registrierung.html`,
         `${__hooks}/views/header.html`
@@ -188,7 +192,7 @@ routerAdd("GET", "/registrierung", (e) => {
         "config": config,
         "i18n": i18n,
         "active": "registrierung",
-        "isLoggedIn": false,
+        "isLoggedIn": !!e.auth,
         "selectedLanguage": language
     })
 
