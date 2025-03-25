@@ -220,14 +220,14 @@
     
     <section>
       <h6 data-i18n="reg.hinweis_allgemein_titel">ALLGEMEINE HINWEISE</h6>
-      <small data-i18n="reg.hinweis_allgemein">{{.i18n.reg.hinweis_allgemein}}</small>
+      <small data-i18n="reg.hinweis_allgemein">{{.i18n.reg.hinweis_allgemein | raw}}</small>
     </section>
 
     <hr/>
 
     <section>
       <h6 data-i18n="reg.hinweis_datenschutz_titel">HINWEISE ZUM DATENSCHUTZ</h6>
-      <small data-i18n="reg.hinweis_datenschutz">{{.i18n.reg.hinweis_datenschutz}}</small>
+      <small data-i18n="reg.hinweis_datenschutz">{{.i18n.reg.hinweis_datenschutz | raw}}</small>
     </section>
 
     <hr/>
@@ -237,7 +237,14 @@
     </section>
   </form>
   
-</div>
+  
+  <!-- Footer -->
+  <footer class="pico">
+    <small>{{.i18n.fusszeile | raw}}</small>
+  </footer>
+  <!-- ./ Footer -->
+    
+</main>
 
 <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->
 <script src="https://unpkg.com/@andreasremdt/simple-translator@latest/dist/umd/translator.min.js"></script>

@@ -71,7 +71,7 @@
         "bezeichnung": "Einloggen",
         "titel": "Login for administration",
         "inputUsername_label": "Benutzername",
-        "inputUsername_platzhalter": "",
+        "inputUsername_platzhalter": "me",
         "inputPassword_label": "Passwort",
         "inputPassword_platzhalter": "*******",
         "btnLogin": "Einloggen",

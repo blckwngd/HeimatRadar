@@ -22,16 +22,22 @@
 
   {{template "header" .}}
 
-    <article>
-        <h2 data-i18n="regdone.titel">{{.i18n.regdone.titel}}</h2>
-        <span data-i18n="regdone.beschreibung">{{.i18n.regdone.beschreibung}}</span>
-        <p>&nbsp;</p>
-        <section>
-            <button data-i18n="regdone.zur_karte" onclick="location.href='/karte'">{{.i18n.regdone.zur_karte}}</button>
-        </section>
-        
-    </article>
+  <article>
+      <h2 data-i18n="regdone.titel">{{.i18n.regdone.titel}}</h2>
+      <span data-i18n="regdone.beschreibung">{{.i18n.regdone.beschreibung}}</span>
+      <p>&nbsp;</p>
+      <section>
+          <button data-i18n="regdone.zur_karte" onclick="location.href='/karte'">{{.i18n.regdone.zur_karte}}</button>
+      </section>
+      
+  </article>
 
+  <!-- Footer -->
+  <footer class="pico">
+    <small>{{.i18n.fusszeile | raw}}</small>
+  </footer>
+  <!-- ./ Footer -->
+    
 </main>
 
 <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->

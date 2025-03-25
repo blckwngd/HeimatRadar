@@ -240,3 +240,24 @@ routerAdd("GET", "/karte", (e) => {
 
     return e.html(200, html)
 })
+
+routerAdd("GET", "/login", (e) => {
+
+    const config = require(`${__hooks}/config.js`)
+    const utils = require(`${__hooks}/utils.js`)
+    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
+    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
+
+    const html = $template.loadFiles(
+        `${__hooks}/views/login.html`,
+        `${__hooks}/views/header.html`
+    ).render({
+        "config": config,
+        "i18n": i18n,
+        "active": "login",
+        "isLoggedIn": false,
+        "selectedLanguage": language
+    })
+
+    return e.html(200, html)
+})
