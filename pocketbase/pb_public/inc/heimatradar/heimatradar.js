@@ -28,7 +28,6 @@ async function verify(id) {
     body: JSON.stringify({ id: id, action: action }),
   });
   let result = await Response.json();
-  console.log(result);
   if (result.status == "OK") {
     alert(result.message);
     window.location.reload();
