@@ -184,7 +184,9 @@ async function updateData(map, isPrintView) {
   staende0 = staende;
 }
 
-function initHeimatRadar(config) {
+
+
+function initHeimatRadar(hr, config) {
 
   map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -199,7 +201,7 @@ function initHeimatRadar(config) {
   }
   
   // fetch a paginated records list
-  const resultList = pb.collection('staende').getList(1, 500,).then((e) => {
+  const resultList = hr.pb.collection('staende').getList(1, 500,).then((e) => {
     updateMap(map, e.items, config)
     updateTable(e.items, config)
   });
@@ -240,4 +242,30 @@ function toggleFullscreen() {
 function setLanguage(selectEl) {
   var value = selectEl.value;
   location.href=`?l=${value}`
+}
+
+class HeimatRadarClient {
+
+  constructor(config) {
+    this.config = config
+    this.pb = new PocketBase(config.pocketbase_uri)
+  }
+
+  checkLoginState() {
+    let els1 = document.getElementsByClassName("isLoggedIn")
+    let els2 = document.getElementsByClassName("isNotLoggedIn")
+
+    for (var i=0; i<els1.length; i++) {
+      els1[i].style.display = this.pb.authStore.isValid ? 'block' : 'none'
+    }
+    for (var i=0; i<els2.length; i++) {
+      els2[i].style.display = this.pb.authStore.isValid ? 'none' : 'block'
+    }
+  }
+
+  logout() {
+    this.pb.authStore.clear()
+    window.location.reload()
+  }
+
 }

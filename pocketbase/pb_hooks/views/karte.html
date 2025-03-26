@@ -34,7 +34,9 @@
     <link href='/inc/heimatradar/heimatradar.css' rel='stylesheet' />
     <script src='/inc/heimatradar/heimatradar.js'></script>
     <script type="text/javascript" language="javascript">
-      const pb = new PocketBase({{.config.pocketbase_uri}})
+      
+      const hr = new HeimatRadarClient({{.config}})
+
     </script>
 
     
@@ -51,7 +53,10 @@
       var staende0 = [];
 
       window.onload = () => {
-        initHeimatRadar({
+      
+        hr.checkLoginState()
+
+        initHeimatRadar(hr, {
           i18n: {{.i18n}},
           isPrintView: {{.isPrintView}},
           initialCoords: {{.config.initial_coords}},

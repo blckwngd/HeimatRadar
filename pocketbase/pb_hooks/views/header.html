@@ -24,11 +24,8 @@
         </select>
     </li>
     <li>
-        {{if .isLoggedIn}}
-            <a href="/logout" class='{{if eq .active "login"}}active{{end}}' data-i18n="logout">{{.i18n.logout}}</a></li>
-        {{else}}
-            <a href="/login" class='{{if eq .active "login"}}active{{end}}' data-i18n="login.bezeichnung">{{.i18n.login.bezeichnung}}</a></li>
-        {{end}}
+        <a href="#" onclick='hr.logout()' class='isLoggedIn {{if eq .active "login"}}active{{end}}' data-i18n="logout">{{.i18n.logout}}</a>
+        <a href="/login" class='isNotLoggedIn {{if eq .active "login"}}active{{end}}' data-i18n="login.bezeichnung">{{.i18n.login.bezeichnung}}</a>
     </li>
   </ul>
 </nav>

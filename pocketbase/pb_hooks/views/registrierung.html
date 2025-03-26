@@ -14,7 +14,12 @@
     <link href='/inc/heimatradar/heimatradar.css' rel='stylesheet' />
     <script src='/inc/heimatradar/heimatradar.js'></script>
     <script type="text/javascript" language="javascript">
-      const pb = new PocketBase({{.config.pocketbase_uri}})
+      
+      const hr = new HeimatRadarClient({{.config}})
+      
+      window.onload = () => {
+        hr.checkLoginState()
+      }
     </script>
   
     <!--<title data-i18n="reg.titel">{{.i18n.title}}</title>-->
@@ -274,7 +279,7 @@
     
     try {
         // Eintrag in die Collection "dorfflohmarkt" erstellen
-        const record = await pb.collection('dorfflohmarkt').create({
+        const record = await hr.pb.collection('dorfflohmarkt').create({
             name: name,
             angebot: angebot,
             anzahl: anzahl,

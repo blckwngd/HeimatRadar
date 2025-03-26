@@ -14,7 +14,12 @@
   <link href='/inc/heimatradar/heimatradar.css' rel='stylesheet' />
   <script src='/inc/heimatradar/heimatradar.js'></script>
   <script type="text/javascript" language="javascript">
-    const pb = new PocketBase({{.config.pocketbase_uri}})
+    //const pb = new PocketBase({{.config.pocketbase_uri}})
+    const hr = new HeimatRadarClient({{.config}})
+    
+    window.onload = () => {
+      hr.checkLoginState()
+    }
   </script>
 
   <title data-i18n="login.titel">{{.i18n.login.titel}}</title>
@@ -97,7 +102,7 @@
     let username = document.getElementById("username").value
     let password = document.getElementById("password").value
     console.log(username, password)
-    pb.collection("users").authWithPassword(username, password).then((e) => {
+    hr.pb.collection("users").authWithPassword(username, password).then((e) => {
       btn.ariaBusy = false
       alert("Login erfolgreich.")
       window.location.href="registrierung"
