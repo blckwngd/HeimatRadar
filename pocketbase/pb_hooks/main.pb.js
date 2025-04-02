@@ -89,7 +89,6 @@ onRecordUpdateRequest((e) => {
     const hausnummer = e.record.get("hausnummer");
     
     const utils = require(`${__hooks}/utils.js`)
-    utils.hello("world")
 
     if (strasse && hausnummer) {
         const geoJson = utils.geocodeAddress(strasse, hausnummer);
@@ -167,11 +166,6 @@ routerAdd("GET", "/accept/{id}", (e) => {
 /** serve static files */
 routerAdd("GET", "/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
 
-/** Page: registrierung */
-/*routerAdd("GET", "/registrierung", (e) => {
-    e.redirect(307, "/l/de/registrierung")
-})
-routerAdd("GET", "/l/{lang}/registrierung", (e) => {*/
 routerAdd("GET", "/registrierung", (e) => {
 
     const config = require(`${__hooks}/config.js`)
@@ -248,6 +242,11 @@ routerAdd("GET", "/karte", (e) => {
 routerAdd("GET", "/login", (e) => {
 
     const config = require(`${__hooks}/config.js`)
+
+    if (!config.enable_entry_edit) {
+        return e.html(400, "Login-Funktion ist deaktiviert")
+    }
+
     const utils = require(`${__hooks}/utils.js`)
     const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
     const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)

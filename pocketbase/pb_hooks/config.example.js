@@ -33,4 +33,7 @@ module.exports = {
     /** Daten zu Bestätigungsmail, die Teilnehmer*innen nach Verifizierung durch den Admin erhalten */
     confirmation_subject: "Teilnahme bestätigt",
     confirmation_body_template: `Email-Teilnahmebestaetigung.html`,
+
+    /** Möglichkeiten für späteres Bearbeiten von Einträgen aktivieren oder deaktivieren */
+    enable_entry_edit: false
 }
