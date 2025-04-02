@@ -1,0 +1,8 @@
+# ignore all logs
+*.log
+
+# ignore pb_data
+**/pb_data
+
+# ignore config.*
+**/config.*
