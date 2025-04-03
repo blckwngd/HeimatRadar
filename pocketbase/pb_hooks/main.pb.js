@@ -62,7 +62,22 @@ onRecordCreateRequest((e) => {
     data.token = e.record.get("token")
     data.id = e.record.get("id")
 
+    // create dummy user to edit the entry later
+    console.log("DEBUGGING...")
+    let collection = $app.findCollectionByNameOrId("users")
+    let record = new Record(collection)
+
+    record.set("password", data.token)
+    record.set("passwordConfirm", data.token)
+    record.set("email", data.email)
+    record.set("emailVisibility", false)
+    record.set("verified", true)
+    record.set("name", data.name)
+    $app.save(record);
+
+    // sending confitmation mail
     console.log("sending mail to " + config.mail_recipient);
+
     
     const html = $template.loadFiles(
         `${__hooks}/templates/${config.mail_new_entry_body_template}`
