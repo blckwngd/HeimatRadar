@@ -72,7 +72,7 @@
         })
 
         var qrcode = new QRCode("qr", {
-            text: "https://flohmarkt.rethink-ev.de/karte",
+            text: window.location.origin + window.location.pathname,
             width: 128,
             height: 128,
             colorDark : "#000000",
