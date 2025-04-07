@@ -34,10 +34,13 @@
     <link href='/inc/heimatradar/heimatradar.css' rel='stylesheet' />
     <script src='/inc/heimatradar/heimatradar.js'></script>
     <script type="text/javascript" language="javascript">
-      
+
       const hr = new HeimatRadarClient({{.config}})
 
     </script>
+
+    <!-- qrcodejs | https://davidshimjs.github.io/qrcodejs/ -->
+    <script src='/inc/qrcode.min.js'></script>
 
     
     <script type="text/javascript" language="javascript">
@@ -67,6 +70,17 @@
           isLoggedIn: {{.isLoggedIn}},
           selectedLanguage: {{.selectedLanguage}}
         })
+
+        var qrcode = new QRCode("qr", {
+            text: "https://flohmarkt.rethink-ev.de/karte",
+            width: 128,
+            height: 128,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+        })
+        console.log(qrcode)
+
       };
     </script>
 
@@ -92,7 +106,7 @@
 
     <section>
     <div id="map"></div>
-    {{if .isPrintView}}<div id="qr"><img src="/qrcode_karte.png"></div>{{end}}
+    {{if .isPrintView}}<div id="qr"><!--<img src="/qrcode_karte.png">--></div>{{end}}
     </section>
     
     <section class="pico">&nbsp;</section>
