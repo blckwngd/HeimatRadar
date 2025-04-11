@@ -179,7 +179,14 @@ routerAdd("GET", "/accept/{id}", (e) => {
 })
 
 /** serve static files */
-routerAdd("GET", "/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
+routerAdd("GET", "/static/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
+
+/** route for / */
+
+// redirect
+routerAdd("GET", "/", (e) => {
+    e.redirect(307, "/karte")
+})
 
 routerAdd("GET", "/registrierung", (e) => {
 

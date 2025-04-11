@@ -24,15 +24,15 @@
     <link href='https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css' rel='stylesheet' />
   
     <!-- GPS AddIn | https://github.com/stefanocudini/leaflet-gps -->
-    <script src='/inc/leaflet-gps/leaflet-gps.min.js'></script>
-    <link href='/inc/leaflet-gps/leaflet-gps.min.css' rel='stylesheet' />
+    <script src='/static/inc/leaflet-gps/leaflet-gps.min.js'></script>
+    <link href='/static/inc/leaflet-gps/leaflet-gps.min.css' rel='stylesheet' />
 
     <!-- PocketBase | https://pocketbase.io/ -->
-    <script src="/inc/pocketbase/pocketbase.umd.js"></script>
+    <script src="/static/inc/pocketbase/pocketbase.umd.js"></script>
 
     <!-- HeimatRadar -->
-    <link href='/inc/heimatradar/heimatradar.css' rel='stylesheet' />
-    <script src='/inc/heimatradar/heimatradar.js'></script>
+    <link href='/static/inc/heimatradar/heimatradar.css' rel='stylesheet' />
+    <script src='/static/inc/heimatradar/heimatradar.js'></script>
     <script type="text/javascript" language="javascript">
 
       const hr = new HeimatRadarClient({{.config}})
@@ -40,7 +40,7 @@
     </script>
 
     <!-- qrcodejs | https://davidshimjs.github.io/qrcodejs/ -->
-    <script src='/inc/qrcode.min.js'></script>
+    <script src='/static/inc/qrcode.min.js'></script>
 
     
     <script type="text/javascript" language="javascript">
@@ -71,6 +71,7 @@
           selectedLanguage: {{.selectedLanguage}}
         })
 
+        {{if .isPrintView}}<
         var qrcode = new QRCode("qr", {
             text: window.location.origin + window.location.pathname,
             width: 128,
@@ -79,7 +80,7 @@
             colorLight : "#ffffff",
             correctLevel : QRCode.CorrectLevel.H
         })
-        console.log(qrcode)
+        {{end}}
 
       };
     </script>
@@ -106,7 +107,7 @@
 
     <section>
     <div id="map"></div>
-    {{if .isPrintView}}<div id="qr"><!--<img src="/qrcode_karte.png">--></div>{{end}}
+    {{if .isPrintView}}<div id="qr"></div>{{end}}
     </section>
     
     <section class="pico">&nbsp;</section>
@@ -156,6 +157,6 @@
 
   <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->
   <script src="https://unpkg.com/@andreasremdt/simple-translator@latest/dist/umd/translator.min.js"></script>
-  <script src="inc/i18n.js"></script>
+  <script src="/static/inc/i18n.js"></script>
 
 </html>
