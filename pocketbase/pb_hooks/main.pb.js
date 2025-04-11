@@ -188,6 +188,14 @@ routerAdd("GET", "/", (e) => {
     e.redirect(307, "/karte")
 })
 
+routerAdd("GET", "/de/{name}", (e) => {
+    console.log("name", e.request.pathValue("name"))
+})
+
+routerAdd("GET", "/en/{name}", (e) => {
+    console.log("name", e.request.pathValue("name"))
+})
+
 routerAdd("GET", "/registrierung", (e) => {
 
     const config = require(`${__hooks}/config.js`)

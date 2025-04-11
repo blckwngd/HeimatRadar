@@ -71,7 +71,7 @@
           selectedLanguage: {{.selectedLanguage}}
         })
 
-        {{if .isPrintView}}<
+        {{if .isPrintView}}
         var qrcode = new QRCode("qr", {
             text: window.location.origin + window.location.pathname,
             width: 128,
