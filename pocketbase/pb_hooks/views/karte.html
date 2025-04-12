@@ -106,7 +106,7 @@
     </section>
 
     <section>
-    <div id="map"></div>
+    <div id="map"{{if .isPrintView}} class="print"{{end}}></div>
     {{if .isPrintView}}<div id="qr"></div>{{end}}
     </section>
     

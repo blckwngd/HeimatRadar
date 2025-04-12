@@ -25,6 +25,9 @@ module.exports = {
     initial_coords: [50.45, 7.543],
     initial_zoom: 15,
 
+    /** Zielder Startseite (z.B. "karte" oder "reservierung") */
+    initial_page: "registrierung",
+
     /** Daten zur Infomail, die nach Eintragung eines neuen Stands an den Admin geht */
     mail_recipient: "your@mail.com",
     mail_new_entry_subject: "Neuer Eintrag",

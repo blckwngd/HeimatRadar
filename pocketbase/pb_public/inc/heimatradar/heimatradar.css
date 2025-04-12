@@ -31,6 +31,10 @@ body {
   margin: 0 auto; 
 }
 
+#map .print {
+  width: 100%;
+}
+
 #qr {
   position: absolute;
   left: 30px;
