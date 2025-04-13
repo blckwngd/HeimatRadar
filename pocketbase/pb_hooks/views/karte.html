@@ -88,7 +88,7 @@
   </head>
   <body>
 
-    <main class="container" style="padding-block-end: 21px; padding-block-start: 21px;">  
+    <main class="container" style="padding-block-end: 21px; padding-block-start: 21px;">
     <section class="pico">
 
         {{if not .isPrintView}}
@@ -104,12 +104,15 @@
       <div id="summary"></div><br/>
 
     </section>
+    </main>
+
 
     <section>
-    <div id="map"{{if .isPrintView}} class="print"{{end}}></div>
+    <div id="map"{{if .isPrintView}} style="width: 100%"{{end}}></div>
     {{if .isPrintView}}<div id="qr"></div>{{end}}
     </section>
     
+    <main>
     <section class="pico">&nbsp;</section>
     <section class="pico">
       <div class="container mt-5">
@@ -158,5 +161,14 @@
   <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->
   <script src="https://unpkg.com/@andreasremdt/simple-translator@latest/dist/umd/translator.min.js"></script>
   <script src="/static/inc/i18n.js"></script>
+
+  {{if .isPrintView}}
+  <script type="text/javascript">/*
+    map.on("load", function() {
+      console.log("map loaded");
+      fitView();
+    })*/
+  </script>
+  {{end}}
 
 </html>

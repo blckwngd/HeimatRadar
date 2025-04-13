@@ -17,6 +17,7 @@ body {
   font-size: 14pt;
   font-family: Verdana,Geneva,sans-serif;
   /*min-height: 75rem;*/
+  height: 100%;
 }
 
 .myFormLabel {
@@ -24,21 +25,17 @@ body {
   float: left;
 }
 
-#map { 
+#map {
   height: 75%;
   min-height: 600px;
   width: 92%;
   margin: 0 auto; 
 }
 
-#map .print {
-  width: 100%;
-}
-
 #qr {
   position: absolute;
   left: 30px;
-  top: 950px;
+  top: 235mm;
   z-index: 9999;
 }
 #qr img {

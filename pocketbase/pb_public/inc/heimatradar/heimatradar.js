@@ -189,6 +189,7 @@ async function updateData(map, isPrintView) {
 function initHeimatRadar(hr, config) {
 
   map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
+
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
@@ -198,6 +199,7 @@ function initHeimatRadar(hr, config) {
   if (config.isPrintView) {
     map.removeControl(map.zoomControl)
     map.removeControl(map.attributionControl)
+    window.setTimeout(fitView, 1000)
   }
   
   // fetch a paginated records list
@@ -221,8 +223,9 @@ function initHeimatRadar(hr, config) {
 
 function fitView() {
   var el = document.getElementById("map")
-  el.style.width="210mm"
-  el.style.height="250mm"
+  el.style.width="200mm"
+  el.style.height="200mm"
+  el.style.marginLeft="5mm"
   map.invalidateSize()
   var markers = []
   map.eachLayer(function (layer) { 
@@ -233,6 +236,7 @@ function fitView() {
   var group = new L.featureGroup(markers)
   map.fitBounds(group.getBounds())
   map.zoomIn(0.5)
+
 }
 
 function toggleFullscreen() {
