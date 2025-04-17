@@ -26,7 +26,7 @@
         "inputPhone_platzhalter": "(optional, will not be published)",
         "inputPhone_hinweisUngueltig": "please enter a valid phone number, oder leave this field empty.",
         
-        "inputAnzahl_label": "Number of participants",
+        "inputAnzahl_label": "No. of booths",
         "inputAnzahl_platzhalter": "1",
         "inputAnzahl_hinweisUngueltig": "required, enter a number between 1 and 10",
         "inputAnzahl_hinweis": "how many households will participate at this address?",
@@ -66,7 +66,8 @@
         "inputUnverify_question": "do you want to take this entry offline for maintenance?",
         "inputDelete_label": "delete",
         "zusammenfassung_druckansicht": "There are %1 booths at %2 locations.<br/>Interactive map on <b>www.rethink-ev.de</b>",
-        "zusammenfassung": "%1 booths have signed up at %2 locations! (<a href='%3'>print version</a>) (<a href='#' onclick='toggleFullscreen()'>fullscreen</a>)"
+        "zusammenfassung": "%1 booths have signed up at %2 locations! (<a href='%3'>print version</a>) (<a href='#' onclick='toggleFullscreen()'>fullscreen</a>)",
+        "hinweis_druckansicht": "This layout is intended to be printed on A4 or A5. The embedded QR-code links to the events webseite."
     },
     
     "login": {

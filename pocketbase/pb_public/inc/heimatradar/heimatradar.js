@@ -217,6 +217,8 @@ function initHeimatRadar(hr, config) {
          style: {radius:8,color:'#c20',fillColor:'#f23'}
       })
     );
+  } else {
+//    alert(config.i18n.karte.hinweis_druckansicht)
   }
   
 }

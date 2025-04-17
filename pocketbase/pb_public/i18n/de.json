@@ -24,7 +24,7 @@
         "inputPhone_platzhalter": "(optional, wird nicht veröffentlicht)",
         "inputPhone_hinweisUngueltig": "Bitte gib eine gültige Mailadresse ein, oder lasse das Feld leer.",
         
-        "inputAnzahl_label": "Zahl der Stände",
+        "inputAnzahl_label": "Anzahl Stände",
         "inputAnzahl_platzhalter": "1",
         "inputAnzahl_hinweisUngueltig": "Bitte geben Sie eine Zahl zwischen 1 und 10 ein",
         "inputAnzahl_hinweis": "Wie viele Haushalte werden an dieser Adresse teilnehmen?",
@@ -64,7 +64,8 @@
         "inputUnverify_question": "soll der Eintrag zur Überarbeitung offline genommen werden?",
         "inputDelete_label": "Löschen",
         "zusammenfassung_druckansicht": "Es nehmen %1 Stände an %2 Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>",
-        "zusammenfassung": "Es sind bereits <b>%1 Stände an %2 Standorten</b> registriert! (<a href='%3'>Druckversion</a>) (<a href='#' onclick='toggleFullscreen()'>Vollbild</a>)"
+        "zusammenfassung": "Es sind bereits <b>%1 Stände an %2 Standorten</b> registriert! (<a href='%3'>Druckversion</a>) (<a href='#' onclick='toggleFullscreen()'>Vollbild</a>)",
+        "hinweis_druckansicht": "Das Layout dieser Ansicht eignet sich zum Druck auf A4 oder A5. Der eingebettete QR-Code verweist auf die Webseite der Veranstaltung."
     },
     
     "login": {
