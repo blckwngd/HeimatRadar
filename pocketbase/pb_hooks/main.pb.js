@@ -181,11 +181,10 @@ routerAdd("GET", "/accept/{id}", (e) => {
 /** serve static files */
 routerAdd("GET", "/static/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
 
-/** route for / */
-
-// redirect
+/** redirect route for / */
 routerAdd("GET", "/", (e) => {
-    e.redirect(307, "/karte")
+    const config = require(`${__hooks}/config.js`)
+    e.redirect(307, "/" + config.initial_page)
 })
 
 routerAdd("GET", "/de/{name}", (e) => {

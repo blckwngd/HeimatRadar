@@ -167,13 +167,13 @@
     {{if .isPrintView}}
     <section class="pico">
       <dialog id="modal-hint" open>
-        <article>
+        <article style="margin-left:-10px;margin-top:-100px;">
           <h2>Information</h2>
           <p>
-            {{.i18n.karte.hinweis_druckansicht}}
+            {{.i18n.karte.hinweis_druckansicht | raw}}
           </p>
           <footer>
-            <button aautofocus data-target="modal-hint" onclick="toggleModal(event)">OK</button>
+            <button autofocus data-target="modal-hint" onclick="toggleModal(event)">OK</button>
           </footer>
         </article>
       </dialog>
