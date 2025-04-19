@@ -8,7 +8,7 @@ Durch die teilautomatisierte Verwaltung reduziert das Tool den Arbeitsaufwand f�
 
 ## STATUS
 
-Die Software befindet sich in der Überarbeitung und Erweiterung. Der aktuelle Stand im Repository ist *nicht* lauffähig.
+Die Software befindet sich in der Überarbeitung und Erweiterung. Der aktuelle Stand im Repository ist *nicht* ohne weiteres lauffähig.
 Bis zur ersten voll lauffähigen Version dient der Code dazu, den Fortschritt des Projekts zu verfolgen und zu dokumentieren.
 
 ### Funktionsumfang (in Entwicklung)
@@ -23,21 +23,38 @@ Bis zur ersten voll lauffähigen Version dient der Code dazu, den Fortschritt de
 
 > **Hinweis:** Dieses Tool befindet sich aktuell in der Entwicklung. Die nachfolgenden Schritte zur Installation und Verwendung können sich noch ändern.
 
+
 1. Repository klonen:
-   ```bash
-   git clone https://github.com/blckwngd/HeimatRadar.git
+- ```bash
+git clone https://github.com/blckwngd/HeimatRadar.git 
 
-2. Anpassen der Texte und Übersetzungen
-   Alle Texte sind im Verzeichnis www/i18n/ definiert. Dort können Inhalte und Übersetzungen an die jeweiligen Anforderungen angepasst werden.
+2. Pocketbase installieren
+- Folge den Anweisungen auf https://pocketbase.io um eine lokale Pocketbase-Installation aufzusetzen.
+- Nutze als Startverzeichnis für Pocketbase das Verzeichnis "pocketbase" der Anwendung. 
+- Alternativ kannst du die mitgelieferte Pocketbase-Anwendung (Windows oder Linux) im Verzeichnis `pocketbase` nutzen:
+`pocketbase.exe serve --dev --hooksWatch` bzw.
+`./pocketbase serve --dev --hooksWatch`
 
-3. Anpassen der Konfiguration
-   Benenne die Datei www\config\config.example.php in config.php um (oder kopiere sie).
-   Passe die Datenbankverbindung und alle weiteren Optionen in der config.php an.
+3. Konfiguration von Pocketbase
+- Beim ersten Start wirst du dazu aufgefordert einen Superuser anzulegen.
+- Im Backend (z.B. http://127.0.0.1:8090/_/) muss unter `Settings` -> `Mail Settings` ein SMTP-Server konfiguriert werden.
+- Passe die übrigen Einstellungen nach Bedarf an
 
-4. Erstellen der MySQL-Tabelle
-   Rufe das MySQL-Verwaltungswerkzeug deiner Wahl auf (z.B. phpMyAdmin) und importiere die Datei sql\schema.sql
-   Das erstellt eine neue Tabelle "heimatradar" in der gewählten Datenbank.
+4. Import des Datenbank-Schemas
+- Klicke unter `Settings` -> `Import Collections` auf `Load from JSON File`
+- Lade die Datei `sql\pb_schema.json` um die erforderlichen Collections zu erzeugen.
 
+5. Anpassen der Texte und Übersetzungen
+- Alle Texte sind im Verzeichnis `pocketbase/pb_publich/i18n/` definiert. Dort können Inhalte und Übersetzungen an die jeweiligen Anforderungen angepasst werden.
+- Email-Templates sind im Verzeichnis `pocketbase/pb_hooks/templates` definiert und können direkt bearbeitet werden. Mehrsprachige Mails sind (noch) nicht möglich.
+
+6. Anpassen der Konfiguration
+- Kopiere die Datei `pocketbase/pb_hooks/config.example.js` in `config.js`.
+- Passe darin alle benötigten Einstellungen an. Das beinhaltet unter Anderem:
+  - Dein Google Maps API-Key (für GeoCoding)
+  - verfügbare Sprachen für die Übersetzung
+  - Ort der Veranstaltung
+  - Einstellungen für den Mailversand
 
 ## Mitwirken
 Beiträge und Verbesserungsvorschläge sind willkommen! Bitte erstelle einen Issue oder einen Pull-Request, falls du Ideen oder Bugfixes hast.
