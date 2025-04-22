@@ -199,13 +199,7 @@ routerAdd("GET", "/registrierung", (e) => {
     const config = require(`${__hooks}/config.js`)
     const utils = require(`${__hooks}/utils.js`)
     const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
-
-    console.log(`language: ${language}`)
     const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
-
-    console.log("auth/su");
-    console.log(e.auth);
-    console.log(e.hasSuperuserAuth());
 
     const html = $template.loadFiles(
         `${__hooks}/views/registrierung.html`,

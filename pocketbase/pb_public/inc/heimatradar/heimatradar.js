@@ -257,6 +257,16 @@ class HeimatRadarClient {
     this.pb = new PocketBase(config.pocketbase_uri)
   }
 
+  getOwnEntry() {
+    return this.pb.collection('dorfflohmarkt').getFullList().then((e) => {
+      return e[0]
+    })
+  }
+
+  isLoggedIn() {
+    return this.pb.authStore.isValid
+  }
+
   checkLoginState() {
     let els1 = document.getElementsByClassName("isLoggedIn")
     let els2 = document.getElementsByClassName("isNotLoggedIn")

@@ -19,6 +19,23 @@
       
       window.onload = () => {
         hr.checkLoginState()
+        
+        if (hr.isLoggedIn()) {
+          //prefill form
+          hr.getOwnEntry().then((entry) => {
+            console.log("MY ENTRY:")
+            console.log(entry)
+            document.getElementById("name").value = entry.name
+            document.getElementById("email").value = entry.email
+            document.getElementById("phone").value = entry.phone
+            document.getElementById("strasse").value = entry.strasse
+            document.getElementById("hausnummer").value = entry.hausnummer
+            document.getElementById("angebot").value = entry.angebot
+            document.getElementById("kommentar").value = entry.kommentar
+            document.getElementById("angebot").value = entry.angebot
+            document.getElementById("anzahl").selectedIndex = parseInt(entry.anzahl)-1
+          })
+        }
       }
     </script>
   
