@@ -52,7 +52,6 @@ onRecordCreateRequest((e) => {
     if (data.strasse && data.hausnummer) {
         const geoJson = utils.geocodeAddress(data.strasse, data.hausnummer, config.event_plz, config.event_ort, config.event_land, config.google_maps_api_key);
         if (geoJson) {
-            console.log("setting koordinaten to " + geoJson);
             e.record.set("koordinaten", geoJson);
         }
     }
@@ -63,7 +62,6 @@ onRecordCreateRequest((e) => {
     data.id = e.record.get("id")
 
     // create dummy user to edit the entry later
-    console.log("DEBUGGING...")
     let collection = $app.findCollectionByNameOrId("users")
     let record = new Record(collection)
 
@@ -108,7 +106,6 @@ onRecordUpdateRequest((e) => {
     if (strasse && hausnummer) {
         const geoJson = utils.geocodeAddress(strasse, hausnummer);
         if (geoJson) {
-            console.log("setting koordinaten to " + geoJson);
             e.record.set("koordinaten", geoJson);
         }
     }
@@ -136,11 +133,13 @@ onSettingsReload((e) => {
 // register "GET /reject/{id}" route
 routerAdd("GET", "/reject/{id}", (e) => {
 
+    const config = require(`${__hooks}/config.js`)
+
     let id = e.request.pathValue("id")
     let token = e.requestInfo().query["token"]
     let record = $app.findRecordById("dorfflohmarkt", id)
 
-    if (token == record.get("token")) {
+    if (token == config.admin_token) {
         console.log("Eintrag wird gelöscht!!")
         $app.delete(record);
         return e.json(200, { "message": "Eintrag wurde gelöscht" })
@@ -161,7 +160,7 @@ routerAdd("GET", "/accept/{id}", (e) => {
     let token = e.requestInfo().query["token"]
     let record = $app.findRecordById("dorfflohmarkt", id)
 
-    if (token == record.get("token")) {
+    if (token == config.admin_token) {
         console.log("Eintrag akzeptiert!!")
         let success = utils.sendConfirmationToParticipant(record, config)
         if (success) {

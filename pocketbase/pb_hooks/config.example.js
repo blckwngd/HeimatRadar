@@ -2,6 +2,9 @@
 module.exports = {
     /** Google Maps API Key (für Geocoding) */
     google_maps_api_key: "DEIN_KEY_HIER",
+
+    /** Token für die Admin-Interaktionen per Direktlink (z.B. Validierung) */
+    admin_token: "DEIN_TOKEN_HIER",
     
     /** Liste der verfügbaren Sprachen */
     languages: {
