@@ -120,6 +120,20 @@
   form.addEventListener("submit", processForm);
   }
 
+  const key = "{{.key}}"
+  if(key.length == 25) {
+    userId = key.substr(0,15)
+    userPass = key.substr(15,10)
+    console.log("id: " + userId + ", pass: " + userPass)
+    hr.pb.collection("users").authWithPassword(userId, userPass).then((e) => {
+      window.location.href="registrierung"
+    }).catch((e) => {
+      btn.ariaBusy = false;
+    })
+  } else {
+    console.log("invalid key: " + key + " (" + key.length + ")")
+  }
+
 </script>
 
 <!-- Translation Modul von https://codeburst.io/translating-your-website-in-pure-javascript-98b9fa4ce427 -->

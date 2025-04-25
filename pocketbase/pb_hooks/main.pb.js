@@ -61,7 +61,7 @@ onRecordCreateRequest((e) => {
     data.token = e.record.get("token")
     data.id = e.record.get("id")
 
-    // create dummy user to edit the entry later
+    // create dummy user to edit the entry later (username=userId, password=entryToken)
     let collection = $app.findCollectionByNameOrId("users")
     let record = new Record(collection)
 
@@ -273,6 +273,9 @@ routerAdd("GET", "/login", (e) => {
     const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
     const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
 
+    // wenn ein key angegeben ist wird dieser genutzt um den user instant einzuloggen
+    let key = e.request.url.query().get("key")
+
     const html = $template.loadFiles(
         `${__hooks}/views/login.html`,
         `${__hooks}/views/header.html`
@@ -281,7 +284,8 @@ routerAdd("GET", "/login", (e) => {
         "i18n": i18n,
         "active": "login",
         "isLoggedIn": false,
-        "selectedLanguage": language
+        "selectedLanguage": language,
+        "key": key
     })
 
     return e.html(200, html)
