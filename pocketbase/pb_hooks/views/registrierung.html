@@ -306,9 +306,10 @@
             email: email
         });
         
-        btn.ariaBusy = false;
+        btn.ariaBusy = false
+        console.log(record)
 
-        window.location.href="/registriert";
+        //window.location.href=`/registriert?key=${record.owner}${record.token}`;
         
     } catch (error) {
         console.error('Fehler beim Eintragen:', error);
