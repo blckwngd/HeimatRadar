@@ -13,6 +13,15 @@
     <!-- HeimatRadar -->
     <link href='/static/inc/heimatradar/heimatradar.css' rel='stylesheet' />
     <script src='/static/inc/heimatradar/heimatradar.js'></script>
+    <script type="text/javascript" language="javascript">
+      
+      const hr = new HeimatRadarClient({{.config}})
+      
+      window.onload = () => {
+        hr.checkLoginState()
+      }
+
+    </script>
   
   <title data-i18n="regdone.titel">{{.i18n.regdone.titel}}</title>
 </head>
@@ -27,10 +36,17 @@
       <span data-i18n="regdone.beschreibung">{{.i18n.regdone.beschreibung}}</span>
       <p>&nbsp;</p>
       <section>
-          <button data-i18n="regdone.zur_karte" onclick="location.href='/karte'">{{.i18n.regdone.zur_karte}}</button>
+        <button data-i18n="regdone.zur_karte" onclick="location.href='/karte'">{{.i18n.regdone.zur_karte}}</button>
       </section>
-      
+
+      {{if .config.enable_entry_edit}}
+      <section>
+        <mark>{{.i18n.regdone.link_fuer_bearbeitung}} <a href="/login?key={{.key}}">{{.config.pocketbase_uri}}/login?key={{.key}}</a></mark><br/>
+        <small>{{.i18n.regdone.link_warnung}}</small>
+      </section>
+      {{end}}
   </article>
+
 
   <!-- Footer -->
   <footer class="pico">

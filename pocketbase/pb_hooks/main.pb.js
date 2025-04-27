@@ -33,7 +33,8 @@ onRecordsListRequest((e) => {
 }, "staende")
 
 
-onRecordCreateRequest((e) => {
+//onRecordCreateRequest((e) => {
+onRecordAfterCreateSuccess((e) => {
     const data = {
         name: e.record.get("name"),
         email: e.record.get("email"),
@@ -43,7 +44,7 @@ onRecordCreateRequest((e) => {
         anzahl: e.record.get("anzahl"),
         kommentar: e.record.get("kommentar"),
         angebot: e.record.get("angebot"),
-        token: null
+        token: e.record.get("token")
     }
     
     const config = require(`${__hooks}/config.js`)
@@ -56,11 +57,6 @@ onRecordCreateRequest((e) => {
         }
     }
 
-    e.next()
-    
-    data.token = e.record.get("token")
-    data.id = e.record.get("id")
-
     // create dummy user to edit the entry later (username=userId, password=entryToken)
     let collection = $app.findCollectionByNameOrId("users")
     let record = new Record(collection)
@@ -71,11 +67,17 @@ onRecordCreateRequest((e) => {
     record.set("emailVisibility", false)
     record.set("verified", true)
     record.set("name", data.name)
-    $app.save(record);
+    $app.save(record)
+    var userId = record.get("id")
 
-    // sending confitmation mail
+    // set dummy user as owner of the entry
+    e.record.set("owner", userId)
+    $app.save(e.record)
+
+    // sending confirmation mail
     console.log("sending mail to " + config.mail_recipient);
 
+    e.next()
     
     const html = $template.loadFiles(
         `${__hooks}/templates/${config.mail_new_entry_body_template}`
@@ -223,6 +225,9 @@ routerAdd("GET", "/registriert", (e) => {
     const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
     const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
 
+    // wenn ein key angegeben ist wird dieser genutzt um den user instant einzuloggen
+    let key = e.request.url.query().get("key")
+
     const html = $template.loadFiles(
         `${__hooks}/views/registriert.html`,
         `${__hooks}/views/header.html`
@@ -230,8 +235,9 @@ routerAdd("GET", "/registriert", (e) => {
         "config": config,
         "i18n": i18n,
         "active": "registrierung",
-        "isLoggedIn": false,
-        "selectedLanguage": language
+        "isLoggedIn": !!e.auth,
+        "selectedLanguage": language,
+        "key": key
     })
 
     return e.html(200, html)

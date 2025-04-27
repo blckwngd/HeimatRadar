@@ -246,8 +246,14 @@ function toggleFullscreen() {
 }
 
 function setLanguage(selectEl) {
-  var value = selectEl.value;
-  location.href=`?l=${value}`
+  const queryString = window.location.search;
+  const urlParams = new URLSearchParams(queryString);
+  var url = `?l=${selectEl.value}`
+  if (urlParams.has('key')) {
+    var key = urlParams.get("key")
+    url += `&key=${key}`
+  }
+  location.href=url
 }
 
 class HeimatRadarClient {

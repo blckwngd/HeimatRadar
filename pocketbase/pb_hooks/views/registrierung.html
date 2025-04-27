@@ -25,21 +25,20 @@
           hr.getOwnEntry().then((entry) => {
             console.log("MY ENTRY:")
             console.log(entry)
-            document.getElementById("name").value = entry.name
-            document.getElementById("email").value = entry.email
-            document.getElementById("phone").value = entry.phone
-            document.getElementById("strasse").value = entry.strasse
-            document.getElementById("hausnummer").value = entry.hausnummer
-            document.getElementById("angebot").value = entry.angebot
-            document.getElementById("kommentar").value = entry.kommentar
-            document.getElementById("angebot").value = entry.angebot
+            document.getElementById("name").value = entry.name || ""
+            document.getElementById("email").value = entry.email || ""
+            document.getElementById("phone").value = entry.phone || ""
+            document.getElementById("strasse").value = entry.strasse || ""
+            document.getElementById("hausnummer").value = entry.hausnummer || ""
+            document.getElementById("angebot").value = entry.angebot || ""
+            document.getElementById("kommentar").value = entry.kommentar || ""
+            document.getElementById("angebot").value = entry.angebot || ""
             document.getElementById("anzahl").selectedIndex = parseInt(entry.anzahl)-1
           })
         }
       }
     </script>
   
-    <!--<title data-i18n="reg.titel">{{.i18n.title}}</title>-->
     <title>{{.i18n.reg.titel}}</title>
 </head>
 <body>
@@ -309,7 +308,7 @@
         btn.ariaBusy = false
         console.log(record)
 
-        //window.location.href=`/registriert?key=${record.owner}${record.token}`;
+        window.location.href=`/registriert?key=${record.owner}${record.token}`;
         
     } catch (error) {
         console.error('Fehler beim Eintragen:', error);
