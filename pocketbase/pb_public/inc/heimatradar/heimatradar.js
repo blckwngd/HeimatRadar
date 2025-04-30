@@ -203,7 +203,7 @@ function initHeimatRadar(hr, config) {
   }
   
   // fetch a paginated records list
-  const resultList = hr.pb.collection('staende').getList(1, 500,).then((e) => {
+  const resultList = hr.pb.collection('staende').getFullList({sort: "+strasse,+hausnummer"}).then((e) => {
     updateMap(map, e.items, config)
     updateTable(e.items, config)
   });

@@ -36,6 +36,7 @@ onRecordsListRequest((e) => {
 //onRecordCreateRequest((e) => {
 onRecordAfterCreateSuccess((e) => {
     const data = {
+        id: e.record.get("id"),
         name: e.record.get("name"),
         email: e.record.get("email"),
         telefon: e.record.get("telefon"),
@@ -132,7 +133,15 @@ onSettingsReload((e) => {
     // e.app.settings()
 })
 
-// register "GET /reject/{id}" route
+/* register "GET /reject/{id}" route
+ *
+ * wird als Direktlink aus Admin-Mails aufgerufen.
+ * Löscht einen unerwünschten Eintrag.
+ * 
+ * Parameter:
+ * id   : (Pfadparameter) id des abzulehnenden Eintrags
+ * token: (Query-Parameter) Auth-Token, global in config.js definiert.
+ **/
 routerAdd("GET", "/reject/{id}", (e) => {
 
     const config = require(`${__hooks}/config.js`)
@@ -152,29 +161,49 @@ routerAdd("GET", "/reject/{id}", (e) => {
 
 })
 
-// register "GET /accept/{id}" route
+/* register "GET /accept/{id}" route
+ *
+ * wird als Direktlink aus Admin-Mails aufgerufen.
+ * 
+ * Markiert einen neuen Eintrag als "nicht verifiziert"
+ * 
+ * Parameter:
+ * id   : (Pfadparameter) id des zu akzeptierenden Eintrags
+ * token: (Query-Parameter) Auth-Token, global in config.js definiert.
+ **/
 routerAdd("GET", "/accept/{id}", (e) => {
     
     const utils = require(`${__hooks}/utils.js`)
     const config = require(`${__hooks}/config.js`)
 
     let id = e.request.pathValue("id")
+    console.log(`accepting entry #${id}`)
     let token = e.requestInfo().query["token"]
     let record = $app.findRecordById("dorfflohmarkt", id)
 
+    console.log("akzeptiere Eintrag " + record.get("id"))
+
+    if (record.get("verifiziert")) {
+        console.warn("Eintrag " + record.get("id") + "wurde bereits zuvor akzeptiert.")
+        $app.logger().warn("Eintrag " + record.get("id") + "wurde bereits zuvor akzeptiert.")
+        return e.json(200, { "message": "Eintrag " + record.get("id") + "wurde bereits zuvor akzeptiert." })
+    }
+
+    console.log("noch nicht verifiziert.")
+
     if (token == config.admin_token) {
-        console.log("Eintrag akzeptiert!!")
         let success = utils.sendConfirmationToParticipant(record, config)
         if (success) {
             record.set("verifiziert", true);
             $app.save(record);
-            return e.json(200, { "message": "Eintrag wurde akzeptiert" })
+            $app.logger().info("Eintrag " + record.get("id") + "wurde akzeptiert.")
+            return e.json(200, { "message": "Eintrag " + record.get("id") + "wurde akzeptiert." })
         } else {
             return e.json(405, { "message": `Fehler beim Versenden der Mailbenachrichtigung an ${record.get("email")}` })
         }
     } else {
         console.log("falscher token!!")
-        return e.json(401, { "message": "Nicht authorisiert" })
+        return e.json(401, { "message": "Du bist nicht authorisiert" })
     }
 
 })
@@ -183,8 +212,9 @@ routerAdd("GET", "/accept/{id}", (e) => {
 routerAdd("GET", "/static/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
 
 /** redirect route for / */
-routerAdd("GET", "/", (e) => {
+routerAdd("GET", "/{$}", (e) => {
     const config = require(`${__hooks}/config.js`)
+    console.log(`redirecting / to ${config.initial_page}`)
     e.redirect(307, "/" + config.initial_page)
 })
 
