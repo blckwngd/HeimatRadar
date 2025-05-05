@@ -11,7 +11,7 @@ Durch die teilautomatisierte Verwaltung reduziert das Tool den Arbeitsaufwand f�
 Die Software befindet sich in der Überarbeitung und Erweiterung. Der aktuelle Stand im Repository ist *nicht* ohne weiteres lauffähig.
 Bis zur ersten voll lauffähigen Version dient der Code dazu, den Fortschritt des Projekts zu verfolgen und zu dokumentieren.
 
-### Funktionsumfang (in Entwicklung)
+### FUNKTIONSUMFANG (in Entwicklung)
 
 - **Teilnehmerregistrierung**: Einfache Registrierung für teilnehmende Haushalte.
 - **Interaktive Karte**: Automatische Erstellung einer Karte mit allen teilnehmenden Ständen für Besucher.
@@ -19,7 +19,7 @@ Bis zur ersten voll lauffähigen Version dient der Code dazu, den Fortschritt de
 - **Verifikation**: Admins können neue Einträge verifizieren, bevor diese in die Karte aufgenommen werden.
 - **Druckansicht**: Überblick über die teilnehmenden Stände mit jeweiligem Angebot.
 
-## Installation
+## INSTALLATION
 
 > **Hinweis:** Dieses Tool befindet sich aktuell in der Entwicklung. Die nachfolgenden Schritte zur Installation und Verwendung können sich noch ändern.
 
@@ -55,11 +55,24 @@ Bis zur ersten voll lauffähigen Version dient der Code dazu, den Fortschritt de
      - Ort der Veranstaltung
      - Einstellungen für den Mailversand
 
-## Nutzung
+## NUTZUNG
 
 Nach dem Start von Pocketbase (s. 2.) ist HeimatRadar sofort unter der angezeigten URL aufrufbar.Die Standard-Pfade sind:
    - http://127.0.0.1:8090/registrierung (Registrierung für Event-Teilnehmer*innen)
    - http://127.0.0.1:8090/karte (Für die interaktive Karte und eine Liste der Einträge)
+
+## ADMINISTRATION
+
+Administrative Tätigkeiten wie Löschen und Bearbeiten von Einträgen kann im Pocketbase-Backend (Standard: http://127.0.0.1:8090/_/) vorgenommen werden.
+Hier kann für die einzelnen Einträge auch ein Icon definiert werden.
+Die aktuell verfügbaren Icons sind:
+  - store (🏪)
+  - cart (🛒)
+  - food (🍴)
+  - coffee (☕)
+  - info (ℹ️)
+  - parking (🅿️)
+  - restroom (🚾)
 
 ## Mitwirken
 Beiträge und Verbesserungsvorschläge sind willkommen! Bitte erstelle einen Issue oder einen Pull-Request, falls du Ideen oder Bugfixes hast.

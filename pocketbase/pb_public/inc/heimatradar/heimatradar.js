@@ -163,6 +163,29 @@ async function updateMap(map, staende, config) {
         }
     });
     if (!found) {
+      var markerOptions = {
+        markerColor: 'green',
+        iconColor: 'white',
+        prefix: 'fa',
+        extraClasses: 'big',
+        svg: true
+      }
+
+      switch(stand.icon) {
+        case 'store': markerOptions.icon='fa-store'; break;
+        case 'cart': markerOptions.icon='fa-shopping-cart'; break;
+        case 'food': markerOptions.icon='fa-utensils'; break;
+        case 'coffee': markerOptions.icon='fa-coffee'; break;
+        case 'info': markerOptions.icon='fa-info-circle'; break;
+        case 'parking': markerOptions.icon='fa-car'; break;
+        case 'toilet': markerOptions.icon='fa-restroom'; break;
+        default: markerOptions.icon='fa-store';
+      }
+
+      if (config.isPrintView) { markerOptions.shadowSize = [0, 0] }
+
+      var myMarker = L.ExtraMarkers.icon(markerOptions);
+
       var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`});
       marker.dbId = stand.id;
       marker.dbStrasse = stand.strasse;
