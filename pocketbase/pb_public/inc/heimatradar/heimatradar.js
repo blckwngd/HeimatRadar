@@ -185,13 +185,16 @@ async function updateMap(map, staende, config) {
       if (config.isPrintView) { markerOptions.shadowSize = [0, 0] }
 
       var myMarker = L.ExtraMarkers.icon(markerOptions);
-
-      var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`});
-      marker.dbId = stand.id;
-      marker.dbStrasse = stand.strasse;
-      marker.dbAngebot = stand.angebot;
-      marker.addTo(map);
-      marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+      if (stand.koordinaten) {
+        var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`});
+        marker.dbId = stand.id;
+        marker.dbStrasse = stand.strasse;
+        marker.dbAngebot = stand.angebot;
+        marker.addTo(map);
+        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+      } else {
+        console.log(`coordinates for entry at ${stand.strasse} ${stand.hausnummer} were not set.`)
+      }
     }
   }
   
