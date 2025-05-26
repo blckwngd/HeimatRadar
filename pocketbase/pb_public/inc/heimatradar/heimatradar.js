@@ -272,12 +272,19 @@ function toggleFullscreen() {
 }
 
 function setLanguage(selectEl) {
-  const queryString = window.location.search;
-  const urlParams = new URLSearchParams(queryString);
-  var url = `?l=${selectEl.value}`
+  const queryString = window.location.search
+  const urlParams = new URLSearchParams(queryString)
+  // get current page
+  var pathParts = window.location.pathname.split("/")
+  while (pathParts[pathParts.length - 1].length == 0) {
+    pathParts.pop()
+  }
+  var page = pathParts[pathParts.length - 1]
+  //var url = `?l=${selectEl.value}`
+  var url =`/${selectEl.value}/${page}`
   if (urlParams.has('key')) {
     var key = urlParams.get("key")
-    url += `&key=${key}`
+    url += `?key=${key}`
   }
   location.href=url
 }

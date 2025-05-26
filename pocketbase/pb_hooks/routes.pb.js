@@ -1,5 +1,9 @@
 // routes.pb.js
 
+
+/** serve static files */
+routerAdd("GET", "/favicon.ico", (e) => { $apis.static($os.dirFS(`${__hooks}/../pb_public/favicon.ico`), false) } )
+
 /* register "GET /reject/{id}" route
  *
  * wird als Direktlink aus Admin-Mails aufgerufen.
@@ -85,111 +89,54 @@ routerAdd("GET", "/{$}", (e) => {
     e.redirect(307, "/" + config.initial_page)
 })
 
-routerAdd("GET", "/de/{name}", (e) => {
-    console.log("name", e.request.pathValue("name"))
-})
 
-routerAdd("GET", "/en/{name}", (e) => {
-    console.log("name", e.request.pathValue("name"))
-})
-
-routerAdd("GET", "/registrierung", (e) => {
-
+routerAdd("GET", "/{path...}", (e) => {
     const config = require(`${__hooks}/config.js`)
+    const renderers = require(`${__hooks}/renderers.js`)
     const utils = require(`${__hooks}/utils.js`)
-    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
-    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
 
-    const html = $template.loadFiles(
-        `${__hooks}/views/registrierung.html`,
-        `${__hooks}/views/header.html`
-    ).render({
-        "config": config,
-        "i18n": i18n,
-        "active": "registrierung",
-        "isLoggedIn": !!e.auth,
-        "selectedLanguage": language
-    })
+    // default language
+    var lang = Object.getOwnPropertyNames(config.languages)[0]
+    // default page
+    var page = config.initial_page
 
-    return e.html(200, html)
-})
-
-/** Page: registriert */
-routerAdd("GET", "/registriert", (e) => {
-
-    const config = require(`${__hooks}/config.js`)
-    const utils = require(`${__hooks}/utils.js`)
-    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
-    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
-
-    // wenn ein key angegeben ist wird dieser genutzt um den user instant einzuloggen
-    let key = e.request.url.query().get("key")
-
-    const html = $template.loadFiles(
-        `${__hooks}/views/registriert.html`,
-        `${__hooks}/views/header.html`
-    ).render({
-        "config": config,
-        "i18n": i18n,
-        "active": "registrierung",
-        "isLoggedIn": !!e.auth,
-        "selectedLanguage": language,
-        "key": key
-    })
-
-    return e.html(200, html)
-})
-
-/** Page: karte */
-routerAdd("GET", "/karte", (e) => {
-
-    const config = require(`${__hooks}/config.js`)
-    const utils = require(`${__hooks}/utils.js`)
-    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
-    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
-    const isPrintView = e.requestInfo().query.hasOwnProperty("print")
-
-    const html = $template.loadFiles(
-        `${__hooks}/views/karte.html`,
-        `${__hooks}/views/header.html`
-    ).render({
-        "config": config,
-        "i18n": i18n,
-        "active": "karte",
-        "isLoggedIn": false,
-        "selectedLanguage": language,
-        "isPrintView": isPrintView
-    })
-
-    return e.html(200, html)
-})
-
-routerAdd("GET", "/login", (e) => {
-
-    const config = require(`${__hooks}/config.js`)
-
-    if (!config.enable_entry_edit) {
-        return e.html(400, "Login-Funktion ist deaktiviert")
+    // parse path; example: /en/karte
+    var path = e.request.pathValue("path")
+    var parts = path.split("/")
+    // remove trailing slash
+    if (parts[parts.length-1].length == 0) {
+        parts.pop()
+    }
+    // validity checks
+    if (parts.length > 2) {
+        // too/many/parts/in/path
+        console.warn("ungültige Pfadangabe", parts)
+        // will be redirected to initial page
+    } else if (parts.length == 1) {
+        // only /page ist given (that's fine)
+        page = parts[0]
+    } else {
+        // .../lang/page
+        lang = utils.checkLanguage(parts[0], config.languages)
+        page = parts[1]
     }
 
-    const utils = require(`${__hooks}/utils.js`)
-    const language = utils.checkLanguage(e.requestInfo().query["l"], config.languages)
-    const i18n = require(`${__hooks}/../pb_public/i18n/${language}.json`)
+    const i18n = require(`${__hooks}/../pb_public/i18n/${lang}.json`)
 
-    // wenn ein key angegeben ist wird dieser genutzt um den user instant einzuloggen
-    let key = e.request.url.query().get("key")
-
-    const html = $template.loadFiles(
-        `${__hooks}/views/login.html`,
-        `${__hooks}/views/header.html`
-    ).render({
-        "config": config,
-        "i18n": i18n,
-        "active": "login",
-        "isLoggedIn": false,
-        "selectedLanguage": language,
-        "key": key
-    })
-
-    return e.html(200, html)
+    // render the correct page
+    switch (page) {
+        case "karte":
+            return renderers.renderKarte(e, lang, config, utils, i18n)
+        case "registrierung":
+            return renderers.renderRegistrierung(e, lang, config, utils, i18n)
+        case "registriert":
+            return renderers.renderRegistriert(e, lang, config, utils, i18n)
+        case "login":
+            return renderers.renderLogin(e, lang, config, utils, i18n)
+        case "test":
+            console.log("trying to render test...")
+            return renderers.renderTest(e, lang, config)
+        default:
+            return e.json(401, { "message": "ungültige Seite" })
+    }
 })
