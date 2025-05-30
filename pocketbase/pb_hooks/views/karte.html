@@ -38,7 +38,9 @@
     <script src='/static/inc/heimatradar/heimatradar.js'></script>
     <script type="text/javascript" language="javascript">
 
-      const hr = new HeimatRadarClient({{.config}})
+      const hr = new HeimatRadarClient({
+        pocketbase_uri: {{.config.pocketbase_uri}}
+      })
 
     </script>
 
