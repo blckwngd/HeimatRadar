@@ -126,7 +126,7 @@ async function updateTable(staende, config) {
   let summary = config.isPrintView ? config.i18n.karte.zusammenfassung_druckansicht : config.i18n.karte.zusammenfassung
   summary = summary.replace("%1", `${numStaende}`)
   summary = summary.replace("%2", `${staende.length}`)
-  summary = summary.replace("%3", `?l=${config.selectedLanguage}&print`)
+  summary = summary.replace("%3", `?print`)
   elSum.innerHTML = summary
   /*
   if (config.isPrintView) {
