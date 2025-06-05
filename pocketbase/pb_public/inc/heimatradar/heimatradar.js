@@ -213,6 +213,11 @@ async function updateData(map, isPrintView) {
   staende0 = staende;
 }
 
+function compareStreetAddress(a, b) {
+  let addressA = a.strasse + " " + a.hausnummer
+  let addressB = b.strasse + " " + b.hausnummer
+  return addressA.localeCompare(addressB, undefined, { numeric: true })
+}
 
 
 function initHeimatRadar(hr, config) {
@@ -233,6 +238,7 @@ function initHeimatRadar(hr, config) {
   
   // fetch a paginated records list
   const resultList = hr.pb.collection('staende').getFullList({sort: "+strasse,+hausnummer"}).then((e) => {
+    e.sort(compareStreetAddress)
     updateMap(map, e, config)
     updateTable(e, config)
   });
