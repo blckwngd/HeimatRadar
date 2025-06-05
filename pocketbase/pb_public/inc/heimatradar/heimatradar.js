@@ -143,22 +143,25 @@ async function updateMap(map, staende, config) {
   if (staende.length == 0) {
     return
   }
+  console.log("CONFIG", config)
   for (var i in staende) {
     var stand = staende[i];
     var found = false;
     var link = config.isPrintView ? '' : `<a href="bingmaps:?cp=${stand.strasse}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>`;
+    var numberHint = (stand.anzahl == 1) ? `1 ${config.i18n.standSingular}` : `${stand.anzahl} ${config.i18n.standPlural}`
+
     map.eachLayer(function(layer){
         if (typeof layer.dbId != "undefined" && layer.dbId == stand.id) {
           found = true;
           if (layer.dbStrasse !== stand.strasse) {
             layer.dbStrasse = stand.strasse;
             layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
           }
           if (layer.dbAngebot !== stand.angebot) {
             layer.dbAngebot = stand.angebot;
             layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
           }
         }
     });
@@ -191,7 +194,7 @@ async function updateMap(map, staende, config) {
         marker.dbStrasse = stand.strasse;
         marker.dbAngebot = stand.angebot;
         marker.addTo(map);
-        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
       } else {
         console.log(`coordinates for entry at ${stand.strasse} ${stand.hausnummer} were not set.`)
       }

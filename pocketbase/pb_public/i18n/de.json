@@ -86,5 +86,7 @@
     "pflichtfeld": "Pflichtfeld",
     "loggedIn": "Du bist eingeloggt",
     "logout": "ausloggen",
+    "standSingular": "Stand",
+    "standPlural": "Stände",
     "fusszeile": "<a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚"
 }
