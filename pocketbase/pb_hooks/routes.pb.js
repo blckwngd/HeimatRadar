@@ -46,35 +46,39 @@ routerAdd("GET", "/accept/{id}", (e) => {
     
     const utils = require(`${__hooks}/utils.js`)
     const config = require(`${__hooks}/config.js`)
-
     let id = e.request.pathValue("id")
-    console.log(`accepting entry #${id}`)
     let token = e.requestInfo().query["token"]
-    let record = $app.findRecordById("dorfflohmarkt", id)
 
-    console.log("akzeptiere Eintrag " + record.get("id"))
+    if (token != config.admin_token) {
+        console.log("falscher token!!")
+        return e.html(401, `<html><body>NICHT AUTORISIERT.</body></html>`) 
+    }
+
+    try {
+        var record = $app.findRecordById("dorfflohmarkt", id)
+    } catch(err) {
+        return e.html(404, `<html><body>Eintrag ${id} existiert nicht.</body></html>`) 
+    }
+    var recordId = record.get("id") // makes sure that only valid ids are rendered later
+
+    console.log(`akzeptiere Eintrag ${recordId}`)
 
     if (record.get("verifiziert")) {
-        console.warn("Eintrag " + record.get("id") + "wurde bereits zuvor akzeptiert.")
-        $app.logger().warn("Eintrag " + record.get("id") + "wurde bereits zuvor akzeptiert.")
-        return e.json(200, { "message": "Eintrag " + record.get("id") + "wurde bereits zuvor akzeptiert." })
+        console.warn(`Eintrag ${recordId} wurde bereits zuvor akzeptiert`)
+        $app.logger().warn(`Eintrag ${recordId} wurde bereits zuvor akzeptiert.`)
+        return e.html(401, `<html><body>Eintrag ${recordId} wurde bereits zuvor akzeptiert.</body></html>`)   
     }
 
     console.log("noch nicht verifiziert.")
 
-    if (token == config.admin_token) {
-        let success = utils.sendConfirmationToParticipant(record, config)
-        if (success) {
-            record.set("verifiziert", true);
-            $app.save(record);
-            $app.logger().info("Eintrag " + record.get("id") + "wurde akzeptiert.")
-            return e.json(200, { "message": "Eintrag " + record.get("id") + "wurde akzeptiert." })
-        } else {
-            return e.json(405, { "message": `Fehler beim Versenden der Mailbenachrichtigung an ${record.get("email")}` })
-        }
+    let success = utils.sendConfirmationToParticipant(record, config)
+    if (success) {
+        record.set("verifiziert", true)
+        $app.save(record)
+        $app.logger().info(`Eintrag ${recordId} wurde akzeptiert`)
+        return e.html(200, `<html><body>Eintrag ${recordId} wurde akzeptiert<br/><a href="${config.pocketbase_uri}/karte">ZUR KARTE</a></body></html>`)
     } else {
-        console.log("falscher token!!")
-        return e.json(401, { "message": "Du bist nicht authorisiert" })
+        return e.html(200, `<html><body>Fehler beim Versenden der Mailbenachrichtigung an ${record.get("email")}</body></html>`)
     }
 
 })

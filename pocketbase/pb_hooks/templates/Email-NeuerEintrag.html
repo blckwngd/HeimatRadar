@@ -5,6 +5,7 @@ Email: {{.entry.email}}<br/>
 Telefon: {{.entry.telefon}}<br/>
 Adresse: {{.entry.strasse}} {{.entry.hausnummer}}<br/>
 Angebot: {{.entry.angebot}}<br/>
+Anzahl St&auml;de: {{.entry.anzahl}}<br/>
 Kommentar: {{.entry.kommentar}}<br/>
             <a href="{{.config.pocketbase_uri}}/reject/{{.entry.id}}?token={{.config.admin_token}}">ABLEHNEN</a>&nbsp;&nbsp;&nbsp;
             <a href="{{.config.pocketbase_uri}}/accept/{{.entry.id}}?token={{.config.admin_token}}">AKZEPTIEREN</a>

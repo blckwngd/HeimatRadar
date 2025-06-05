@@ -81,11 +81,3 @@ onRecordUpdateRequest((e) => {
     }
     e.next()
 }, "dorfflohmarkt");
-
-
-/** CRONJOB (1 min) */
-cronAdd("hello", "*/1 * * * *", () => {
-    // this runs every minute in background
-    // Todo: put entry geocoding of new entries and sending of mails here
-    console.log("cron says HELLO")
-})
