@@ -249,10 +249,11 @@ function initHeimatRadar(hr, config) {
         autoActive: true,
         title: 'Karte auf Standort zentrieren',
         style: {radius:8,color:'#c20',fillColor:'#f23'},
-        callErr: (e) => {console.log(e); gpsControl.activate()},
+        callErr: (e) => { /** don't spam the browser */ gpsControl.activate()},
         textErr: 'location error'
     })
-    map.addControl(gpsControl);
+    map.addControl(gpsControl)
+    gpsControl._button.innerHTML='🎯'
   } else {
 //    alert(config.i18n.karte.hinweis_druckansicht)
   }
