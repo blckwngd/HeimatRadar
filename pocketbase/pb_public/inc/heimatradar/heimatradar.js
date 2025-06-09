@@ -1,4 +1,5 @@
 var map;
+var gpsControl;
 
 async function highlightStand() {
   var standId = this.originalId;
@@ -143,7 +144,6 @@ async function updateMap(map, staende, config) {
   if (staende.length == 0) {
     return
   }
-  console.log("CONFIG", config)
   for (var i in staende) {
     var stand = staende[i];
     var found = false;
@@ -245,13 +245,14 @@ function initHeimatRadar(hr, config) {
 
   if (!config.isPrintView) {
     //window.setInterval(function(){updateData(map, isPrintView)}, 5000)
-    map.addControl(
-      new L.Control.Gps({
-         autoActive: true,
-         title: 'Karte auf Standort zentrieren',
-         style: {radius:8,color:'#c20',fillColor:'#f23'}
-      })
-    );
+    gpsControl = new L.Control.Gps({
+        autoActive: true,
+        title: 'Karte auf Standort zentrieren',
+        style: {radius:8,color:'#c20',fillColor:'#f23'},
+        callErr: (e) => {console.log(e); gpsControl.activate()},
+        textErr: 'location error'
+    })
+    map.addControl(gpsControl);
   } else {
 //    alert(config.i18n.karte.hinweis_druckansicht)
   }
