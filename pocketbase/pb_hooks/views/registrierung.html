@@ -33,6 +33,7 @@
             document.getElementById("angebot").value = entry.angebot || ""
             document.getElementById("kommentar").value = entry.kommentar || ""
             document.getElementById("angebot").value = entry.angebot || ""
+            document.getElementById("inputErinnerung").checked = entry.erinnerung || false
             document.getElementById("anzahl").selectedIndex = parseInt(entry.anzahl)-1
           })
         }
@@ -210,6 +211,18 @@
       <label>
         <input
           type="checkbox"
+          name="erinnerung"
+          id="inputErinnerung"
+          role="switch"
+          aria-invalid=""
+          aria-describedby="inputErinnerung_label"
+          onchange="checkInputValidity(this)"
+        />
+        <span for="erinnerung" data-i18n="reg.inputErinnerung_label">{{.i18n.reg.inputErinnerung_label}}</span>&nbsp;
+      </label>
+      <label>
+        <input
+          type="checkbox"
           name="datenschutz"
           role="switch"
           required
@@ -290,6 +303,7 @@
     const kommentar = document.getElementById('kommentar')?.value || '';
     const telefon = document.getElementById('telefon')?.value || '';
     const email = document.getElementById('email')?.value || '';
+    const erinnerung = document.getElementById('inputErinnerung').checked;
     const btn = document.getElementById("btnSubmit");
     
     try {
@@ -302,11 +316,13 @@
             strasse: strasse,
             kommentar: kommentar,
             telefon: telefon,
-            email: email
+            email: email,
+            rememberMe: erinnerung
         });
         
-        btn.ariaBusy = false
-        console.log(record)
+        console.log("Erfolgreich eingetragen:", record);
+
+        btn.ariaBusy = false;
 
         window.location.href=`/registriert?key=${record.owner}${record.token}`;
         

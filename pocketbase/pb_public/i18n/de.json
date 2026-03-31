@@ -38,13 +38,14 @@
         "inputKommentar_hinweisUngueltig": "max. 200 Zeichen",
 
         "inputTeilnahme_label": "Ich möchte an der Veranstaltung an o.g. Adresse teilnehmen.",
+        "inputErinnerung_label": "Ich möchte kommendes Jahr eine Erinnerung erhalten wenn die Anmeldung für die Veranstaltung startet.",
         "inputDatenschutz_label": "Ich habe die u.g. Hinweise zum Datenschutz zur Kenntnis genommen und akzeptiert.",
         "inputValidieren_label": "Eintrag sofort validieren.",
 
         "hinweis_allgemein_titel": "ALLGEMEINE HINWEISE",
         "hinweis_allgemein": "<p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p><p>Sollten <strong>nachträglich Änderungen</strong> am Eintrag gewünscht sein, gib uns bitte kurz per <a href=\"mailto:info@rethink-ev.de\">Mail</a> oder telefonisch unter 02622/902787 Bescheid.</p>",
         "hinweis_datenschutz_titel": "HINWEISE ZUM DATENSCHUTZ",
-        "hinweis_datenschutz": "Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse kann online und auf Flyern und Plakaten veröffentlicht werden, um Besuchern das Auffinden des jeweiligen Verkaufsstandes zu ermöglichen. Nach Durchführung der Veranstaltung werden die Daten binnen 7 Tagen von unseren Systemen gelöscht. Eine Löschung kann auch zu jedem früheren Zeitpunkt beantragt werden. Die Rechtsgrundlage der Verarbeitung ist deine Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, welche du jederzeit widerrufen kannst. Verantwortlich für die Datenverarbeitung ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe der Daten an Dritte zu anderen als den oben genannten Zwecken ist ausgeschlossen. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.",
+        "hinweis_datenschutz": "Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse kann online und auf Flyern und Plakaten veröffentlicht werden, um Besuchern das Auffinden des jeweiligen Verkaufsstandes zu ermöglichen. Wenn du dich für eine Erinnerung entscheidest, werden deine Daten bis zu 5 Jahre gespeichert. Andernfalls werden sie innerhalb von 7 Tagen nach der Veranstaltung von unseren Systemen gelöscht. Eine Löschung kann auch zu jedem früheren Zeitpunkt beantragt werden. Die Rechtsgrundlage der Verarbeitung ist deine Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, welche du jederzeit widerrufen kannst. Verantwortlich für die Datenverarbeitung ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe der Daten an Dritte zu anderen als den oben genannten Zwecken ist ausgeschlossen. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.",
 
         "jetztTeilnehmen": "JETZT TEILNEHMEN"
     },
