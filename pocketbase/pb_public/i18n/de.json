@@ -1,7 +1,7 @@
 {
     "reg": {
         "bezeichnung": "Teilnehmen",
-        "titel": "Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2025",
+        "titel": "Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026",
         "hinweis_ort": "ACHTUNG: Stände müssen auf dem eigenen Grundstück stehen; Gehweg, Straße o.Ä. sind leider nicht gestattet.",
         
         "inputName_label": "Name",
@@ -61,7 +61,7 @@
     "karte": {
         "bezeichnung": "Karte",
         "titel": "Willkommen beim Hof- und Gartenflohmarkt",
-        "untertitel": "am 30.05.2025, 9-16 Uhr, in ganz Heimbach-Weis",
+        "untertitel": "am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis",
         "inputAktionen_label": "Aktionen",
         "inputVerify_label": "Verifizieren",
         "inputUnverify_question": "soll der Eintrag zur Überarbeitung offline genommen werden?",
