@@ -214,12 +214,21 @@ async function updateData(map, isPrintView) {
 }
 
 function compareStreetAddress(a, b) {
-  let addressA = a.strasse + " " + a.hausnummer
-  let addressB = b.strasse + " " + b.hausnummer
-  return addressA.localeCompare(addressB, undefined, { numeric: true })
+  // prüfe Straßennamen auf Gleichheit (Case-insensitiv)
+  let result = a.strasse.localeCompare(b.strasse, "de", { ignorePunctuation: true })
+  if (result != 0) {
+    // Straßennamen unterscheiden sich
+    return result
+  }
+  // Straße identisch; prüfe numerischen Wert der Hausnummer
+  result = a.hausnummer.localeCompare(b.hausnummer, "de", { numeric: true })
+  
+  return result
 }
 
 
+  var d=null
+  
 function initHeimatRadar(hr, config) {
 
   map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
@@ -238,6 +247,7 @@ function initHeimatRadar(hr, config) {
   
   // fetch a paginated records list
   const resultList = hr.pb.collection('staende').getFullList({sort: "+strasse,+hausnummer"}).then((e) => {
+    d = e
     e.sort(compareStreetAddress)
     updateMap(map, e, config)
     updateTable(e, config)
