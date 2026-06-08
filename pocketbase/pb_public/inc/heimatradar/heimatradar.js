@@ -1,4 +1,5 @@
 var map;
+var gpsControl;
 
 async function highlightStand() {
   var standId = this.originalId;
@@ -126,7 +127,7 @@ async function updateTable(staende, config) {
   let summary = config.isPrintView ? config.i18n.karte.zusammenfassung_druckansicht : config.i18n.karte.zusammenfassung
   summary = summary.replace("%1", `${numStaende}`)
   summary = summary.replace("%2", `${staende.length}`)
-  summary = summary.replace("%3", `?l=${config.selectedLanguage}&print`)
+  summary = summary.replace("%3", `?print`)
   elSum.innerHTML = summary
   /*
   if (config.isPrintView) {
@@ -147,18 +148,20 @@ async function updateMap(map, staende, config) {
     var stand = staende[i];
     var found = false;
     var link = config.isPrintView ? '' : `<a href="bingmaps:?cp=${stand.strasse}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>`;
+    var numberHint = (stand.anzahl == 1) ? `1 ${config.i18n.standSingular}` : `${stand.anzahl} ${config.i18n.standPlural}`
+
     map.eachLayer(function(layer){
         if (typeof layer.dbId != "undefined" && layer.dbId == stand.id) {
           found = true;
           if (layer.dbStrasse !== stand.strasse) {
             layer.dbStrasse = stand.strasse;
             layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
           }
           if (layer.dbAngebot !== stand.angebot) {
             layer.dbAngebot = stand.angebot;
             layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
           }
         }
     });
@@ -191,7 +194,7 @@ async function updateMap(map, staende, config) {
         marker.dbStrasse = stand.strasse;
         marker.dbAngebot = stand.angebot;
         marker.addTo(map);
-        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer}</b><br>${stand.angebot}<br/>${link}`);
+        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
       } else {
         console.log(`coordinates for entry at ${stand.strasse} ${stand.hausnummer} were not set.`)
       }
@@ -210,8 +213,22 @@ async function updateData(map, isPrintView) {
   staende0 = staende;
 }
 
+function compareStreetAddress(a, b) {
+  // prüfe Straßennamen auf Gleichheit (Case-insensitiv)
+  let result = a.strasse.localeCompare(b.strasse, "de", { ignorePunctuation: true })
+  if (result != 0) {
+    // Straßennamen unterscheiden sich
+    return result
+  }
+  // Straße identisch; prüfe numerischen Wert der Hausnummer
+  result = a.hausnummer.localeCompare(b.hausnummer, "de", { numeric: true })
+  
+  return result
+}
 
 
+  var d=null
+  
 function initHeimatRadar(hr, config) {
 
   map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
@@ -230,19 +247,23 @@ function initHeimatRadar(hr, config) {
   
   // fetch a paginated records list
   const resultList = hr.pb.collection('staende').getFullList({sort: "+strasse,+hausnummer"}).then((e) => {
+    d = e
+    e.sort(compareStreetAddress)
     updateMap(map, e, config)
     updateTable(e, config)
   });
 
   if (!config.isPrintView) {
     //window.setInterval(function(){updateData(map, isPrintView)}, 5000)
-    map.addControl(
-      new L.Control.Gps({
-         autoActive: true,
-         title: 'Karte auf Standort zentrieren',
-         style: {radius:8,color:'#c20',fillColor:'#f23'}
-      })
-    );
+    gpsControl = new L.Control.Gps({
+        autoActive: true,
+        title: 'Karte auf Standort zentrieren',
+        style: {radius:8,color:'#c20',fillColor:'#f23'},
+        callErr: (e) => { /** don't spam the browser */ gpsControl.activate()},
+        textErr: 'location error'
+    })
+    map.addControl(gpsControl)
+    gpsControl._button.innerHTML='🎯'
   } else {
 //    alert(config.i18n.karte.hinweis_druckansicht)
   }
@@ -272,12 +293,19 @@ function toggleFullscreen() {
 }
 
 function setLanguage(selectEl) {
-  const queryString = window.location.search;
-  const urlParams = new URLSearchParams(queryString);
-  var url = `?l=${selectEl.value}`
+  const queryString = window.location.search
+  const urlParams = new URLSearchParams(queryString)
+  // get current page
+  var pathParts = window.location.pathname.split("/")
+  while (pathParts[pathParts.length - 1].length == 0) {
+    pathParts.pop()
+  }
+  var page = pathParts[pathParts.length - 1]
+  //var url = `?l=${selectEl.value}`
+  var url =`/${selectEl.value}/${page}`
   if (urlParams.has('key')) {
     var key = urlParams.get("key")
-    url += `&key=${key}`
+    url += `?key=${key}`
   }
   location.href=url
 }

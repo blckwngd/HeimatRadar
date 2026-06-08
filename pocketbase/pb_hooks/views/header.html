@@ -12,8 +12,8 @@
     </li>
   </ul>
   <ul role="menuitem">
-    <li><h2><a href="karte?l={{.selectedLanguage}}" class='{{if eq .active "karte"}}primary{{else}}contrast{{end}}' data-i18n="karte.bezeichnung">{{.i18n.karte.bezeichnung}}</a></h2></li>
-    <li><h2><a href="registrierung?l={{.selectedLanguage}}" class='{{if eq .active "registrierung"}}primary{{else}}contrast{{end}}' data-i18n="reg.bezeichnung">{{.i18n.reg.bezeichnung}}</a></h2></li>
+    <li><h2><a href="karte" class='{{if eq .active "karte"}}primary{{else}}contrast{{end}}' data-i18n="karte.bezeichnung">{{.i18n.karte.bezeichnung}}</a></h2></li>
+    <li><h2><a href="registrierung" class='{{if eq .active "registrierung"}}primary{{else}}contrast{{end}}' data-i18n="reg.bezeichnung">{{.i18n.reg.bezeichnung}}</a></h2></li>
   </ul>
   <ul role="menuitem">
     <li>
@@ -26,7 +26,7 @@
     {{if .config.enable_entry_edit}}
     <li>
         <a href="#" onclick='hr.logout()' class='isLoggedIn {{if eq .active "login"}}active{{end}}' data-i18n="logout" style="display:none">{{.i18n.logout}}</a>
-        <a href="/login" class='isNotLoggedIn {{if eq .active "login"}}active{{end}}' data-i18n="login.bezeichnung" style="display:none">{{.i18n.login.bezeichnung}}</a>
+        <a href="login" class='isNotLoggedIn {{if eq .active "login"}}active{{end}}' data-i18n="login.bezeichnung" style="display:none">{{.i18n.login.bezeichnung}}</a>
     </li>
     {{end}}
   </ul>

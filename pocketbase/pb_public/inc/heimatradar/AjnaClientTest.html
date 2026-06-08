@@ -1,0 +1,18 @@
+<html>
+    <head>
+        <script src="/static/inc/pocketbase/pocketbase.umd.js"></script>
+        <script src="AjnaClient.js"></script>
+        <script type="text/javascript">
+            var ajna = new AjnaClient({
+                pocketbaseUri: "http://127.0.0.1:8090",
+                baseCollection: "dorfflohmarkt",
+                baseView: "staende",
+                authCollection: "users"
+            })
+            ajna.onLogin = function(e) { console.log("onLogin()!!", e); }
+        </script>
+    </head>
+    <body>
+        check the console...
+    </body>
+</html>

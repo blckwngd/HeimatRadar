@@ -11,7 +11,8 @@ onRecordAfterCreateSuccess((e) => {
         anzahl: e.record.get("anzahl"),
         kommentar: e.record.get("kommentar"),
         angebot: e.record.get("angebot"),
-        token: e.record.get("token")
+        token: e.record.get("token"),
+        rememberMe: e.record.get("rememberMe")
     }
     
     const config = require(`${__hooks}/config.js`)
@@ -34,6 +35,7 @@ onRecordAfterCreateSuccess((e) => {
     record.set("emailVisibility", false)
     record.set("verified", true)
     record.set("name", data.name)
+    record.set("rememberMe", data.rememberMe)
     $app.save(record)
     var userId = record.get("id")
 
@@ -81,10 +83,3 @@ onRecordUpdateRequest((e) => {
     }
     e.next()
 }, "dorfflohmarkt");
-
-
-/** CRONJOB (1 min) */
-cronAdd("hello", "*/1 * * * *", () => {
-    // this runs every minute in background
-    console.log("cron says HELLO")
-})
