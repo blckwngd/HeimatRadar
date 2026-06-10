@@ -1,0 +1,134 @@
+/// <reference path="../pb_data/types.d.ts" />
+//
+// HeimatRadar — app-spezifische Routen auf dem Ajna-Grundsystem.
+// (Ajnas eigene Hooks liegen in main.pb.js + permissions.js.)
+//
+// =====================================================================
+// POST /hr/register — Anmeldung eines Stands
+//
+// Anonyme Nutzer dürfen in Ajna keine objects anlegen (objects.createRule
+// verlangt Auth). Deshalb läuft die Anlage hier serverseitig mit
+// $app-Privileg: es entsteht ein leichter "Wegwerf"-User (Owner) + ein
+// objects-Record vom type "hofflohmarkt-stand".
+//
+// Body (JSON):
+//   email      (Pflicht)  — Login-Kennung + Empfänger der Bestätigung
+//   name       (Pflicht)  — Anzeigename (personenbezogen → liegt am User)
+//   strasse    (Pflicht)
+//   hausnummer (Pflicht)
+//   anzahl     (Pflicht, 1..10)
+//   angebot    (optional)
+//   icon       (optional, default "store")
+//   telefon    (optional, personenbezogen → liegt am User)
+//   kommentar  (optional, intern → app_data.heimatradar.kommentar am User)
+//
+// Antwort: { ok: true, id, key }
+//   key = generierter Token (= Passwort des Wegwerf-Users) für späteres
+//         Login/Bearbeiten des eigenen Eintrags.
+// =====================================================================
+
+routerAdd("POST", "/hr/register", (e) => {
+  // WICHTIG: Helfer MÜSSEN im Handler leben. PocketBase führt Route-Handler
+  // in einem gepoolten goja-VM aus, der KEINE Datei-Scope-Variablen vom
+  // Boot-VM teilt (siehe permissions.js-Header). Top-Level-Closures wären
+  // zur Laufzeit undefined.
+  const HR_ICONS = ["store", "cart", "food", "coffee", "info", "parking", "toilet"]
+  const hrRandomString = (len) => {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    let s = ""
+    for (let i = 0; i < len; i++) s += chars.charAt(Math.floor(Math.random() * chars.length))
+    return s
+  }
+
+  const config = require(`${__hooks}/config.js`)
+
+  const info = e.requestInfo()
+  const b = info.body || {}
+
+  // --- Gate: anonyme Einträge erlaubt? ------------------------------
+  if (!info.auth && !config.allowAnonymousEntries) {
+    return e.json(403, { error: "anonymous entries are disabled" })
+  }
+
+  // --- Validierung (state ist generisch → hier prüfen) --------------
+  const email = ("" + (b.email || "")).trim().toLowerCase()
+  const name  = ("" + (b.name || "")).trim()
+  const strasse = ("" + (b.strasse || "")).trim()
+  const hausnummer = ("" + (b.hausnummer || "")).trim()
+
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return e.json(400, { error: "valid 'email' is required" })
+  }
+  if (!name)       return e.json(400, { error: "field 'name' is required" })
+  if (!strasse)    return e.json(400, { error: "field 'strasse' is required" })
+  if (!hausnummer) return e.json(400, { error: "field 'hausnummer' is required" })
+
+  const anzahl = parseInt(b.anzahl, 10)
+  if (!Number.isFinite(anzahl) || anzahl < 1 || anzahl > 10) {
+    return e.json(400, { error: "field 'anzahl' must be a number between 1 and 10" })
+  }
+  const icon = HR_ICONS.indexOf(b.icon) >= 0 ? b.icon : "store"
+
+  // --- Doppelregistrierung verhindern (ein User = ein Eintrag) ------
+  let dup = null
+  try {
+    dup = $app.findFirstRecordByFilter("users", "email = {:email}", { email })
+  } catch (_) { /* none */ }
+  if (dup) {
+    return e.json(409, { error: "an entry with this email already exists" })
+  }
+
+  const token = hrRandomString(10)
+
+  let user = null
+  let object = null
+  try {
+    // 1) Leichter User (Owner des Eintrags)
+    const uCol = $app.findCollectionByNameOrId("users")
+    user = new Record(uCol)
+    user.set("email", email)
+    user.set("emailVisibility", false)
+    user.set("verified", true)
+    user.set("name", name)
+    if (b.telefon) user.set("telefon", ("" + b.telefon).trim())
+    user.set("app_data", { heimatradar: { kommentar: ("" + (b.kommentar || "")).trim() } })
+    user.setPassword(token)
+    $app.save(user)
+
+    // 2) Objekt (Stand). Programmatischer Save → Ajnas owner-Request-Hook
+    //    (onRecordCreateRequest) greift NICHT, daher Owner explizit setzen.
+    const oCol = $app.findCollectionByNameOrId("objects")
+    object = new Record(oCol)
+    object.set("type", "hofflohmarkt-stand")
+    object.set("owner", user.id)
+    object.set("state", {
+      strasse: strasse,
+      hausnummer: hausnummer,
+      angebot: ("" + (b.angebot || "")).trim(),
+      anzahl: anzahl,
+      icon: icon,
+      verifiziert: !config.requireEntryValidation,
+      source: "heimatradar",
+    })
+    $app.save(object)
+
+    // 3) Ohne Validierungspflicht sofort öffentlich → everyone:view-ACE
+    if (!config.requireEntryValidation) {
+      const pCol = $app.findCollectionByNameOrId("object_permissions")
+      const ace = new Record(pCol)
+      ace.set("object", object.id)
+      ace.set("subject_type", "everyone")
+      ace.set("subject", "")
+      ace.set("rights", ["view"])
+      ace.set("interact_actions", [])
+      $app.save(ace)
+    }
+  } catch (err) {
+    // Best-effort-Rollback: User entfernen, wenn das Objekt nicht entstand.
+    if (user && !object) { try { $app.delete(user) } catch (_) {} }
+    console.log("[hr/register] error: " + (err && err.message ? err.message : err))
+    return e.json(500, { error: "registration failed" })
+  }
+
+  return e.json(200, { ok: true, id: object.id, key: token })
+})
