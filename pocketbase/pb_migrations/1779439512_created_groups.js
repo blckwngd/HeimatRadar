@@ -22,62 +22,41 @@ migrate((app) => {
         "autogeneratePattern": "",
         "hidden": false,
         "id": "text1579384326",
-        "max": 0,
-        "min": 0,
+        "max": 128,
+        "min": 1,
         "name": "name",
         "pattern": "",
         "presentable": false,
         "primaryKey": false,
-        "required": false,
+        "required": true,
         "system": false,
         "type": "text"
       },
       {
+        "cascadeDelete": false,
+        "collectionId": "_pb_users_auth_",
         "hidden": false,
-        "id": "json3664062777",
-        "maxSize": 0,
-        "name": "geojson",
-        "presentable": false,
-        "required": false,
-        "system": false,
-        "type": "json"
-      },
-      {
-        "hidden": false,
-        "id": "select3632233996",
+        "id": "relation3479234172",
         "maxSelect": 1,
-        "name": "test",
+        "minSelect": 0,
+        "name": "owner",
         "presentable": false,
         "required": false,
         "system": false,
-        "type": "select",
-        "values": [
-          "1",
-          "2",
-          "3"
-        ]
+        "type": "relation"
       },
       {
-        "convertURLs": false,
+        "cascadeDelete": false,
+        "collectionId": "_pb_users_auth_",
         "hidden": false,
-        "id": "editor1843675174",
-        "maxSize": 0,
-        "name": "description",
+        "id": "relation1168167679",
+        "maxSelect": 999,
+        "minSelect": 0,
+        "name": "members",
         "presentable": false,
         "required": false,
         "system": false,
-        "type": "editor"
-      },
-      {
-        "exceptDomains": null,
-        "hidden": false,
-        "id": "url2251663417",
-        "name": "3dmodel",
-        "onlyDomains": null,
-        "presentable": false,
-        "required": false,
-        "system": false,
-        "type": "url"
+        "type": "relation"
       },
       {
         "hidden": false,
@@ -100,10 +79,10 @@ migrate((app) => {
         "type": "autodate"
       }
     ],
-    "id": "pbc_592032537",
+    "id": "pbc_3346940990",
     "indexes": [],
     "listRule": null,
-    "name": "objects",
+    "name": "groups",
     "system": false,
     "type": "base",
     "updateRule": null,
@@ -112,7 +91,7 @@ migrate((app) => {
 
   return app.save(collection);
 }, (app) => {
-  const collection = app.findCollectionByNameOrId("pbc_592032537");
+  const collection = app.findCollectionByNameOrId("pbc_3346940990");
 
   return app.delete(collection);
 })

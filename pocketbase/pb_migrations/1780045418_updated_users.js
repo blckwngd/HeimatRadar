@@ -5,12 +5,13 @@ migrate((app) => {
   // add field
   collection.fields.addAt(8, new Field({
     "hidden": false,
-    "id": "bool3786934313",
-    "name": "rememberMe",
+    "id": "json4179550169",
+    "maxSize": 0,
+    "name": "default_permissions",
     "presentable": false,
     "required": false,
     "system": false,
-    "type": "bool"
+    "type": "json"
   }))
 
   return app.save(collection)
@@ -18,7 +19,7 @@ migrate((app) => {
   const collection = app.findCollectionByNameOrId("_pb_users_auth_")
 
   // remove field
-  collection.fields.removeById("bool3786934313")
+  collection.fields.removeById("json4179550169")
 
   return app.save(collection)
 })
