@@ -132,3 +132,88 @@ routerAdd("POST", "/hr/register", (e) => {
 
   return e.json(200, { ok: true, id: object.id, key: token })
 })
+
+
+// =====================================================================
+// GET /accept/{id}?token=…  — Admin-Direktlink aus der Mail.
+//
+// Setzt NUR state.verifiziert = true (privilegiert). Das öffentliche
+// Freischalten (everyone:view-ACE) und die Bestätigungsmail übernimmt
+// der Agent (Phase 4), der auf das Flag reagiert.
+// =====================================================================
+routerAdd("GET", "/accept/{id}", (e) => {
+  const config = require(`${__hooks}/config.js`)
+  const utils  = require(`${__hooks}/hr_utils.js`)
+
+  const id = e.request.pathValue("id")
+  const token = e.requestInfo().query.token
+
+  if (token !== config.admin_token) {
+    return e.html(401, utils.htmlPage("Nicht autorisiert", "Ungültiger oder fehlender Token."))
+  }
+
+  let rec
+  try { rec = $app.findRecordById("objects", id) }
+  catch (_) { return e.html(404, utils.htmlPage("Nicht gefunden", "Dieser Eintrag existiert nicht (mehr).")) }
+
+  if (rec.get("type") !== "hofflohmarkt-stand") {
+    return e.html(400, utils.htmlPage("Ungültig", "Das ist kein Hofflohmarkt-Eintrag."))
+  }
+
+  const state = utils.parseJsonField(rec.get("state"))
+
+  if (state.verifiziert) {
+    return e.html(200, utils.htmlPage("Bereits akzeptiert",
+      "Dieser Eintrag wurde bereits verifiziert."))
+  }
+
+  state.verifiziert = true
+  rec.set("state", state)
+  $app.save(rec)
+
+  return e.html(200, utils.htmlPage("Akzeptiert",
+    'Der Eintrag wurde akzeptiert und erscheint in Kürze auf der Karte. '
+    + '<a href="/karte">Zur Karte</a>'))
+})
+
+
+// =====================================================================
+// GET /reject/{id}?token=…  — Admin-Direktlink aus der Mail.
+//
+// Löscht den Eintrag. Der zugehörige Wegwerf-User wird mitgelöscht,
+// wenn er keine weiteren Stände besitzt (1 User = 1 Eintrag).
+// =====================================================================
+routerAdd("GET", "/reject/{id}", (e) => {
+  const config = require(`${__hooks}/config.js`)
+  const utils  = require(`${__hooks}/hr_utils.js`)
+
+  const id = e.request.pathValue("id")
+  const token = e.requestInfo().query.token
+
+  if (token !== config.admin_token) {
+    return e.html(401, utils.htmlPage("Nicht autorisiert", "Ungültiger oder fehlender Token."))
+  }
+
+  let rec
+  try { rec = $app.findRecordById("objects", id) }
+  catch (_) { return e.html(404, utils.htmlPage("Nicht gefunden", "Dieser Eintrag existiert nicht (mehr).")) }
+
+  if (rec.get("type") !== "hofflohmarkt-stand") {
+    return e.html(400, utils.htmlPage("Ungültig", "Das ist kein Hofflohmarkt-Eintrag."))
+  }
+
+  const ownerId = rec.get("owner")
+  $app.delete(rec)
+
+  // Wegwerf-User mitlöschen, wenn er keine weiteren Stände besitzt.
+  if (ownerId) {
+    try {
+      const remaining = $app.findRecordsByFilter("objects", "owner = {:o}", "", 1, 0, { o: ownerId })
+      if (!remaining || remaining.length === 0) {
+        $app.delete($app.findRecordById("users", ownerId))
+      }
+    } catch (_) { /* User evtl. schon weg — egal */ }
+  }
+
+  return e.html(200, utils.htmlPage("Abgelehnt", "Der Eintrag wurde gelöscht."))
+})

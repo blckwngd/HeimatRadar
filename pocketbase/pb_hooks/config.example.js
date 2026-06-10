@@ -18,4 +18,11 @@ module.exports = {
    *   false → Eintrag ist sofort öffentlich (everyone:view-ACE bei Anlage)
    */
   requireEntryValidation: true,
+
+  /**
+   * Token für die Admin-Direktlinks (Accept/Reject), die in der
+   * Benachrichtigungs-Mail an die Organisator:innen verschickt werden.
+   * Lange Zufallszeichenkette wählen.
+   */
+  admin_token: "DEIN_ADMIN_TOKEN_HIER",
 }
