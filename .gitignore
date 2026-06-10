@@ -7,5 +7,6 @@
 # ignore config.*
 **/config.*
 
-# ignore the PocketBase binary (install per platform, not version-controlled)
+# ignore the PocketBase binaries (install per platform, not version-controlled)
 pocketbase/pocketbase.exe
+pocketbase/pocketbase
