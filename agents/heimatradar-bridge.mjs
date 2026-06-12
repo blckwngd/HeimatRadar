@@ -181,9 +181,18 @@ async function geocodeIfNeeded(rec) {
 async function onNewEntry(rec) {
   log(`[event] neuer Eintrag ${rec.id}`)
   await geocodeIfNeeded(rec)
+
+  const accept = `${cfg.publicBaseUrl}/accept/${rec.id}?token=${encodeURIComponent(cfg.adminToken)}`
+  const reject = `${cfg.publicBaseUrl}/reject/${rec.id}?token=${encodeURIComponent(cfg.adminToken)}`
+
+  // Dry-Run (kein SMTP): Direktlinks in die Konsole schreiben, damit der
+  // Accept/Reject-Vorgang ohne Mailversand manuell ausgeführt werden kann.
+  if (!mailer) {
+    log(`[admin] DRY-RUN — Annehmen: ${accept}`)
+    log(`[admin] DRY-RUN — Ablehnen: ${reject}`)
+  }
+
   if (cfg.adminEmail) {
-    const accept = `${cfg.publicBaseUrl}/accept/${rec.id}?token=${encodeURIComponent(cfg.adminToken)}`
-    const reject = `${cfg.publicBaseUrl}/reject/${rec.id}?token=${encodeURIComponent(cfg.adminToken)}`
     const owner = rec.owner ? await pb.collection('users').getOne(rec.owner).catch(() => null) : null
     await sendMail(cfg.adminEmail, 'Neuer Hofflohmarkt-Eintrag', adminMailHtml(rec, stateOf(rec), owner, accept, reject))
   }
