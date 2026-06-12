@@ -25,4 +25,21 @@ module.exports = {
    * Lange Zufallszeichenkette wählen.
    */
   admin_token: "DEIN_ADMIN_TOKEN_HIER",
+
+  // --- Frontend (SSR-Seiten) ---
+  /** Basis-URL der PocketBase-Instanz (für den Browser-Client). */
+  pocketbase_uri: "http://127.0.0.1:8090",
+  /** Verfügbare Sprachen (erste = Default). */
+  languages: { de: "Deutsch", en: "English" },
+  /** Startseite, auf die "/" weiterleitet ("karte" oder "registrierung"). */
+  initial_page: "karte",
+  /** Start-Kartenausschnitt. */
+  initial_coords: [50.45, 7.543],
+  initial_zoom: 15,
+  /** Veranstaltungsort (für Adress-Hinweis + Karten-Links). */
+  event_plz: "12345",
+  event_ort: "Musterstadt",
+  event_land: "Deutschland",
+  /** Bearbeiten eigener Einträge per Login aktivieren? */
+  enable_entry_edit: false,
 }

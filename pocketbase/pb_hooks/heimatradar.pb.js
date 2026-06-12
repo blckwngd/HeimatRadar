@@ -59,7 +59,6 @@ routerAdd("POST", "/hr/register", (e) => {
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return e.json(400, { error: "valid 'email' is required" })
   }
-  if (!name)       return e.json(400, { error: "field 'name' is required" })
   if (!strasse)    return e.json(400, { error: "field 'strasse' is required" })
   if (!hausnummer) return e.json(400, { error: "field 'hausnummer' is required" })
 

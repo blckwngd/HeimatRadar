@@ -245,8 +245,20 @@ function initHeimatRadar(hr, config) {
     window.setTimeout(fitView, 1000)
   }
   
-  // fetch a paginated records list
-  const resultList = hr.pb.collection('staende').getFullList({sort: "+strasse,+hausnummer"}).then((e) => {
+  // Objekte (Stände) laden und auf das vom Renderer erwartete flache Format
+  // mappen: Domänenfelder liegen jetzt in state.*, Koordinaten in lat/lon.
+  // Die listRule liefert anonym automatisch nur freigeschaltete Stände.
+  const toStand = (o) => ({
+    id: o.id,
+    strasse: (o.state && o.state.strasse) || '',
+    hausnummer: (o.state && o.state.hausnummer) || '',
+    angebot: (o.state && o.state.angebot) || '',
+    anzahl: (o.state && o.state.anzahl) || 1,
+    icon: (o.state && o.state.icon) || 'store',
+    koordinaten: (o.lon != null && o.lat != null) ? { type: 'Point', coordinates: [o.lon, o.lat] } : null
+  })
+  hr.pb.collection('objects').getFullList({ filter: 'type="hofflohmarkt-stand"' }).then((objs) => {
+    const e = objs.map(toStand)
     d = e
     e.sort(compareStreetAddress)
     updateMap(map, e, config)
@@ -318,7 +330,7 @@ class HeimatRadarClient {
   }
 
   getOwnEntry() {
-    return this.pb.collection('dorfflohmarkt').getFullList().then((e) => {
+    return this.pb.collection('objects').getFullList({ filter: 'type="hofflohmarkt-stand"' }).then((e) => {
       return e[0]
     })
   }
