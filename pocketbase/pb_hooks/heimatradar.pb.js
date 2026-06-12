@@ -123,9 +123,15 @@ routerAdd("POST", "/hr/register", (e) => {
       $app.save(ace)
     }
   } catch (err) {
-    // Best-effort-Rollback: User entfernen, wenn das Objekt nicht entstand.
+    // Best-effort-Rollback: User entfernen, wenn das Objekt nicht entstand
+    // (keine Eintrags-Leichen). Der Pre-Check oben fängt den Normalfall der
+    // Doppel-Mail bereits VOR jeder Anlage ab; dies hier ist der Race-Backstop.
     if (user && !object) { try { $app.delete(user) } catch (_) {} }
-    console.log("[hr/register] error: " + (err && err.message ? err.message : err))
+    const msg = (err && err.message ? err.message : "" + err)
+    console.log("[hr/register] error: " + msg)
+    if (/unique/i.test(msg)) {
+      return e.json(409, { error: "an entry with this email already exists" })
+    }
     return e.json(500, { error: "registration failed" })
   }
 

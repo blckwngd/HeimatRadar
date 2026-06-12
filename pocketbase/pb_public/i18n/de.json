@@ -17,7 +17,7 @@
         "inputHausnummer_hinweisUngueltig": "Pflichtfeld; max. 50 Zeichen.",
 
         "inputEmail_label": "Email",
-        "inputEmail_platzhalter": "(optional, wird nicht veröffentlicht) an diese Adresse senden wir Informationen zum Markt.",
+        "inputEmail_platzhalter": "(Pflichtfeld, wird nicht veröffentlicht) an diese Adresse senden wir Informationen zum Markt und den Link zum Bearbeiten deines Eintrags.",
         "inputEmail_hinweisUngueltig": "Bitte gib eine gültige Mailadresse ein, oder lasse das Feld leer.",
 
         "inputPhone_label": "Telefonnummer",
@@ -47,7 +47,13 @@
         "hinweis_datenschutz_titel": "HINWEISE ZUM DATENSCHUTZ",
         "hinweis_datenschutz": "Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse kann online und auf Flyern und Plakaten veröffentlicht werden, um Besuchern das Auffinden des jeweiligen Verkaufsstandes zu ermöglichen. Wenn du dich für eine Erinnerung entscheidest, werden deine Daten bis zu 5 Jahre gespeichert. Andernfalls werden sie innerhalb von 7 Tagen nach der Veranstaltung von unseren Systemen gelöscht. Eine Löschung kann auch zu jedem früheren Zeitpunkt beantragt werden. Die Rechtsgrundlage der Verarbeitung ist deine Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, welche du jederzeit widerrufen kannst. Verantwortlich für die Datenverarbeitung ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe der Daten an Dritte zu anderen als den oben genannten Zwecken ist ausgeschlossen. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.",
 
-        "jetztTeilnehmen": "JETZT TEILNEHMEN"
+        "jetztTeilnehmen": "JETZT TEILNEHMEN",
+
+        "fehler_email_doppelt": "Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.",
+        "fehler_ungueltig": "Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.",
+        "fehler_deaktiviert": "Anmeldungen sind derzeit nicht möglich.",
+        "fehler_allgemein": "Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.",
+        "fehler_verbindung": "Verbindungsfehler. Bitte versuche es später noch einmal."
     },
 
     "regdone": {

@@ -19,7 +19,7 @@
         "inputHausnummer_hinweisUngueltig": "required, 10 characters max.",
 
         "inputEmail_label": "Email",
-        "inputEmail_platzhalter": "(optional, will not be published)",
+        "inputEmail_platzhalter": "(required, will not be published) we send event info and your entry's edit link to this address.",
         "inputEmail_hinweisUngueltig": "please enter a valid email address, oder leave this field empty.",
         
         "inputPhone_label": "Phone",
@@ -49,7 +49,13 @@
         "hinweis_datenschutz_titel": "DATA PRIVACY",
         "hinweis_datenschutz": "Your data will only be stored and processed for the purpose of organizing the event. The address may be published online and on flyers and posters to help visitors locate the respective sales stand. When you chose to be reminded for upcoming events your contact data will be stored up to 5 years, otherwise it will be deleted from our systems within 7 days after the event. You may also request the deletion of your data at any time before that. The legal basis for processing is your consent in accordance with Art. 6(1)(a) GDPR, which you can withdraw at any time. The person responsible for data processing is ReThink e.V., Hauptstraße 127, 56566 Neuwied. Your data will not be shared with third parties for purposes other than those mentioned above. You have the right to access, rectify, delete, and restrict the processing of your data, as well as the right to lodge a complaint with the competent data protection authority.",
 
-        "jetztTeilnehmen": "PARTICIPATE NOW"
+        "jetztTeilnehmen": "PARTICIPATE NOW",
+
+        "fehler_email_doppelt": "A stall has already been registered with this email address. Only one registration per address is possible. For changes or additional stalls, please contact us by mail.",
+        "fehler_ungueltig": "Invalid data. Please check your entries and try again.",
+        "fehler_deaktiviert": "Registrations are currently not possible.",
+        "fehler_allgemein": "An error occurred. Please try again later.",
+        "fehler_verbindung": "Connection error. Please try again later."
     },
 
     "regdone": {

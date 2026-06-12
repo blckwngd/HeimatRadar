@@ -285,6 +285,7 @@
 
 <script type="text/javascript">
 
+  const I18N = {{.i18n}};
   var form = document.getElementById('registrationForm');
 
   function checkInputValidity(e) {
@@ -323,18 +324,18 @@
       }
 
       if (res.status === 409) {
-        alert('Für diese E-Mail-Adresse existiert bereits ein Eintrag.');
+        alert(I18N.reg.fehler_email_doppelt);
       } else if (res.status === 403) {
-        alert('Anmeldungen sind derzeit nicht möglich.');
+        alert(I18N.reg.fehler_deaktiviert);
       } else if (res.status === 400) {
-        alert('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.');
+        alert(I18N.reg.fehler_ungueltig);
       } else {
-        alert('Ein Fehler ist aufgetreten :-( Bitte versuche es später noch einmal.');
+        alert(I18N.reg.fehler_allgemein);
       }
       btn.ariaBusy = false;
     } catch (error) {
       console.error('Fehler beim Eintragen:', error);
-      alert('Verbindungsfehler :-( Bitte versuche es später noch einmal.');
+      alert(I18N.reg.fehler_verbindung);
       btn.ariaBusy = false;
     }
   }
@@ -347,7 +348,7 @@
       if (e.preventDefault) e.preventDefault();
 
       if (form.checkValidity() === false) {
-        alert('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.');
+        alert(I18N.reg.fehler_ungueltig);
         return false;
       } else {
         form.classList.add('was-validated');
