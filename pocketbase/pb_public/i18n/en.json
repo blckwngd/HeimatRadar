@@ -55,7 +55,8 @@
         "fehler_ungueltig": "Invalid data. Please check your entries and try again.",
         "fehler_deaktiviert": "Registrations are currently not possible.",
         "fehler_allgemein": "An error occurred. Please try again later.",
-        "fehler_verbindung": "Connection error. Please try again later."
+        "fehler_verbindung": "Connection error. Please try again later.",
+        "btn_neuer_stand": "register another stall"
     },
 
     "regdone": {
@@ -81,9 +82,9 @@
     
     "login": {
         "bezeichnung": "Login",
-        "titel": "Einloggen zum Verwalten",
-        "inputUsername_label": "Username",
-        "inputUsername_platzhalter": "",
+        "titel": "Sign in to edit",
+        "inputUsername_label": "Email",
+        "inputUsername_platzhalter": "you@email.com",
         "inputPassword_label": "Password",
         "inputPassword_platzhalter": "*******",
         "btnLogin": "Login",

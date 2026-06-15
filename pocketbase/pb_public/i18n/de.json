@@ -53,7 +53,8 @@
         "fehler_ungueltig": "Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.",
         "fehler_deaktiviert": "Anmeldungen sind derzeit nicht möglich.",
         "fehler_allgemein": "Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.",
-        "fehler_verbindung": "Verbindungsfehler. Bitte versuche es später noch einmal."
+        "fehler_verbindung": "Verbindungsfehler. Bitte versuche es später noch einmal.",
+        "btn_neuer_stand": "weiteren Stand anlegen"
     },
 
     "regdone": {
@@ -79,9 +80,9 @@
     
     "login": {
         "bezeichnung": "Einloggen",
-        "titel": "Login for administration",
-        "inputUsername_label": "Benutzername",
-        "inputUsername_platzhalter": "me",
+        "titel": "Zum Bearbeiten anmelden",
+        "inputUsername_label": "E-Mail",
+        "inputUsername_platzhalter": "deine@email.de",
         "inputPassword_label": "Passwort",
         "inputPassword_platzhalter": "*******",
         "btnLogin": "Einloggen",

@@ -41,5 +41,5 @@ module.exports = {
   event_ort: "Musterstadt",
   event_land: "Deutschland",
   /** Bearbeiten eigener Einträge per Login aktivieren? */
-  enable_entry_edit: false,
+  enable_entry_edit: true,
 }

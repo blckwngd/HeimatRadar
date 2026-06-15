@@ -11,37 +11,9 @@ async function highlightStand() {
     });
 }
 
-async function verify(id) {
-  var el = document.getElementById("stand"+id);
-  var btns = el.getElementsByTagName("button");
-  var action = "verify";
-  if (btns[0].classList.contains("btn-warning")) {
-    if (!confirm("take down for maintenance?")) {
-      return;
-    }
-    action = "unverify";
-  }
-  let Response = await fetch('/staende.php', {
-    method: 'PATCH',
-    headers: {
-    'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ id: id, action: action }),
-  });
-  let result = await Response.json();
-  if (result.status == "OK") {
-    alert(result.message);
-    window.location.reload();
-  } else {
-    alert("ERROR");
-  }
-}
-
 async function updateTable(staende, config) {
-  let isLoggedIn = config.isLoggedIn || false
   var el = document.getElementById("tableContent")
   var numStaende = 0
-  // if (typeof staende[0] != "object") // nur ein Element, kein Array
   if (!Array.isArray(staende)) // nur ein Element, kein Array
     staende = [staende]
   if (staende.length == 0) {
@@ -50,71 +22,31 @@ async function updateTable(staende, config) {
   for (var i in staende) {
     var stand = staende[i];
     numStaende += parseInt(stand.anzahl) || 0;
-    var link = config.isPrintView ? '' : `<br/>(<a href="bingmaps:?cp=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>)`;
-    var found = false;
+    var link = config.isPrintView ? '' : `<br/>(<a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a>)`;
     var elStand = document.getElementById("stand" + stand.id);
     if (elStand) {
-      // update table element
+      // update table element (öffentliche Spalten)
       var els = elStand.getElementsByTagName("td");
-      var addr = stand.strasse + ", ${config.eventPlz} ${config.eventCity}";
-      if (isLoggedIn) {
-        els[0].innerHTML = (stand.name || '-') + (stand.wannValidiert ? " ✔" : " ❓");
-        els[1].innerHTML = stand.email || '-';
-        els[2].innerHTML = stand.telefon || '-';
-        els[3].innerHTML = `${stand.strasse} ${stand.hausnummer}${link}`;
-        els[4].innerHTML = stand.anzahl || '-';
-        els[5].innerHTML = stand.angebot || '-';
-      } else {
-        els[0].innerHTML = `${stand.strasse}${link}`;
-        els[1].innerHTML = stand.anzahl || '-';
-        els[2].innerHTML = stand.angebot || '-';
-      }
+      els[0].innerHTML = `${stand.strasse} ${stand.hausnummer}${link}`;
+      els[1].innerHTML = stand.anzahl || '-';
+      els[2].innerHTML = stand.angebot || '-';
     } else {
-      // create new table element
+      // create new table element (öffentliche Spalten)
       var elStand = document.createElement("tr");
       elStand.id = "stand" + stand.id;
-
-      if (isLoggedIn && !config.isPrintView) {
-        var eName = document.createElement("td");
-        eName.innerHTML = `${stand.name}` || '-';
-        eName.innerHTML += (stand.wannValidiert ? " ✔" : " ❓");
-        elStand.appendChild(eName);
-        
-        var eEmail = document.createElement("td");
-        eEmail.innerHTML = `${stand.email}` || '-';
-        elStand.appendChild(eEmail);
-        
-        var eTelefon = document.createElement("td");
-        eTelefon.innerHTML = `${stand.telefon}` || '-';
-        elStand.appendChild(eTelefon);
-      }
 
       var eAdresse = document.createElement("td");
       eAdresse.innerHTML = `${stand.strasse} ${stand.hausnummer}${link}`;
       elStand.appendChild(eAdresse);
-      
+
       var eAnzahl = document.createElement("td");
       eAnzahl.innerHTML = `${stand.anzahl}`;
       eAnzahl.style.textAlign = 'center'
       elStand.appendChild(eAnzahl);
-      
+
       var eAngebot = document.createElement("td");
       eAngebot.innerHTML = stand.angebot || '-';
       elStand.appendChild(eAngebot);
-
-      if (isLoggedIn && !config.isPrintView) {
-        var eKommentar = document.createElement("td");
-        eKommentar.innerHTML = stand.kommentar || '-';
-        elStand.appendChild(eKommentar);
-
-        
-        var eAktionen = document.createElement("td");
-        var verificationClass = (stand.wannValidiert ? "btn-warning" : "btn-success");
-        eAktionen.innerHTML  = `<button type="button" class="btn ${verificationClass}" onClick="verify(${stand.id})" title="change verification state" data-i18n="karte.inputVerify_label">verify</button>`;
-        eAktionen.innerHTML += `<button type="button" class="btn btn-danger" onClick="delete(${stand.id})" title="delete" data-i18n="karte.inputDelete_label">delete</button>`;
-        elStand.appendChild(eAktionen);
-        
-      }
 
       elStand.originalId = stand.id;
       if (!config.isPrintView) {
@@ -330,9 +262,12 @@ class HeimatRadarClient {
   }
 
   getOwnEntry() {
-    return this.pb.collection('objects').getFullList({ filter: 'type="hofflohmarkt-stand"' }).then((e) => {
-      return e[0]
-    })
+    const me = this.pb.authStore.record
+    if (!me) return Promise.resolve(null)
+    // Nur EIGENE Stände (sonst lieferte die listRule auch fremde öffentliche).
+    return this.pb.collection('objects').getFullList({
+      filter: `type="hofflohmarkt-stand" && owner="${me.id}"`
+    }).then((e) => e[0])
   }
 
   isLoggedIn() {

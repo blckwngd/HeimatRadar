@@ -16,27 +16,37 @@
     <script type="text/javascript" language="javascript">
       
       const hr = new HeimatRadarClient({{.config}})
+      let editId = null   // id des bearbeiteten Stands (null = neuer Stand)
       
-      window.onload = () => {
+      window.onload = async () => {
         hr.checkLoginState()
         
-        if (hr.isLoggedIn()) {
-          //prefill form
-          hr.getOwnEntry().then((entry) => {
-            console.log("MY ENTRY:")
-            console.log(entry)
-            document.getElementById("name").value = entry.name || ""
-            document.getElementById("email").value = entry.email || ""
-            document.getElementById("phone").value = entry.phone || ""
-            document.getElementById("strasse").value = entry.strasse || ""
-            document.getElementById("hausnummer").value = entry.hausnummer || ""
-            document.getElementById("angebot").value = entry.angebot || ""
-            document.getElementById("kommentar").value = entry.kommentar || ""
-            document.getElementById("angebot").value = entry.angebot || ""
-            document.getElementById("inputErinnerung").checked = entry.erinnerung || false
-            document.getElementById("anzahl").selectedIndex = parseInt(entry.anzahl)-1
-          })
+        if (!hr.isLoggedIn()) return
+
+        // Kontaktdaten aus dem User-Record vorbefüllen
+        const me = hr.pb.authStore.record
+        if (me) {
+          document.getElementById("name").value = me.name || ""
+          const emailEl = document.getElementById("email")
+          emailEl.value = me.email || ""
+          emailEl.readOnly = true   // E-Mail = Login-Identität, nicht änderbar
+          const phoneEl = document.getElementById("phone")
+          if (phoneEl) phoneEl.value = me.telefon || ""
+          const kommEl = document.getElementById("kommentar")
+          if (kommEl) kommEl.value = (me.app_data && me.app_data.heimatradar && me.app_data.heimatradar.kommentar) || ""
         }
+        // Bestehenden (ersten) Stand zum Bearbeiten laden
+        try {
+          const entry = await hr.getOwnEntry()
+          if (entry) {
+            editId = entry.id
+            const st = entry.state || {}
+            document.getElementById("strasse").value = st.strasse || ""
+            document.getElementById("hausnummer").value = st.hausnummer || ""
+            document.getElementById("angebot").value = st.angebot || ""
+            if (st.anzahl) document.getElementById("anzahl").value = String(st.anzahl)
+          }
+        } catch (e) { console.warn("prefill failed", e) }
       }
     </script>
   
@@ -267,6 +277,7 @@
 
     <section>
       <button type="submit" id="btnSubmit" data-i18n="reg.jetztTeilnehmen" class="btn btn-primary col-sm-4">JETZT TEILNEHMEN</button>
+      <button type="button" class="isLoggedIn secondary outline" style="display:none" onclick="neuerStand()" data-i18n="reg.btn_neuer_stand">weiteren Stand anlegen</button>
     </section>
   </form>
   
@@ -293,9 +304,19 @@
     e.ariaInvalid=!v;
   }
 
+  // Logged-in: leeren Stand-Modus aktivieren (weiteren Stand anlegen)
+  function neuerStand() {
+    editId = null;
+    document.getElementById('strasse').value = '';
+    document.getElementById('hausnummer').value = '';
+    document.getElementById('angebot').value = '';
+    document.getElementById('anzahl').selectedIndex = 0;
+    document.getElementById('strasse').focus();
+  }
+
   async function submitForm() {
     const btn = document.getElementById("btnSubmit");
-    const payload = {
+    const f = {
       name:       document.getElementById('name').value,
       email:      document.getElementById('email').value,
       telefon:    document.getElementById('phone')?.value || '',
@@ -306,20 +327,48 @@
       kommentar:  document.getElementById('kommentar')?.value || ''
     };
 
+    // --- Eingeloggt: direkt via SDK (Owner-Rechte) ---
+    if (hr.isLoggedIn()) {
+      try {
+        const me = hr.pb.authStore.record;
+        const appData = me.app_data || {};
+        appData.heimatradar = Object.assign({}, appData.heimatradar, { kommentar: f.kommentar });
+        await hr.pb.collection('users').update(me.id, { name: f.name, telefon: f.telefon, app_data: appData });
+
+        if (editId) {
+          // bestehenden Stand aktualisieren (verifiziert/Quelle bleiben erhalten)
+          const cur = await hr.pb.collection('objects').getOne(editId);
+          const st = Object.assign({}, cur.state, { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl });
+          await hr.pb.collection('objects').update(editId, { state: st });
+        } else {
+          // weiteren Stand anlegen (Owner wird serverseitig gesetzt; muss neu verifiziert werden)
+          await hr.pb.collection('objects').create({
+            type: 'hofflohmarkt-stand',
+            state: { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl, icon: 'store', verifiziert: false, source: 'heimatradar' }
+          });
+        }
+        btn.ariaBusy = false;
+        window.location.href = '/registriert';
+      } catch (error) {
+        console.error('Speichern fehlgeschlagen:', error);
+        alert(I18N.reg.fehler_allgemein);
+        btn.ariaBusy = false;
+      }
+      return;
+    }
+
+    // --- Anonym: privilegierte Route /hr/register (legt Wegwerf-User + Objekt an) ---
     try {
-      // Anlage läuft über die privilegierte Route /hr/register (legt
-      // Wegwerf-User + objects-Record an). Anonyme dürfen objects nicht
-      // direkt erstellen.
       const res = await fetch('/hr/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(f)
       });
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
         btn.ariaBusy = false;
-        window.location.href = `/registriert?key=${encodeURIComponent(data.key || '')}`;
+        window.location.href = `/registriert?key=${encodeURIComponent(data.key || '')}&email=${encodeURIComponent(f.email)}`;
         return;
       }
 

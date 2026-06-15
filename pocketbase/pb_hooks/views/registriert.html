@@ -40,8 +40,8 @@
       </section>
 
       {{if .config.enable_entry_edit}}
-      <section>
-        <mark>{{.i18n.regdone.link_fuer_bearbeitung}} <a href="/login?key={{.key}}">{{.config.pocketbase_uri}}/login?key={{.key}}</a></mark><br/>
+      <section id="editLinkSection" style="display:none">
+        <mark>{{.i18n.regdone.link_fuer_bearbeitung}} <a id="editLink" href="#"></a></mark><br/>
         <small>{{.i18n.regdone.link_warnung}}</small>
       </section>
       {{end}}
@@ -61,6 +61,19 @@
 <script src="/static/inc/i18n.js"></script>
 
 <script type="text/javascript">
+  // Magic-Edit-Link aus den URL-Parametern (?key=<token>&email=<email>) bauen.
+  (function () {
+    var p = new URLSearchParams(window.location.search);
+    var key = p.get("key"), email = p.get("email");
+    var sec = document.getElementById("editLinkSection");
+    if (sec && key && email) {
+      var url = window.location.origin + "/login?email=" + encodeURIComponent(email) + "&key=" + encodeURIComponent(key);
+      var a = document.getElementById("editLink");
+      a.href = url;
+      a.textContent = url;
+      sec.style.display = "";
+    }
+  })();
 </script>
 </body>
 </html>

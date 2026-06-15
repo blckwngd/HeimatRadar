@@ -132,19 +132,9 @@
           <table class="striped">
             <thead>
               <tr>
-                {{if and .isLoggedIn not .isPrintView}}
-                <th scope="col" data-i18n="reg.inputName_label">{{.i18n.reg.inputName_label}}</th>
-                <th data-i18n="reg.inputEmail_label">{{.i18n.reg.inputEmail_label}}</th>
-                <th data-i18n="reg.inputPhone_label">{{.i18n.reg.inputPhone_label}}</th>
-                {{end}}
                 <th style="width:170pt;" data-i18n="reg.inputStrasse_label">{{.i18n.reg.inputStrasse_label}}</th>
                 <th style="width:80px;"><center><small data-i18n="reg.inputAnzahl_label">{{.i18n.reg.inputAnzahl_label}}</small></center></th>
                 <th data-i18n="reg.inputAngebot_label">{{.i18n.reg.inputAngebot_label}}</th>
-
-                {{if and .isLoggedIn not .isPrintView}}
-                <th data-i18n="reg.inputKommentar_label">{{.i18n.reg.inputKommentar_label}}</th>
-                <th data-i18n="karte.inputAktionen_label">{{.i18n.reg.inputAktionen_label}}</th>
-                {{end}}
               </tr>
             </thead>
             <tbody id="tableContent">
