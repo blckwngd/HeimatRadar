@@ -189,13 +189,20 @@ function initHeimatRadar(hr, config) {
     icon: (o.state && o.state.icon) || 'store',
     koordinaten: (o.lon != null && o.lat != null) ? { type: 'Point', coordinates: [o.lon, o.lat] } : null
   })
-  hr.pb.collection('objects').getFullList({ filter: 'type="hofflohmarkt-stand"' }).then((objs) => {
-    const e = objs.map(toStand)
+  const render = (objects) => {
+    const e = objects.filter(o => o.type === 'hofflohmarkt-stand').map(toStand)
     d = e
     e.sort(compareStreetAddress)
     updateMap(map, e, config)
     updateTable(e, config)
-  });
+  }
+  // Realtime über die Ajna-Bibliothek: onObjectsChanged feuert bei jeder
+  // Änderung; connect() lädt initial + aktiviert das Realtime-Abo.
+  hr.ajna.onObjectsChanged(render)
+  hr.ajna.connect()
+  // Neu freigeschaltete Stände lösen kein objects-Event aus (nur die ACE
+  // ändert sich) → periodischer Refresh als Ergänzung zum Realtime-Abo.
+  if (!config.isPrintView) setInterval(() => hr.ajna.refreshObjects().catch(() => {}), 30000)
 
   if (!config.isPrintView) {
     //window.setInterval(function(){updateData(map, isPrintView)}, 5000)
@@ -254,40 +261,37 @@ function setLanguage(selectEl) {
   location.href=url
 }
 
+// HeimatRadar-spezifische Fassade über den Ajna-Client (Browser-Port).
+// Alle Objekt-/Realtime-/Auth-Operationen laufen über this.ajna; this.pb
+// bleibt als Escape-Hatch (z. B. User-Profil-Update, das die Lib nicht abdeckt).
 class HeimatRadarClient {
 
   constructor(config) {
     this.config = config
-    this.pb = new PocketBase(config.pocketbase_uri)
+    this.ajna = new AjnaClient({ id: 'hr', url: config.pocketbase_uri })
+    this.pb = this.ajna.pb
   }
 
-  getOwnEntry() {
-    const me = this.pb.authStore.record
-    if (!me) return Promise.resolve(null)
-    // Nur EIGENE Stände (sonst lieferte die listRule auch fremde öffentliche).
-    return this.pb.collection('objects').getFullList({
-      filter: `type="hofflohmarkt-stand" && owner="${me.id}"`
-    }).then((e) => e[0])
+  // Eigenen (ersten) Stand via Ajna laden — fürs Prefill der Bearbeitung.
+  async getOwnEntry() {
+    const me = this.ajna.currentUser()
+    if (!me) return null
+    await this.ajna.refreshObjects()
+    return this.ajna.getObjects().find(o => o.type === 'hofflohmarkt-stand' && o.owner === me.id) || null
   }
 
   isLoggedIn() {
-    return this.pb.authStore.isValid
+    return this.ajna.isLoggedIn()
   }
 
   checkLoginState() {
-    let els1 = document.getElementsByClassName("isLoggedIn")
-    let els2 = document.getElementsByClassName("isNotLoggedIn")
-
-    for (var i=0; i<els1.length; i++) {
-      els1[i].style.display = this.pb.authStore.isValid ? 'block' : 'none'
-    }
-    for (var i=0; i<els2.length; i++) {
-      els2[i].style.display = this.pb.authStore.isValid ? 'none' : 'block'
-    }
+    const valid = this.ajna.isLoggedIn()
+    for (const el of document.getElementsByClassName("isLoggedIn"))    el.style.display = valid ? 'block' : 'none'
+    for (const el of document.getElementsByClassName("isNotLoggedIn")) el.style.display = valid ? 'none' : 'block'
   }
 
   logout() {
-    this.pb.authStore.clear()
+    this.ajna.logout()
     window.location.reload()
   }
 

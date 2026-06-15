@@ -12,6 +12,7 @@
 
   <!-- HeimatRadar -->
   <link href='/static/inc/heimatradar/heimatradar.css' rel='stylesheet' />
+  <script src='/static/inc/heimatradar/AjnaClient.js'></script>
   <script src='/static/inc/heimatradar/heimatradar.js'></script>
   <script type="text/javascript" language="javascript">
     const hr = new HeimatRadarClient({{.config}})
@@ -71,7 +72,7 @@
   const btn = document.getElementById("btnSubmit");
 
   function doLogin(email, password) {
-    return hr.pb.collection("users").authWithPassword(email, password).then(() => {
+    return hr.ajna.login(email, password).then(() => {
       window.location.href = "registrierung"
     })
   }

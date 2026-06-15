@@ -12,6 +12,7 @@
       
     <!-- HeimatRadar -->
     <link href='/static/inc/heimatradar/heimatradar.css' rel='stylesheet' />
+    <script src='/static/inc/heimatradar/AjnaClient.js'></script>
     <script src='/static/inc/heimatradar/heimatradar.js'></script>
     <script type="text/javascript" language="javascript">
       
@@ -330,19 +331,20 @@
     // --- Eingeloggt: direkt via SDK (Owner-Rechte) ---
     if (hr.isLoggedIn()) {
       try {
-        const me = hr.pb.authStore.record;
+        const me = hr.ajna.currentUser();
+        // User-Profil-Update: kein Ajna-Routine dafür → Escape-Hatch (hr.pb).
         const appData = me.app_data || {};
         appData.heimatradar = Object.assign({}, appData.heimatradar, { kommentar: f.kommentar });
         await hr.pb.collection('users').update(me.id, { name: f.name, telefon: f.telefon, app_data: appData });
 
         if (editId) {
           // bestehenden Stand aktualisieren (verifiziert/Quelle bleiben erhalten)
-          const cur = await hr.pb.collection('objects').getOne(editId);
-          const st = Object.assign({}, cur.state, { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl });
-          await hr.pb.collection('objects').update(editId, { state: st });
+          const cur = hr.ajna.getObjectById(editId);
+          const st = Object.assign({}, cur && cur.state, { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl });
+          await hr.ajna.updateObject(editId, { state: st });
         } else {
           // weiteren Stand anlegen (Owner wird serverseitig gesetzt; muss neu verifiziert werden)
-          await hr.pb.collection('objects').create({
+          await hr.ajna.createObject({
             type: 'hofflohmarkt-stand',
             state: { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl, icon: 'store', verifiziert: false, source: 'heimatradar' }
           });
