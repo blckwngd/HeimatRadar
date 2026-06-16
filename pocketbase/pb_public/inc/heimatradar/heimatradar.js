@@ -156,6 +156,8 @@ function initHeimatRadar(hr, config) {
 
   map = L.map('map', {
     zoomSnap: 0.25,
+    maxZoom: 20,            // nötig für maplibre-gl-leaflet (Vektor-Layer)
+    minZoom: 3,
     fullscreenControl: true,
     // Mobil: eine Fingergeste scrollt die SEITE (Karte fängt das Wischen nicht
     // ab), zwei Finger bewegen die Karte. Desktop: Strg/⌘ + Scrollen zoomt.
@@ -169,18 +171,25 @@ function initHeimatRadar(hr, config) {
     }
   }).setView(config.initialCoords, config.initialZoom);
 
-  // CARTO "Voyager", aber GROSS dargestellt für gut lesbare Beschriftung
-  // (wichtig u. a. für ältere Nutzer): echte @2x-Kacheln werden via tileSize
-  // 512 + zoomOffset -1 vergrößert gezeigt — große Labels wie früher, aber aus
-  // hochauflösenden Kacheln (also viel weniger unscharf als die alte
-  // 256px-Hochskalierung). Truly skalierbare Labels = später via MapLibre.
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
-      subdomains: 'abcd',
-      maxZoom: 20,
-      tileSize: 512,
-      zoomOffset: -1,
+  // Vektor-Basemap via MapLibre-GL (in Leaflet eingebettet, Plugin
+  // maplibre-gl-leaflet). Beschriftungen werden live gerendert → auf JEDER
+  // Zoomstufe scharf und (anders als bei Raster-Kacheln) viele Straßennamen
+  // sichtbar, auch auf der Orts-Übersicht → druckgeeignet.
+  // Freier, key-freier Vektor-Style von OpenFreeMap. preserveDrawingBuffer
+  // sorgt dafür, dass der WebGL-Canvas auch beim Drucken/Screenshot erscheint.
+  if (L.maplibreGL) {
+    L.maplibreGL({
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
+      preserveDrawingBuffer: true
+    }).addTo(map);
+  } else {
+    // Fallback, falls MapLibre nicht lädt: Raster-Basemap (große @2x-Labels).
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
+      subdomains: 'abcd', maxZoom: 20, tileSize: 512, zoomOffset: -1,
       attribution: '© OpenStreetMap, © CARTO'
-  }).addTo(map);
+    }).addTo(map);
+  }
 
   // Marker-Ebene: optional Clustering (config.clustering), sonst FeatureGroup.
   markerLayer = (config.clustering && L.markerClusterGroup)
