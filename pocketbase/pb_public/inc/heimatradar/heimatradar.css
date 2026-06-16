@@ -15,8 +15,11 @@
 
 body {
   font-size: 14pt;
-  font-family: Verdana,Geneva,sans-serif;
-  /*min-height: 75rem;*/
+  /* Moderne, gut lesbare System-Schrift (kein externer Font-Download).
+     Alternativen für maximale Lesbarkeit: "Atkinson Hyperlegible" (a11y) oder
+     "Inter" — jeweils per Google-Fonts-Link + hier eintragen. */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55;
   height: 100%;
 }
 
@@ -73,12 +76,12 @@ table th {
   text-align: left;
   vertical-align: bottom;
   font-size: 14pt;
-  font-family: Verdana,Geneva,sans-serif;
+  font-family: inherit;
 }
 table td {
   border: 1pt solid #000000;
   font-size: 13pt;
-  font-family: Verdana,Geneva,sans-serif;
+  font-family: inherit;
   vertical-align: top;
 }
 

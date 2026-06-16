@@ -169,11 +169,17 @@ function initHeimatRadar(hr, config) {
     }
   }).setView(config.initialCoords, config.initialZoom);
 
-  // Native 256px-Tiles + detectRetina → scharfe Beschriftung (auch auf HiDPI).
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap',
-      detectRetina: true
+  // CARTO "Voyager", aber GROSS dargestellt für gut lesbare Beschriftung
+  // (wichtig u. a. für ältere Nutzer): echte @2x-Kacheln werden via tileSize
+  // 512 + zoomOffset -1 vergrößert gezeigt — große Labels wie früher, aber aus
+  // hochauflösenden Kacheln (also viel weniger unscharf als die alte
+  // 256px-Hochskalierung). Truly skalierbare Labels = später via MapLibre.
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
+      subdomains: 'abcd',
+      maxZoom: 20,
+      tileSize: 512,
+      zoomOffset: -1,
+      attribution: '© OpenStreetMap, © CARTO'
   }).addTo(map);
 
   // Marker-Ebene: optional Clustering (config.clustering), sonst FeatureGroup.
@@ -250,7 +256,7 @@ function setupGps(config) {
       b.href = '#'
       b.title = (config.i18n && config.i18n.karte && config.i18n.karte.gps_button) || 'Mein Standort'
       b.innerHTML = '📍'
-      b.style.cssText = 'font-size:20px;text-align:center;line-height:34px;width:34px;height:34px'
+      b.style.cssText = 'font-size:20px;text-align:center;line-height:34px;width:34px;height:34px;cursor:pointer;user-select:none;text-decoration:none'
       L.DomEvent.on(b, 'click', (ev) => {
         L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev)
         if (lastPos) map.setView(lastPos, Math.max(map.getZoom(), 16))
