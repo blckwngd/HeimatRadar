@@ -26,10 +26,16 @@ body {
 }
 
 #map {
-  height: 75%;
-  min-height: 600px;
-  width: 92%;
-  margin: 0 auto; 
+  height: 75vh;
+  min-height: 380px;
+  width: 100%;
+  margin: 0 auto;
+}
+@media (min-width: 850px) {
+  #map {
+    width: 92%;
+    height: 70vh;
+  }
 }
 
 #qr {

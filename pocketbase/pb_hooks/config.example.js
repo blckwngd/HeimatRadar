@@ -42,4 +42,7 @@ module.exports = {
   event_land: "Deutschland",
   /** Bearbeiten eigener Einträge per Login aktivieren? */
   enable_entry_edit: true,
+
+  /** Marker bei dichten Lagen auf der Karte gruppieren (Clustering)? */
+  enable_clustering: false,
 }

@@ -26,9 +26,21 @@
     <script src='https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/Leaflet.fullscreen.min.js'></script>
     <link href='https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css' rel='stylesheet' />
   
-    <!-- GPS AddIn | https://github.com/stefanocudini/leaflet-gps -->
-    <script src='/static/inc/leaflet-gps/leaflet-gps.min.js'></script>
-    <link href='/static/inc/leaflet-gps/leaflet-gps.min.css' rel='stylesheet' />
+    <!-- Marker-Clustering | https://github.com/Leaflet/Leaflet.markercluster -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <!-- Gesture-Handling (Mobil: 1 Finger scrollt Seite, 2 Finger bewegen Karte) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.css" />
+    <script src="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.js"></script>
+    <script>
+      // Der UMD-Build registriert den Handler nicht selbst → manuell anbinden
+      // (muss VOR L.map() laufen). Aktivierung dann via { gestureHandling: true }.
+      if (window.leafletGestureHandling && window.leafletGestureHandling.GestureHandling) {
+        L.Map.addInitHook("addHandler", "gestureHandling", window.leafletGestureHandling.GestureHandling);
+      }
+    </script>
 
     <!-- PocketBase | https://pocketbase.io/ -->
     <script src="/static/inc/pocketbase/pocketbase.umd.js"></script>
@@ -75,6 +87,7 @@
           eventPlz: {{.config.event_plz}},
           eventCity: {{.config.event_ort}},
           eventCountry: {{.config.eventCountry}},
+          clustering: {{.config.enable_clustering}},
           isLoggedIn: {{.isLoggedIn}},
           selectedLanguage: {{.selectedLanguage}}
         })

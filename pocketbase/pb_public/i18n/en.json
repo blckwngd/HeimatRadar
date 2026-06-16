@@ -77,7 +77,8 @@
         "inputDelete_label": "delete",
         "zusammenfassung_druckansicht": "There are %1 booths at %2 locations.<br/>Interactive map on <b>www.rethink-ev.de</b>",
         "zusammenfassung": "%1 booths have signed up at %2 locations! (<a href='#' onclick='toggleFullscreen()'>fullscreen</a>)",
-        "hinweis_druckansicht": "This layout is intended to be printed on A4 or A5. The embedded QR-code links to the events webseite."
+        "hinweis_druckansicht": "This layout is intended to be printed on A4 or A5. The embedded QR-code links to the events webseite.",
+        "gps_button": "My location"
     },
     
     "login": {

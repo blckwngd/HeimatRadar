@@ -1,14 +1,41 @@
 var map;
-var gpsControl;
+var markerLayer;          // L.featureGroup ODER L.markerClusterGroup (in init gesetzt)
+var markersById = {};     // id -> Leaflet-Marker (idempotentes Re-Rendern, Realtime)
+var gpsCentered = false;  // einmaliges Auto-Zentrieren auf die Nutzerposition
+
+// Plattformabhängiger Maps-Link: native App auf Apple/Android, sonst Google Maps.
+function mapsUrl(strasse, hausnummer, config) {
+  const q = encodeURIComponent((`${strasse} ${hausnummer}, ${config.eventPlz || ''} ${config.eventCity || ''}`).trim())
+  const ua = navigator.userAgent || ''
+  if (/iPhone|iPad|iPod|Macintosh/.test(ua)) return `https://maps.apple.com/?q=${q}`   // Apple → Apple Maps
+  return `https://www.google.com/maps/search/?api=1&query=${q}`                         // Android (native App) + Desktop → Google Maps
+}
+
+function iconFor(stand, config) {
+  const opts = { markerColor: 'green', iconColor: 'white', prefix: 'fa', extraClasses: 'big', svg: true }
+  switch (stand.icon) {
+    case 'cart':    opts.icon = 'fa-shopping-cart'; break
+    case 'food':    opts.icon = 'fa-utensils'; break
+    case 'coffee':  opts.icon = 'fa-coffee'; break
+    case 'info':    opts.icon = 'fa-info-circle'; break
+    case 'parking': opts.icon = 'fa-car'; break
+    case 'toilet':  opts.icon = 'fa-restroom'; break
+    default:        opts.icon = 'fa-store'
+  }
+  if (config.isPrintView) opts.shadowSize = [0, 0]
+  return L.ExtraMarkers.icon(opts)
+}
+
+function popupHtml(stand, config) {
+  const numberHint = (stand.anzahl == 1) ? `1 ${config.i18n.standSingular}` : `${stand.anzahl} ${config.i18n.standPlural}`
+  const link = config.isPrintView ? '' : `<a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">In Maps öffnen</a>`
+  return `<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`
+}
 
 async function highlightStand() {
-  var standId = this.originalId;
   map.closePopup();
-  map.eachLayer(function(layer){
-        if (typeof layer.dbId != "undefined" && layer.dbId == standId) {
-          layer.openPopup();
-        }
-    });
+  var m = markersById[this.originalId];
+  if (m) m.openPopup();
 }
 
 async function updateTable(staende, config) {
@@ -22,7 +49,7 @@ async function updateTable(staende, config) {
   for (var i in staende) {
     var stand = staende[i];
     numStaende += parseInt(stand.anzahl) || 0;
-    var link = config.isPrintView ? '' : `<br/>(<a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a>)`;
+    var link = config.isPrintView ? '' : `<br/>(<a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">In Maps öffnen</a>)`;
     var elStand = document.getElementById("stand" + stand.id);
     if (elStand) {
       // update table element (öffentliche Spalten)
@@ -70,79 +97,43 @@ async function updateTable(staende, config) {
   
 }
 
+// Idempotentes Re-Rendern der Marker über ein Register (markersById) auf der
+// markerLayer (FeatureGroup oder Cluster-Gruppe). Funktioniert mit Realtime
+// (wiederholte Aufrufe mit der vollen Liste) und mit Clustering.
 async function updateMap(map, staende, config) {
-  if (typeof staende[0] != "object") // nur ein Element, kein Array
-    staende = [staende];
-  if (staende.length == 0) {
-    return
-  }
+  if (!markerLayer) return
+  if (!Array.isArray(staende)) staende = [staende]
+  const seen = {}
   for (var i in staende) {
-    var stand = staende[i];
-    var found = false;
-    var link = config.isPrintView ? '' : `<a href="bingmaps:?cp=${stand.strasse}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>`;
-    var numberHint = (stand.anzahl == 1) ? `1 ${config.i18n.standSingular}` : `${stand.anzahl} ${config.i18n.standPlural}`
-
-    map.eachLayer(function(layer){
-        if (typeof layer.dbId != "undefined" && layer.dbId == stand.id) {
-          found = true;
-          if (layer.dbStrasse !== stand.strasse) {
-            layer.dbStrasse = stand.strasse;
-            layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
-          }
-          if (layer.dbAngebot !== stand.angebot) {
-            layer.dbAngebot = stand.angebot;
-            layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
-          }
-        }
-    });
-    if (!found) {
-      var markerOptions = {
-        markerColor: 'green',
-        iconColor: 'white',
-        prefix: 'fa',
-        extraClasses: 'big',
-        svg: true
-      }
-
-      switch(stand.icon) {
-        case 'store': markerOptions.icon='fa-store'; break;
-        case 'cart': markerOptions.icon='fa-shopping-cart'; break;
-        case 'food': markerOptions.icon='fa-utensils'; break;
-        case 'coffee': markerOptions.icon='fa-coffee'; break;
-        case 'info': markerOptions.icon='fa-info-circle'; break;
-        case 'parking': markerOptions.icon='fa-car'; break;
-        case 'toilet': markerOptions.icon='fa-restroom'; break;
-        default: markerOptions.icon='fa-store';
-      }
-
-      if (config.isPrintView) { markerOptions.shadowSize = [0, 0] }
-
-      var myMarker = L.ExtraMarkers.icon(markerOptions);
-      if (stand.koordinaten) {
-        var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`});
-        marker.dbId = stand.id;
-        marker.dbStrasse = stand.strasse;
-        marker.dbAngebot = stand.angebot;
-        marker.addTo(map);
-        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
-      } else {
-        console.log(`coordinates for entry at ${stand.strasse} ${stand.hausnummer} were not set.`)
-      }
+    var stand = staende[i]
+    if (!stand.koordinaten) {
+      console.log(`coordinates for entry at ${stand.strasse} ${stand.hausnummer} were not set.`)
+      continue
+    }
+    seen[stand.id] = true
+    var c = stand.koordinaten.coordinates          // [lon, lat] — NICHT mutieren
+    var latlng = [c[1], c[0]]
+    var title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`
+    var m = markersById[stand.id]
+    if (m) {
+      m.setLatLng(latlng)
+      m.setIcon(iconFor(stand, config))
+      m.options.title = title
+      m.setPopupContent(popupHtml(stand, config))
+    } else {
+      m = L.marker(latlng, { icon: iconFor(stand, config), title: title })
+      m.dbId = stand.id
+      m.bindPopup(popupHtml(stand, config))
+      markersById[stand.id] = m
+      markerLayer.addLayer(m)
     }
   }
-  
-  if (config.isPrintView) { fitView(); }
-  
-}
+  // Stände, die nicht mehr in der Liste sind (gelöscht/offline), entfernen.
+  for (var id in markersById) {
+    if (!seen[id]) { markerLayer.removeLayer(markersById[id]); delete markersById[id] }
+  }
 
-async function updateData(map, isPrintView) {
-  let Response = await fetch('/staende.php/');
-  let staende = await Response.json();
-  updateMap(map, staende, isPrintView);
-  updateTable(staende, isPrintView);
-  staende0 = staende;
+  if (config.isPrintView) { fitView(); }
 }
 
 function compareStreetAddress(a, b) {
@@ -163,23 +154,42 @@ function compareStreetAddress(a, b) {
   
 function initHeimatRadar(hr, config) {
 
-  map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
+  map = L.map('map', {
+    zoomSnap: 0.25,
+    fullscreenControl: true,
+    // Mobil: eine Fingergeste scrollt die SEITE (Karte fängt das Wischen nicht
+    // ab), zwei Finger bewegen die Karte. Desktop: Strg/⌘ + Scrollen zoomt.
+    gestureHandling: !config.isPrintView,
+    gestureHandlingOptions: {
+      text: {
+        touch: "Zum Bewegen zwei Finger benutzen",
+        scroll: "Zum Zoomen Strg + Scrollen",
+        scrollMac: "Zum Zoomen ⌘ + Scrollen"
+      }
+    }
+  }).setView(config.initialCoords, config.initialZoom);
 
+  // Native 256px-Tiles + detectRetina → scharfe Beschriftung (auch auf HiDPI).
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
-      tileSize: 512,
-      zoomOffset: -1
+      detectRetina: true
   }).addTo(map);
+
+  // Marker-Ebene: optional Clustering (config.clustering), sonst FeatureGroup.
+  markerLayer = (config.clustering && L.markerClusterGroup)
+    ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45 })
+    : L.featureGroup();
+  markerLayer.addTo(map);
+
   if (config.isPrintView) {
     map.removeControl(map.zoomControl)
     map.removeControl(map.attributionControl)
     window.setTimeout(fitView, 1000)
   }
-  
-  // Objekte (Stände) laden und auf das vom Renderer erwartete flache Format
-  // mappen: Domänenfelder liegen jetzt in state.*, Koordinaten in lat/lon.
-  // Die listRule liefert anonym automatisch nur freigeschaltete Stände.
+
+  // Objekte (Stände) live über die Ajna-Bibliothek. Felder liegen in state.*,
+  // Koordinaten in lat/lon; die anonyme listRule liefert nur freigeschaltete.
   const toStand = (o) => ({
     id: o.id,
     strasse: (o.state && o.state.strasse) || '',
@@ -189,12 +199,19 @@ function initHeimatRadar(hr, config) {
     icon: (o.state && o.state.icon) || 'store',
     koordinaten: (o.lon != null && o.lat != null) ? { type: 'Point', coordinates: [o.lon, o.lat] } : null
   })
+  let initialFitDone = false
   const render = (objects) => {
     const e = objects.filter(o => o.type === 'hofflohmarkt-stand').map(toStand)
     d = e
     e.sort(compareStreetAddress)
     updateMap(map, e, config)
     updateTable(e, config)
+    // Einmalig auf alle Stände einpassen (sobald welche geladen sind) — außer
+    // GPS hat bereits auf die Nutzerposition zentriert.
+    if (!initialFitDone && !gpsCentered && !config.isPrintView && markerLayer.getLayers().length) {
+      map.fitBounds(markerLayer.getBounds(), { padding: [30, 30], maxZoom: 17 })
+      initialFitDone = true
+    }
   }
   // Realtime über die Ajna-Bibliothek: onObjectsChanged feuert bei jeder
   // Änderung; connect() lädt initial + aktiviert das Realtime-Abo.
@@ -204,21 +221,49 @@ function initHeimatRadar(hr, config) {
   // ändert sich) → periodischer Refresh als Ergänzung zum Realtime-Abo.
   if (!config.isPrintView) setInterval(() => hr.ajna.refreshObjects().catch(() => {}), 30000)
 
-  if (!config.isPrintView) {
-    //window.setInterval(function(){updateData(map, isPrintView)}, 5000)
-    gpsControl = new L.Control.Gps({
-        autoActive: true,
-        title: 'Karte auf Standort zentrieren',
-        style: {radius:8,color:'#c20',fillColor:'#f23'},
-        callErr: (e) => { /** don't spam the browser */ gpsControl.activate()},
-        textErr: 'location error'
-    })
-    map.addControl(gpsControl)
-    gpsControl._button.innerHTML='🎯'
-  } else {
-//    alert(config.i18n.karte.hinweis_druckansicht)
-  }
-  
+  if (!config.isPrintView) setupGps(config)
+}
+
+// Standort: Live-Positionspunkt + Genauigkeitskreis, EINMALIGES Auto-Zentrieren
+// (kein Zurückspringen bei jedem Fix), "Mein Standort"-Button zum manuellen
+// Re-Zentrieren. Fehler werden still behandelt (kein Retry-Loop).
+function setupGps(config) {
+  let posMarker = null, posCircle = null, lastPos = null
+
+  map.on('locationfound', (e) => {
+    lastPos = e.latlng
+    if (!posMarker) {
+      posMarker = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map)
+      posCircle = L.circle(e.latlng, { radius: e.accuracy, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.12 }).addTo(map)
+    } else {
+      posMarker.setLatLng(e.latlng)
+      posCircle.setLatLng(e.latlng).setRadius(e.accuracy)
+    }
+    if (!gpsCentered) { gpsCentered = true; map.setView(e.latlng, Math.max(map.getZoom(), 16)) }
+  })
+  map.on('locationerror', () => { /* still — kein Retry-Loop; Button bleibt nutzbar */ })
+
+  const Locate = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd: function () {
+      const b = L.DomUtil.create('a', 'leaflet-bar leaflet-control')
+      b.href = '#'
+      b.title = (config.i18n && config.i18n.karte && config.i18n.karte.gps_button) || 'Mein Standort'
+      b.innerHTML = '📍'
+      b.style.cssText = 'font-size:20px;text-align:center;line-height:34px;width:34px;height:34px'
+      L.DomEvent.on(b, 'click', (ev) => {
+        L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev)
+        if (lastPos) map.setView(lastPos, Math.max(map.getZoom(), 16))
+        else map.locate({ setView: false, enableHighAccuracy: true })
+      })
+      return b
+    }
+  })
+  map.addControl(new Locate())
+
+  // Laufende Ortung starten (löst die Standortabfrage aus; bei Ablehnung
+  // bleibt der Button für manuelles Auslösen).
+  map.locate({ watch: true, enableHighAccuracy: true, maximumAge: 10000 })
 }
 
 function fitView() {
@@ -227,16 +272,10 @@ function fitView() {
   el.style.height="200mm"
   el.style.marginLeft="5mm"
   map.invalidateSize()
-  var markers = []
-  map.eachLayer(function (layer) { 
-    if (typeof layer.dbId != "undefined") {
-      markers.push(layer)
-    }
-  });
-  var group = new L.featureGroup(markers)
-  map.fitBounds(group.getBounds())
-  map.zoomIn(0.5)
-
+  if (markerLayer && markerLayer.getLayers().length) {
+    map.fitBounds(markerLayer.getBounds())
+    map.zoomIn(0.5)
+  }
 }
 
 function toggleFullscreen() {
