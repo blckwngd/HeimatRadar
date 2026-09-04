@@ -1,13 +1,21 @@
+// ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
+// Quelle: Ajna client/core/AjnaManager.js @ dba735d (+ nicht eingecheckte Änderungen)
+//
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
 import { ServerRegistry } from './ServerRegistry.js'
+import { privacy } from './PrivacyPolicy.js'
 
 const FALLBACK_SERVER_ID = 'default'
 
 function hasLocalStorage() {
-  // Existenz ALLEIN reicht nicht — Node 22+/25 stellt `localStorage` als
-  // unfertigen Global bereit, dessen Methoden bei Aufruf werfen. Wir
-  // probieren einen No-Op-Read, um die echte Funktionalität zu testen.
+  // Die Registry/Multi-Server ist ein BROWSER-Feature. Node 22+/25 stellt
+  // `localStorage` inzwischen als (teils dateigestützten) Global bereit —
+  // verlässt man sich nur auf dessen Existenz/Funktion, nimmt ein Agent
+  // fälschlich den Registry-Pfad und nutzt eine persistierte (ggf. stale)
+  // Server-URL statt der konfigurierten AJNA_URL (führte zu /ajnaapi-404).
+  // Daher zwingend einen echten Browser-Kontext (window) verlangen.
+  if (typeof window === 'undefined') return false
   try {
     if (typeof localStorage === 'undefined' || !localStorage) return false
     localStorage.getItem('__ajna_storage_probe__')
@@ -135,6 +143,7 @@ export class AjnaManager {
   logout()                       { return this.defaultClient.logout() }
   isLoggedIn()                   { return this.defaultClient.isLoggedIn() }
   currentUser()                  { return this.defaultClient.currentUser() }
+  updateCurrentUser(fields)      { return this.defaultClient.updateCurrentUser(fields) }
   onAuthChanged(callback)        { return this.defaultClient.onAuthChanged(callback) }
 
   // ===================================================================
@@ -284,6 +293,20 @@ export class AjnaManager {
   }
 
   /**
+   * Verifiziert das Token eines Servers gegen den Server (siehe
+   * AjnaClient.verifySession). Bei 'revoked' wurde das lokale Token geleert,
+   * daher anschließend ein onServersChanged feuern.
+   * @returns {Promise<'logged-out'|'confirmed'|'revoked'|'unreachable'>}
+   */
+  async verifyServerSession(serverId) {
+    const c = this.clients.get(serverId)
+    if (!c) return 'logged-out'
+    const status = await c.verifySession()
+    if (status === 'revoked') this._emitServersChanged()
+    return status
+  }
+
+  /**
    * Listener für Änderungen an der Server-Liste (add/remove/login/logout/
    * default-switch). Callback erhält keine Argumente — der Caller liest
    * den frischen Zustand via getServers().
@@ -411,12 +434,207 @@ export class AjnaManager {
     return this._clientFor(compositeId).onInteract(compositeId, callback)
   }
 
+  /**
+   * Nähe melden — zweiter Choke-Point neben publishInterestArea. Composite-IDs
+   * werden nach Server sortiert; jeder Server erfährt nur Übergänge bei SEINEN
+   * Objekten.
+   *
+   * Die Stufe gated NUR `enter`, nie `leave`: „ich bin da" verrät etwas, „ich
+   * bin weg" nimmt etwas zurück. Würde man beide gleich behandeln, bliebe beim
+   * Herunterstufen die letzte Anwesenheit ewig stehen — die Sperre haette
+   * genau das Gegenteil dessen bewirkt, wofuer man sie gesetzt hat.
+   * @param {{enter?: string[], leave?: string[]}} moves  Composite-IDs
+   */
+  async reportProximity({ enter = [], leave = [] } = {}) {
+    const byServer = new Map()
+    const bucket = (id, key) => {
+      const sid = this._split(id).serverId
+      if (!sid) return
+      if (key === 'enter' && !privacy.allows(sid, 'proximity')) return
+      if (!byServer.has(sid)) byServer.set(sid, { enter: [], leave: [] })
+      byServer.get(sid)[key].push(id)
+    }
+    for (const id of enter) bucket(id, 'enter')
+    for (const id of leave) bucket(id, 'leave')
+
+    return Promise.allSettled(Array.from(byServer.entries()).map(([sid, moves]) => {
+      const c = this.clients.get(sid)
+      return c?.isLoggedIn() ? c.reportProximity(moves) : Promise.resolve(null)
+    }))
+  }
+
+  /** Für Agents: Näherungs-Auslöser am eigenen Objekt. */
+  async onProximity(compositeId, callback) {
+    return this._clientFor(compositeId).onProximity(compositeId, callback)
+  }
+
+  /**
+   * Kommando an einen Agent eines BESTIMMTEN Servers (Default: Standard-Server).
+   * Objektlos — es gibt keine composite ID, aus der sich der Server ableiten
+   * ließe, also muss er benannt werden.
+   */
+  async sendAgentCommand(source, command, payload, serverId = null) {
+    const c = serverId ? this.clients.get(serverId) : this.defaultClient
+    if (!c) throw new Error(`AjnaManager: unbekannter Server "${serverId}"`)
+    return c.sendAgentCommand(source, command, payload)
+  }
+
+  /** Für Agents: eigene Kommandos abonnieren (Default-Server). */
+  async onAgentCommand(source, callback, serverId = null) {
+    const c = serverId ? this.clients.get(serverId) : this.defaultClient
+    if (!c) throw new Error(`AjnaManager: unbekannter Server "${serverId}"`)
+    return c.onAgentCommand(source, callback)
+  }
+
+  // ===================================================================
+  //  Inventar
+  // ===================================================================
+
+  /** Objekt ins Inventar aufnehmen (carried_by = ich). */
+  async pickup(compositeId) {
+    return this._clientFor(compositeId).pickup(compositeId)
+  }
+
+  /** Getragenes Objekt an neuer Position wieder in die Welt setzen. */
+  async place(compositeId, pos) {
+    return this._clientFor(compositeId).place(compositeId, pos)
+  }
+
+  // ── Quests / Handel (gedeckte Belohnungen, server-autoritativ) ───────
+  // Auftrag + Belohnungs-Items müssen auf DEMSELBEN Server liegen — der
+  // Tausch ist eine Server-Transaktion. Der Client wird über den Auftrag
+  // bestimmt; Reward-IDs reicht der AjnaClient roh durch.
+
+  /** Auftrag veröffentlichen + Belohnung treuhänderisch binden (nur Aussteller). */
+  async publishQuest(compositeId, opts) {
+    return this._clientFor(compositeId).publishQuest(compositeId, opts)
+  }
+
+  /** Auftrag annehmen (reserviert ihn für dich). */
+  async acceptQuest(compositeId) {
+    return this._clientFor(compositeId).acceptQuest(compositeId)
+  }
+
+  /** Auftrag abschließen: atomarer Tausch geforderte Items ↔ Belohnung. */
+  async completeQuest(compositeId) {
+    return this._clientFor(compositeId).completeQuest(compositeId)
+  }
+
+  /** Auftrag abbrechen (nur Aussteller) — Treuhand wird frei. */
+  async cancelQuest(compositeId) {
+    return this._clientFor(compositeId).cancelQuest(compositeId)
+  }
+
+  /** Für Agents: Abschluss freigeben (nach eigener Bedingungsprüfung). */
+  async approveQuest(compositeId, opts) {
+    return this._clientFor(compositeId).approveQuest(compositeId, opts)
+  }
+
+  /** Für Agents: Abschluss ablehnen — Auftrag geht zurück in den Umlauf. */
+  async rejectQuest(compositeId, opts) {
+    return this._clientFor(compositeId).rejectQuest(compositeId, opts)
+  }
+
+  /**
+   * Für Agents: anstehende Abschluss-Prüfungen eigener Aufträge — über ALLE
+   * verbundenen Server. Gibt ein gemeinsames unsubscribe zurück.
+   */
+  onQuestPending(callback) {
+    const offs = []
+    this.clients.forEach(client => {
+      try { offs.push(client.onQuestPending(callback)) } catch {}
+    })
+    return () => offs.forEach(off => { try { off() } catch {} })
+  }
+
+  /**
+   * Objekte im Inventar des angemeldeten Users (carried_by = eigener User),
+   * server-übergreifend. carried_by ist die User-ID auf dem jeweiligen Server.
+   */
+  inventoryItems() {
+    const items = []
+    for (const o of this.getObjects()) {
+      const uid = this._clientFor(o.id)?.currentUser?.()?.id
+      if (uid && o.carried_by === uid) items.push(o)
+    }
+    return items
+  }
+
+  /** True, wenn das Objekt gerade getragen wird (nicht in der Welt). */
+  isCarried(record) {
+    return !!(record && record.carried_by)
+  }
+
+  // ===================================================================
+  //  Interest-Areas — datenschutzfreundliche Präsenz (alle Server)
+  // ===================================================================
+
+  // Alle Server, bei denen der Spieler eingeloggt ist (der Presence-Endpoint
+  // verlangt Auth). Anonyme Verbindungen werden übersprungen.
+  _presenceTargets() {
+    return Array.from(this.clients.values()).filter(c => c.isLoggedIn())
+  }
+
+  /**
+   * Eigenen unscharfen Interessensbereich veröffentlichen (Opt-in) — an ALLE
+   * verbundenen Server, damit auch deren Agents (World-Director etc.) um die
+   * Position herum bevölkern. Jeder Server anonymisiert für sich.
+   */
+  async publishInterestArea(variants, sources) {
+    // Privatsphäre wird HIER durchgesetzt, am einzigen Fan-out — nicht bei den
+    // Aufrufern. Sonst wäre der nächste vergessene Aufruf ein Datenleck.
+    // `variants` = { fuzzed, exact }; je Server wird die zur Stufe passende
+    // Ausprägung gewählt, „Verborgen" fällt ganz raus.
+    const fuzzed = variants?.fuzzed || variants   // Alt-Aufruf mit blanker BBOX tolerieren
+    const exact = variants?.exact || fuzzed
+    return Promise.allSettled(this._presenceTargets().map(c => {
+      const level = privacy.levelFor(c.id)
+      if (privacy.rank(level) < 1) return Promise.resolve({ skipped: 'off', server: c.id })
+      return c.publishInterestArea(level === 'exact' ? exact : fuzzed, sources)
+    }))
+  }
+
+  /** Eigenen Interessensbereich entfernen (Opt-out / Logout) — auf allen Servern. */
+  async deleteInterestArea() {
+    return Promise.allSettled(this._presenceTargets().map(c => c.deleteInterestArea()))
+  }
+
+  /** Nur auf EINEM Server entfernen — z. B. wenn dessen Stufe auf „Verborgen" fällt. */
+  async deleteInterestAreaOn(serverId) {
+    const c = this.clients.get(serverId)
+    if (!c?.isLoggedIn()) return null
+    try { return await c.deleteInterestArea() } catch { return null }
+  }
+
+  /**
+   * Anonymisiertes Aggregat aktiver Interessensbereiche lesen. Optional für einen
+   * bestimmten Server; ohne serverId der Default-Server (Agents lesen ohnehin je
+   * ihren eigenen Server; das Debug-Overlay zeigt den Default).
+   */
+  async fetchInterestAreas(source, serverId = null) {
+    const c = serverId ? this.clients.get(serverId) : this.defaultClient
+    return c ? c.fetchInterestAreas(source) : []
+  }
+
   // ===================================================================
   //  Berechtigungen
   // ===================================================================
 
   async listPermissions(compositeId) {
     return this._clientFor(compositeId).listPermissions(compositeId)
+  }
+
+  /**
+   * Eigene effektive Rechte auf ein Objekt: Besitzer → alles; sonst der
+   * serverseitige effective_permissions-Cache (user-/group-ACEs; implizite
+   * Audiences landen dort nicht). null = keine expliziten Rechte.
+   */
+  async myRights(compositeId) {
+    const cli = this._clientFor(compositeId)
+    const rec = this.objectMap?.get(compositeId)
+    const me = cli?.currentUser?.()
+    if (me && rec?.owner === me.id) return { rights: ['view', 'edit', 'move', 'owner'], interact_actions: ['*'] }
+    return cli.myRights(compositeId)
   }
 
   async addPermission(compositeId, ace) {

@@ -1,3 +1,6 @@
+// ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
+// Quelle: Ajna client/core/ServerRegistry.js @ dba735d (+ nicht eingecheckte Änderungen)
+//
 // Persistente Registry der bekannten Ajna-Server.
 //
 // Layout im LocalStorage:

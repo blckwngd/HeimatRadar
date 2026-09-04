@@ -1,7 +1,8 @@
-// Browser-Port von Ajnas AjnaClient (Quelle: Ajna/client/core/AjnaClient.js).
-// Nutzt das globale `PocketBase` (aus pocketbase.umd.js) statt ESM-Import —
-// kein Build-Schritt nötig. Single-Server, daher kein LocalAuthStore-Key.
-// Mit der Ajna-Quelle in Sync halten (nur Import/Export + pb-Init weichen ab).
+// ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
+// Quelle: Ajna client/core/AjnaClient.js @ dba735d (+ nicht eingecheckte Änderungen)
+// Browser-Port: globales PocketBase (pocketbase.umd.js) statt ESM-Import, kein Build.
+//
+// `PocketBase` kommt global aus pocketbase.umd.js (siehe Kopf oben).
 
 // Resilience: proaktiver Token-Refresh und Catch-up nach Realtime-Reconnect.
 // PB-Default-Token-Exp ist 7 Tage; 1h-Heartbeat lässt sehr viel Puffer und
@@ -67,6 +68,11 @@ class AjnaClient {
     if (opts.pb) {
       this.pb = opts.pb
     } else {
+      // Pro Server eigener LocalAuthStore-Key, damit mehrere parallele
+      // PB-Instances nicht denselben "pocketbase_auth"-Slot überschreiben.
+      // Kein LocalAuthStore im UMD-Bundle → PocketBase legt selbst einen
+      // mit Default-Schlüssel an. HeimatRadar spricht nur einen Server,
+      // ein eigener Schlüssel pro Server wäre also ohne Wirkung.
       this.pb = new PocketBase(opts.url)
     }
 
@@ -103,6 +109,12 @@ class AjnaClient {
       record.id = `${this.id}:${record.id}`
     }
     record._origin = this.id
+    // Server-Basis-URL mitführen, damit relative Asset-Pfade (z. B.
+    // appearance.gltf = "/models/Fox.glb") gegen DEN Server aufgelöst werden,
+    // von dem das Objekt stammt — und nicht gegen die App-Origin. Ein Agent
+    // kennt den öffentlichen Hostnamen des Clients nicht (Phone nutzt evtl.
+    // einen anderen Alias als localhost), darum erst hier beim Empfang binden.
+    record._serverUrl = this.url
     return record
   }
 
@@ -134,6 +146,50 @@ class AjnaClient {
   }
 
   /**
+   * Prüft das gespeicherte Token GEGEN den Server (authRefresh) — anders als
+   * isLoggedIn(), das nur lokal (authStore.isValid) prüft. Für die Server-UI,
+   * damit „eingeloggt" echte Erreichbarkeit widerspiegelt.
+   * @param {number} [timeoutMs=5000]
+   * @returns {Promise<'logged-out'|'confirmed'|'revoked'|'unreachable'>}
+   *   logged-out  — kein/abgelaufenes Token
+   *   confirmed   — Server akzeptiert das Token
+   *   revoked     — Server lehnt ab (401) → Token lokal geleert
+   *   unreachable — Netz-/Server-Fehler oder Timeout → Token bleibt, unbestätigt
+   */
+  async verifySession(timeoutMs = 5000) {
+    if (!this.pb.authStore.isValid) return 'logged-out'
+    // Single-Flight + Cooldown — SCHLEIFENSCHUTZ: ein erfolgreicher authRefresh
+    // speichert ein NEUES Token → authStore.onChange → serversChanged → der
+    // ServerDialog rendert und verifiziert erneut → Endlosschleife, die den
+    // Browser mit Requests flutet (ERR_INSUFFICIENT_RESOURCES, UI eingefroren).
+    // Deshalb: parallele Aufrufe teilen EINEN Request, und ein Ergebnis gilt
+    // 30 s — egal wie oft Dialog/Manager in der Zeit fragen.
+    const now = Date.now()
+    if (this._verifyInflight) return this._verifyInflight
+    if (this._verifyResult && now - (this._verifyAt || 0) < 30000) return this._verifyResult
+    this._verifyInflight = (async () => {
+      try {
+        await Promise.race([
+          this.pb.collection('users').authRefresh(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs))
+        ])
+        return 'confirmed'
+      } catch (err) {
+        if (err?.status === 401) { this.pb.authStore.clear(); return 'revoked' }
+        return 'unreachable'
+      }
+    })()
+    try {
+      const res = await this._verifyInflight
+      this._verifyResult = res
+      this._verifyAt = Date.now()
+      return res
+    } finally {
+      this._verifyInflight = null
+    }
+  }
+
+  /**
    * Aktuell eingeloggter User auf DIESEM Server. ID wird composite-form
    * normalisiert, damit Vergleiche mit Object-Owner-Feldern konsistent
    * möglich sind — Foreign-Keys werden NICHT vom Server umgeschrieben,
@@ -147,6 +203,28 @@ class AjnaClient {
   /** Roher User-Record ohne ID-Umschrift — für Federation-internen Gebrauch. */
   currentUserRaw() {
     return this.pb.authStore.record || this.pb.authStore.model || null
+  }
+
+  /**
+   * Eigenen Nutzerdatensatz ändern (Anzeigename, Telefon, app_data …).
+   *
+   * Anwendungen speichern ihre nutzerbezogenen Daten in `app_data`, unter
+   * ihrem eigenen Schlüssel — genau dafür ist das Feld generisch. Ohne diese
+   * Methode musste jede Anwendung dafür an der Bibliothek vorbei auf das
+   * PocketBase-SDK greifen; das ist der einzige Grund, warum es sie gibt.
+   *
+   * Fremde Nutzer ändert das NICHT: die Rechteregel der users-Collection
+   * lässt nur den eigenen Datensatz zu. Wer das für andere braucht, ist ein
+   * Agent mit Superuser-Rechten und arbeitet ohnehin nicht mit dieser Klasse.
+   *
+   * @param {object} fields  zu ändernde Felder
+   * @returns {Promise<object>} der aktualisierte Datensatz (composite-ID)
+   */
+  async updateCurrentUser(fields) {
+    const me = this.currentUserRaw()
+    if (!me) throw new Error('nicht eingeloggt')
+    const rec = await this.pb.collection('users').update(me.id, fields)
+    return { ...rec, _origin: this.id }
   }
 
   onAuthChanged(callback) {
@@ -268,6 +346,124 @@ class AjnaClient {
   }
 
   // ===================================================================
+  //  Quests / Handel (server-autoritativ, gedeckte Belohnungen)
+  // ===================================================================
+  //
+  // Ein Auftrag ist ein Objekt `type: "call"`. Belohnungen werden NIE erzeugt:
+  // sie sind echte Objekte aus dem Inventar des Ausstellers, die beim Posten
+  // treuhänderisch gebunden werden. Der Abschluss ist ein atomarer Tausch
+  // (requiresItems ↔ rewardItems) — deshalb läuft alles über Server-Routen.
+
+  /**
+   * Auftrag veröffentlichen und die Belohnung treuhänderisch binden.
+   * Nur der Aussteller; jedes Reward-Item muss in SEINEM Inventar liegen.
+   *
+   * `verify` bestimmt, WER über den Abschluss entscheidet:
+   *   • 'items' (Default) — der Server, deterministisch (geforderte Items da?).
+   *   • 'agent'           — DU als Aussteller mit eigener Logik (Monster erlegt,
+   *     Ort erreicht, …). Der Spieler löst completeQuest() aus, der Auftrag geht
+   *     auf 'pending', du bekommst ihn über onQuestPending() und entscheidest
+   *     per approveQuest()/rejectQuest().
+   *
+   * Forderungen an den Spieler gehen auf zwei Arten:
+   *   • `requires`      — Gattung + Anzahl, z. B.
+   *     `[{ match: { name: 'Wolfsfell' }, count: 3 }]` („bring mir 3 Wolfsfelle").
+   *     Der Server sucht sie beim Abschluss im Inventar des Spielers.
+   *   • `requiresItems` — konkrete Instanzen („bring mir GENAU dieses Objekt").
+   *
+   * `repeatable` macht den Auftrag mehrfach spielbar: pro Durchlauf werden nur
+   * `rewardPerRun` Gegenstände aus dem hinterlegten Vorrat ausgezahlt, danach
+   * geht er zurück auf „offen" — bis der Vorrat erschöpft ist. Der Vorrat
+   * begrenzt die Wiederholungen also von selbst (nichts wird erzeugt).
+   *
+   * @param {string} callId
+   * @param {{rewardItems: string[], requires?: Array<{match:{type?:string,name?:string,tag?:string},count?:number}>,
+   *          requiresItems?: string[], verify?: 'items'|'agent',
+   *          repeatable?: boolean, rewardPerRun?: number}} opts
+   */
+  async publishQuest(callId, { rewardItems = [], requires = [], requiresItems = [], verify = 'items', repeatable = false, rewardPerRun = 1 } = {}) {
+    const raw = this._toRaw(callId)
+    return this.pb.send(`/api/objects/${raw}/quest/publish`, {
+      method: 'POST',
+      body: {
+        rewardItems: rewardItems.map(id => this._toRaw(id)),
+        requiresItems: requiresItems.map(id => this._toRaw(id)),
+        requires,
+        verify,
+        repeatable,
+        rewardPerRun
+      }
+    })
+  }
+
+  /** Auftrag annehmen (jeder mit view-Recht; hält ihn für dich reserviert). */
+  async acceptQuest(callId) {
+    const raw = this._toRaw(callId)
+    return this.pb.send(`/api/objects/${raw}/quest/accept`, { method: 'POST', body: {} })
+  }
+
+  /**
+   * Auftrag abschließen: geforderte Items gehen an den Aussteller, die
+   * hinterlegte Belohnung an dich — atomar und serverseitig geprüft.
+   */
+  async completeQuest(callId) {
+    const raw = this._toRaw(callId)
+    return this.pb.send(`/api/objects/${raw}/quest/complete`, { method: 'POST', body: {} })
+  }
+
+  /** Auftrag abbrechen (nur Aussteller) — gibt die Treuhand wieder frei. */
+  async cancelQuest(callId) {
+    const raw = this._toRaw(callId)
+    return this.pb.send(`/api/objects/${raw}/quest/cancel`, { method: 'POST', body: {} })
+  }
+
+  /**
+   * Für Agents (verify: 'agent'): Abschluss freigeben, nachdem die EIGENE
+   * Bedingung erfüllt ist. Der Server prüft weiter die Deckung und tauscht
+   * atomar — freigeben kannst du also nur deine eigene hinterlegte Treuhand.
+   * Über `requiresItems` bestimmst du dabei SELBST, welche Gegenstände
+   * eingezogen werden — damit lassen sich Mengen-/Gattungs-/Sonderregeln
+   * komplett agent-seitig abbilden. Der Server prüft nur, dass sie dem Spieler
+   * gehören (und dass die Belohnung gedeckt ist).
+   *
+   * @param {string} callId
+   * @param {{user?: string, requiresItems?: string[]}} [opts] Completer; sonst pendingBy/claimedBy.
+   */
+  async approveQuest(callId, { user, requiresItems = [] } = {}) {
+    const raw = this._toRaw(callId)
+    const body = {}
+    if (user) body.user = this._toRaw(user)
+    if (requiresItems.length) body.requiresItems = requiresItems.map(id => this._toRaw(id))
+    return this.pb.send(`/api/objects/${raw}/quest/approve`, { method: 'POST', body })
+  }
+
+  /** Für Agents: Abschluss ablehnen — Auftrag geht zurück in den Umlauf. */
+  async rejectQuest(callId, { reason } = {}) {
+    const raw = this._toRaw(callId)
+    return this.pb.send(`/api/objects/${raw}/quest/reject`, { method: 'POST', body: reason ? { reason } : {} })
+  }
+
+  /**
+   * Für Agents: feuert, wenn zu einem EIGENEN Auftrag eine Abschluss-Prüfung
+   * ansteht (Status 'pending'). Hier gehört die freie Agent-Logik hin — prüfe
+   * was immer du willst (Monster erlegt, Spieler am Ort, Uhrzeit …) und rufe
+   * dann approveQuest() oder rejectQuest().
+   *
+   * @param {(call: object, ctx: {completer: string|null}) => void} callback
+   * @returns {() => void} unsubscribe
+   */
+  onQuestPending(callback) {
+    return this.onObjectEvent((record, action) => {
+      if (action === 'delete' || record?.type !== 'call') return
+      const c = record.state?.call
+      if (!c || c.status !== 'pending') return
+      if (record.owner !== this.currentUser()?.id) return   // nur eigene Aufträge
+      try { callback(record, { completer: c.pendingBy || c.claimedBy || null }) }
+      catch (err) { console.warn('[quest] onQuestPending handler:', err?.message || err) }
+    })
+  }
+
+  // ===================================================================
   //  Subscriptions
   // ===================================================================
 
@@ -323,6 +519,122 @@ class AjnaClient {
   }
 
   // ===================================================================
+  //  Agent-Kommandos (objektlos)
+  // ===================================================================
+  // Für Aktionen, die an KEINEM Objekt hängen („erzeuge hier ein Monster").
+  // Reiner Transport — der Agent entscheidet, was er annimmt, und drosselt.
+
+  /**
+   * Kommando an einen Agent schicken.
+   * @param {string} source   Agent-Quelle, z. B. 'world-director'
+   * @param {string} command  Kommando-Name, z. B. 'spawn'
+   * @param {any} [payload]
+   * @returns {Promise<{ok:boolean, delivered:number}>} delivered=0 → Agent läuft nicht
+   */
+  async sendAgentCommand(source, command, payload) {
+    return this.pb.send(`/api/agents/${encodeURIComponent(source)}/command`, {
+      method: 'POST', body: { command, payload }
+    })
+  }
+
+  /**
+   * Für Agents: eigene Kommandos abonnieren.
+   * @param {(evt: {command:string, payload:any, source:string, ts:string}) => void} callback
+   */
+  async onAgentCommand(source, callback) {
+    return this.pb.realtime.subscribe(`agent:${source}`, msg => {
+      let data
+      try { data = typeof msg === 'string' ? JSON.parse(msg) : msg }
+      catch { data = { command: '?', raw: msg } }
+      callback(data)
+    })
+  }
+
+  // ===================================================================
+  //  Naehe (Privatsphaere-Stufe „Nähe")
+  // ===================================================================
+  // Meldet OBJEKT-IDs, nie Koordinaten — der Client kennt seine Position und
+  // rechnet den Umkreis selbst aus. Siehe POST /api/proximity in main.pb.js.
+
+  /**
+   * Meldet Nähe-Übergänge (betreten/verlassen) für Objekte dieses Servers.
+   * @param {{enter?: string[], leave?: string[]}} moves  rohe Objekt-IDs
+   */
+  async reportProximity({ enter = [], leave = [] } = {}) {
+    if (!enter.length && !leave.length) return { ok: true, delivered: 0 }
+    return this.pb.send('/api/proximity', {
+      method: 'POST',
+      body: { enter: enter.map(id => this._toRaw(id)), leave: leave.map(id => this._toRaw(id)) }
+    })
+  }
+
+  /**
+   * Für Agents: „kommt jemand zu meinem Objekt?" — Näherungs-Auslöser.
+   * @param {string} objectId
+   * @param {(evt: {state:'enter'|'leave', source:string, ts:string}) => void} callback
+   */
+  async onProximity(objectId, callback) {
+    const raw = this._toRaw(objectId)
+    return this.pb.realtime.subscribe(`proximity:${raw}`, msg => {
+      let data
+      try { data = typeof msg === 'string' ? JSON.parse(msg) : msg }
+      catch { data = { state: '?', raw: msg } }
+      callback(data)
+    })
+  }
+
+  // ===================================================================
+  //  Inventar-Lifecycle (server-autoritativ)
+  // ===================================================================
+
+  /** Objekt ins Inventar aufnehmen (setzt carried_by serverseitig). */
+  async pickup(objectId) {
+    const raw = this._toRaw(objectId)
+    return this.pb.send(`/api/objects/${raw}/pickup`, { method: 'POST', body: {} })
+  }
+
+  /** Getragenes Objekt an neuer Position wieder in die Welt setzen. */
+  async place(objectId, { lat, lon, altitude } = {}) {
+    const raw = this._toRaw(objectId)
+    const body = { lat, lon }
+    if (altitude !== undefined) body.altitude = altitude
+    return this.pb.send(`/api/objects/${raw}/place`, { method: 'POST', body })
+  }
+
+  // ===================================================================
+  //  Interest-Areas — datenschutzfreundliche Präsenz (/ajnaapi)
+  // ===================================================================
+  // Server-Logik (kein PB-Hook): /ajnaapi/* läuft über den Express-API-Server.
+  // `pb.send` löst Base-URL (= dieser Server, via Caddy) und das Auth-Token
+  // automatisch — Viewer wie Agents nutzen denselben Pfad, statt fetch/Base/
+  // Token von Hand zu bauen (das führte in Agents zu /ajnaapi-404).
+
+  /**
+   * Veröffentlicht den eigenen UNSCHARFEN Interessensbereich (Opt-in-Präsenz).
+   * @param {{latMin:number,latMax:number,lonMin:number,lonMax:number}} bbox  bereits gefuzzte BBOX
+   * @param {string[]} [sources]  eingeblendete Agent-Quellen (z. B. ['wigle'])
+   */
+  async publishInterestArea(bbox, sources = []) {
+    return this.pb.send('/ajnaapi/interest-areas', { method: 'POST', body: { bbox, sources } })
+  }
+
+  /** Entfernt den eigenen Interessensbereich (Opt-out / Logout). */
+  async deleteInterestArea() {
+    return this.pb.send('/ajnaapi/interest-areas', { method: 'DELETE' })
+  }
+
+  /**
+   * Liest das anonymisierte Aggregat aktiver Interessensbereiche (für Agents).
+   * @param {string} [source]  nur Bereiche von Spielern, die diese Quelle zeigen
+   * @returns {Promise<Array<{latMin:number,latMax:number,lonMin:number,lonMax:number}>>}
+   */
+  async fetchInterestAreas(source) {
+    const q = source ? `?source=${encodeURIComponent(source)}` : ''
+    const res = await this.pb.send(`/ajnaapi/interest-areas${q}`, { method: 'GET' })
+    return Array.isArray(res?.areas) ? res.areas : []
+  }
+
+  // ===================================================================
   //  Berechtigungen
   // ===================================================================
 
@@ -333,6 +645,23 @@ class AjnaClient {
       sort: '+created'
     })
     return this._tagOriginList(list)
+  }
+
+  /**
+   * Eigene effektive Rechte auf ein Objekt (aus dem serverseitigen Cache).
+   * Deckt Besitz + user-/group-ACEs ab; implizite Audiences (authenticated/…)
+   * landen NICHT im Cache — für sie bleibt es beim view-über-Sichtbarkeit.
+   * @returns {Promise<{rights:string[], interact_actions:string[]}|null>}
+   */
+  async myRights(objectId) {
+    const me = this.currentUser?.()
+    if (!me) return null
+    const raw = this._toRaw(objectId)
+    try {
+      const row = await this.pb.collection('effective_permissions')
+        .getFirstListItem(`object = "${raw}" && user = "${me.id}"`)
+      return { rights: row.rights || [], interact_actions: row.interact_actions || [] }
+    } catch { return null }   // kein Cache-Eintrag = keine expliziten Rechte
   }
 
   async addPermission(objectId, ace) {
