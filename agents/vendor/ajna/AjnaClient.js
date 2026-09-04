@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaClient.js @ dba735d (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna client/core/AjnaClient.js @ 6e101a0
 //
 import PocketBase, { LocalAuthStore } from 'pocketbase'
 
@@ -393,19 +393,142 @@ export class AjnaClient {
     })
   }
 
-  /** Auftrag annehmen (jeder mit view-Recht; hält ihn für dich reserviert). */
-  async acceptQuest(callId) {
+  /**
+   * Auftrag annehmen (jeder mit view-Recht; hält ihn für dich reserviert).
+   *
+   * `ort` trägt den Standort bei, falls der Auftrag „nur vor Ort" verlangt —
+   * entweder als Koordinate (`at`) oder nur als „ich bin im Umkreis" (`nah`).
+   * WAS davon rausgeht, entscheidet der Manager anhand der Freigabe-Stufe;
+   * hier wird nur weitergereicht.
+   *
+   * @param {string} callId
+   * @param {{at?: {lat, lon}, nah?: boolean}|null} [ort]
+   */
+  async acceptQuest(callId, ort = null) {
     const raw = this._toRaw(callId)
-    return this.pb.send(`/api/objects/${raw}/quest/accept`, { method: 'POST', body: {} })
+    return this.pb.send(`/api/objects/${raw}/quest/accept`, { method: 'POST', body: ort || {} })
   }
 
   /**
    * Auftrag abschließen: geforderte Items gehen an den Aussteller, die
    * hinterlegte Belohnung an dich — atomar und serverseitig geprüft.
+   *
+   * Bei Aufträgen in der echten Welt gibt es nichts abzugeben; dort verlangt
+   * der Auftrag einen NACHWEIS (`state.call.nachweis`). `proof` trägt ihn bei:
+   * `{note, photos[], at:{lat,lon}}`. Fehlt etwas, antwortet der Server mit 400
+   * und einer Liste der Lücken statt mit einem stillen Fehlschlag.
+   *
+   * @param {string} callId
+   * @param {{note?: string, photos?: string[], at?: {lat:number, lon:number}}} [proof]
    */
-  async completeQuest(callId) {
+  async completeQuest(callId, proof = null) {
     const raw = this._toRaw(callId)
-    return this.pb.send(`/api/objects/${raw}/quest/complete`, { method: 'POST', body: {} })
+    const body = proof ? { proof } : {}
+    return this.pb.send(`/api/objects/${raw}/quest/complete`, { method: 'POST', body })
+  }
+
+  /**
+   * Beweisbilder zu einem Auftrag ablegen — VOR dem Melden.
+   *
+   * Warum vorher und als eigener Datensatz: Ein Dateifeld kann eine JSON-Route
+   * nicht entgegennehmen, und die Größen-/Typprüfung soll die Collection
+   * machen, nicht handgeschriebener Code. Die Kennung des Datensatzes wandert
+   * dann als `proof.proofId` in `quest/complete`; der Server prüft dort, dass
+   * er dem Melder und diesem Auftrag gehört.
+   *
+   * Die Bilder müssen bereits aufbereitet sein (verkleinert, ohne Metadaten) —
+   * siehe core/BildAufbereitung.js.
+   *
+   * @param {string} callId    Auftrags-ID (composite oder roh)
+   * @param {{marke: string, bilder: File[], notiz?: string}} o
+   */
+  async ladeNachweisHoch(callId, { marke, bilder = [], notiz = '' }) {
+    const raw = this._toRaw(callId)
+    const ich = this.pb.authStore.record?.id
+    if (!ich) throw new Error('nicht angemeldet')
+    const fd = new FormData()
+    fd.append('call', raw)
+    fd.append('user', ich)
+    fd.append('submission', String(marke || '').slice(0, 40))
+    if (notiz) fd.append('note', String(notiz).slice(0, 500))
+    for (const b of bilder.slice(0, 3)) fd.append('images', b)
+    return this._tagOrigin(await this.pb.collection('quest_proofs').create(fd))
+  }
+
+  /** Beweis-Datensätze zu einem Auftrag (nur Melder und Aussteller sehen sie). */
+  async nachweiseZu(callId) {
+    const raw = this._toRaw(callId)
+    return (await this.pb.collection('quest_proofs').getFullList({
+      filter: `call = "${raw}"`, sort: '-created',
+    })).map(r => this._tagOrigin(r))
+  }
+
+  /**
+   * Adresse eines Beweisbildes; `thumb` z. B. "320x240" für die Übersicht.
+   *
+   * Der Name der Methode wechselte in der SDK-Reihe (getUrl → getURL). Beide
+   * abfragen, statt sich auf eine Fassung festzulegen — ein kaputter Bildlink
+   * wäre ein stiller Fehler, den niemand im Log sieht.
+   */
+  nachweisBildUrl(rec, dateiname, { thumb = '' } = {}) {
+    const opt = thumb ? { thumb } : {}
+    const f = this.pb.files
+    if (typeof f?.getURL === 'function') return f.getURL(rec, dateiname, opt)
+    if (typeof f?.getUrl === 'function') return f.getUrl(rec, dateiname, opt)
+    return this.pb.getFileUrl(rec, dateiname, opt)
+  }
+
+  /**
+   * Regionsliste der Aufträge. Der Server entscheidet, was ich sehen und
+   * annehmen darf — der Client baut diese Regeln nicht nach.
+   *
+   * @param {{lat?: number, lon?: number, radius?: number, mine?: boolean}} [opts]
+   */
+  async questsNear({ lat, lon, radius = 2000, mine = false } = {}) {
+    const p = new URLSearchParams()
+    if (Number.isFinite(lat) && Number.isFinite(lon)) { p.set('lat', String(lat)); p.set('lon', String(lon)) }
+    if (radius) p.set('radius', String(radius))
+    if (mine) p.set('mine', '1')
+    // Eigener requestKey je Variante. QuestService.laden() feuert Region- und
+    // mine-Abfrage parallel über Promise.all; beide gehen an denselben Pfad.
+    // Ohne eigenen Schlüssel leitet das SDK für beide denselben ab und storniert
+    // die erste — Symptom: "The request was autocancelled" und eine leere Liste.
+    // Nicht requestKey:null, damit die nützliche Seite erhalten bleibt: eine
+    // neue Regionsabfrage soll eine noch laufende, veraltete weiterhin ablösen.
+    const res = await this.pb.send(`/api/quests/near?${p.toString()}`, {
+      method: 'GET',
+      requestKey: mine ? 'quests-near-mine' : 'quests-near-region',
+    })
+    const liste = Array.isArray(res?.quests) ? res.quests : []
+    // Dieselben zusammengesetzten IDs wie bei Objekten — ein Auftrag IST ein
+    // Objekt, und jede Aktion darauf muss wieder beim richtigen Server landen.
+    for (const q of liste) this._rewriteRecord(q)
+    return { quests: liste, karma: Number(res?.karma) || 0 }
+  }
+
+  /**
+   * Schwarm-Abnahme: eine Einreichung bestätigen oder zurückweisen.
+   * Eine Stimme je Person und Einreichungs-Durchgang.
+   *
+   * @param {string} callId
+   * @param {'ok'|'nein'} verdict
+   * @param {string} [note] Begründung — bei Ablehnung sinnvoll.
+   */
+  async confirmQuest(callId, verdict, note = '') {
+    const raw = this._toRaw(callId)
+    const body = { verdict }
+    if (note) body.note = note
+    return this.pb.send(`/api/objects/${raw}/quest/confirm`, { method: 'POST', body })
+  }
+
+  /**
+   * Angenommenen Auftrag zurückgeben (nur der Bearbeiter). Der Auftrag bleibt
+   * ausgeschrieben und ist sofort wieder zu haben — anders als cancelQuest(),
+   * das die AUSSCHREIBUNG des Ausstellers beendet.
+   */
+  async abandonQuest(callId) {
+    const raw = this._toRaw(callId)
+    return this.pb.send(`/api/objects/${raw}/quest/abandon`, { method: 'POST', body: {} })
   }
 
   /** Auftrag abbrechen (nur Aussteller) — gibt die Treuhand wieder frei. */
@@ -531,6 +654,59 @@ export class AjnaClient {
   async sendAgentCommand(source, command, payload) {
     return this.pb.send(`/api/agents/${encodeURIComponent(source)}/command`, {
       method: 'POST', body: { command, payload }
+    })
+  }
+
+  // ===================================================================
+  //  Chat — Nachrichten an EINEN Empfänger
+  // ===================================================================
+
+  /**
+   * Nachricht an ein Konto schicken.
+   *
+   * Nutzer-zu-Nutzer, nicht objektgebunden: Dieselbe Bahn trägt Gespräche mit
+   * Figuren, Direktnachrichten und später einen Weltchat. `object` ist reiner
+   * Kontext — spricht ein Spieler eine Figur an, geht die Nachricht an deren
+   * KONTO (`objects.owner`), und der Agent erfährt darin, welche seiner Figuren
+   * gemeint war.
+   *
+   * Ephemer: kein Datenbankschreibvorgang, wer offline ist bekommt nichts.
+   *
+   * @param {string} to      Konto-ID des Empfängers (roh oder composite)
+   * @param {{text: string, object?: string, meta?: any}} msg
+   * @returns {Promise<{ok:boolean, delivered:number}>} delivered=0 → niemand verbunden
+   */
+  async sendChat(to, { text, object = null, meta = null } = {}) {
+    return this.pb.send('/api/chat/send', {
+      method: 'POST',
+      body: {
+        to: this._toRaw(to),
+        text,
+        object: object ? this._toRaw(object) : null,
+        meta,
+      },
+    })
+  }
+
+  /**
+   * Eingehende Nachrichten an das eigene Konto abonnieren.
+   *
+   * @param {(msg: {from:string, to:string, object:string|null, text:string, meta:any, ts:string}) => void} callback
+   * @returns {Promise<() => void>} unsubscribe
+   */
+  async onChat(callback) {
+    const me = this.currentUserRaw()
+    if (!me) throw new Error('onChat: not logged in')
+    const topic = `chat:${me.id}`
+    return this.pb.realtime.subscribe(topic, (evt) => {
+      try {
+        const d = typeof evt === 'string' ? JSON.parse(evt) : evt
+        // Objekt-Kontext in composite Form, damit Aufrufer ihn direkt
+        // gegen getObjectById() halten können.
+        callback({ ...d, object: d.object ? `${this.id}:${d.object}` : null, _origin: this.id })
+      } catch (err) {
+        console.warn('[chat] Ereignis nicht lesbar:', err?.message || err)
+      }
     })
   }
 
@@ -784,7 +960,11 @@ export class AjnaClient {
    * aktualisiert es, oder legt ein neues an. Wird von Bridge-Agents beim
    * Boot aufgerufen.
    *
-   * @param {{source: string, agent_name: string, description?: string, layers?: any[]}} manifest
+   * @param {{source: string, agent_name: string, description?: string, layers?: any[],
+   *          delegates?: string[]}} manifest
+   *   `delegates`: weitere Konto-IDs, die diesen Namen führen dürfen. Setzen
+   *   kann sie nur, wem das Manifest gehört (updateRule) — und gelesen werden
+   *   nur die des Namensinhabers. Siehe Migration 1787800000.
    */
   async upsertAgentManifest(manifest) {
     if (!manifest?.source) throw new Error('upsertAgentManifest: source missing')
@@ -807,6 +987,11 @@ export class AjnaClient {
       description: manifest.description || '',
       layers: manifest.layers || [],
       owner: me.id
+    }
+    // Nur mitschreiben, wenn der Aufrufer sich dazu äußert — sonst löschte ein
+    // Agent, der nichts von Delegation weiß, bei jedem Start die Liste.
+    if (Array.isArray(manifest.delegates)) {
+      payload.delegates = manifest.delegates.map(x => String(x || '').trim()).filter(Boolean)
     }
 
     if (existing) {

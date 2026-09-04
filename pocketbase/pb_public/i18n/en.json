@@ -7,12 +7,12 @@
         
         "inputName_label": "Name",
         "inputName_platzhalter": "your name (optional, will not be published)",
-        "reg.inputName_hinweisUngueltig": "100 characters max.",
+        "inputName_hinweisUngueltig": "100 characters max.",
         "reg.inputName_hinweisGueltig": "ok",
         
         "inputStrasse_label": "Street",
         "inputStrasse_platzhalter": "please enter street and house number (required)",
-        "reg.inputStrasse_hinweisUngueltig": "required; 50 characters max.",
+        "inputStrasse_hinweisUngueltig": "required; 50 characters max.",
         
         "inputHausnummer_label": "Number",
         "inputHausnummer_platzhalter": "No. (required)",
@@ -20,11 +20,11 @@
 
         "inputEmail_label": "Email",
         "inputEmail_platzhalter": "(required, will not be published) we send event info and your entry's edit link to this address.",
-        "inputEmail_hinweisUngueltig": "please enter a valid email address, oder leave this field empty.",
+        "inputEmail_hinweisUngueltig": "please enter a valid email address, or leave this field empty.",
         
         "inputPhone_label": "Phone",
         "inputPhone_platzhalter": "(optional, will not be published)",
-        "inputPhone_hinweisUngueltig": "please enter a valid phone number, oder leave this field empty.",
+        "inputPhone_hinweisUngueltig": "please enter a valid phone number, or leave this field empty.",
         
         "inputAnzahl_label": "No. of booths",
         "inputAnzahl_platzhalter": "1",

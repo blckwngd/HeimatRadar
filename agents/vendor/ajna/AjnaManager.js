@@ -1,10 +1,11 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaManager.js @ dba735d (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna client/core/AjnaManager.js @ 6e101a0
 //
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
 import { ServerRegistry } from './ServerRegistry.js'
-import { privacy } from './PrivacyPolicy.js'
+import { privacy, fuzzPoint } from './PrivacyPolicy.js'
+import { abstandM } from './aktionsReichweite.js'
 
 const FALLBACK_SERVER_ID = 'default'
 
@@ -159,10 +160,22 @@ export class AjnaManager {
    * manuell verbinden muss.
    */
   async connect() {
-    await this.defaultClient.connect()
+    // Auch der Standard-Server bleibt getrennt, wenn der Nutzer ihn getrennt
+    // hat. Früher wurde er bedingungslos verbunden — bei einer Instanz mit nur
+    // einem Server war „Trennen“ damit nach jedem Reload wirkungslos, also
+    // genau der gemeldete Fehler. Die Ansicht bleibt dann leer, das ist die
+    // gewollte Folge; über die Server-Verwaltung ist sie mit einem Griff
+    // rückgängig zu machen, und `isDisconnected` sagt der Oberfläche warum.
+    if (!this.registry?.isDisconnected(this._defaultId)) {
+      await this.defaultClient.connect()
+    }
     for (const c of this.clients.values()) {
       if (c.id === this._defaultId) continue
       if (!c.isLoggedIn()) continue
+      // Bewusst getrennte Server bleiben getrennt. Ohne diese Prüfung wäre
+      // „Trennen“ nur bis zum nächsten Reload wirksam — die Anmeldung besteht
+      // ja weiter, und ein gültiges Token genügte früher als Verbindungsgrund.
+      if (this.registry?.isDisconnected(c.id)) continue
       c.connect().catch(err =>
         console.warn(`[AjnaManager] connect "${c.label}" failed:`, err?.message || err)
       )
@@ -176,13 +189,19 @@ export class AjnaManager {
   async connectServer(serverId) {
     const c = this.clients.get(serverId)
     if (!c) throw new Error(`AjnaManager: unknown server "${serverId}"`)
-    return c.connect()
+    this.registry?.setDisconnected(serverId, false)
+    try { return await c.connect() }
+    finally { this._emitServersChanged() }
   }
 
   async disconnectServer(serverId) {
     const c = this.clients.get(serverId)
     if (!c) return
-    return c.disconnect()
+    // Absicht festhalten, nicht nur die Verbindung kappen — sonst käme sie
+    // beim nächsten connect() von selbst zurück.
+    this.registry?.setDisconnected(serverId, true)
+    try { return await c.disconnect() }
+    finally { this._emitServersChanged() }
   }
 
   // ===================================================================
@@ -191,7 +210,7 @@ export class AjnaManager {
 
   /**
    * Liefert die bekannten Server inkl. Live-Status (Login + Verbindung).
-   * @returns {Array<{id, url, label, isDefault, isLoggedIn, currentUser, isConnected}>}
+   * @returns {Array<{id, url, label, isDefault, isLoggedIn, currentUser, isConnected, isDisconnected}>}
    */
   getServers() {
     const entries = this.registry
@@ -207,7 +226,10 @@ export class AjnaManager {
         isDefault: e.id === this._defaultId,
         isLoggedIn: c?.isLoggedIn() ?? false,
         currentUser: c?.currentUser() ?? null,
-        isConnected: c?._realtimeReady ?? false
+        isConnected: c?._realtimeReady ?? false,
+        // Bewusst getrennt (überdauert den Reload) — unterscheidet „aus“ von
+        // „noch nicht verbunden“, was in der Server-Liste sonst gleich aussieht.
+        isDisconnected: !!e.disconnected
       }
     })
   }
@@ -416,6 +438,18 @@ export class AjnaManager {
   //  Interaktionen
   // ===================================================================
 
+  async ladeNachweisHoch(compositeId, opts) {
+    return this._clientFor(compositeId).ladeNachweisHoch(compositeId, opts)
+  }
+
+  async nachweiseZu(compositeId) {
+    return this._clientFor(compositeId).nachweiseZu(compositeId)
+  }
+
+  nachweisBildUrl(rec, dateiname, opts) {
+    return this._clientFor(rec?.id || '').nachweisBildUrl(rec, dateiname, opts)
+  }
+
   async interact(compositeId, action, payload) {
     return this._clientFor(compositeId).interact(compositeId, action, payload)
   }
@@ -479,6 +513,40 @@ export class AjnaManager {
     return c.sendAgentCommand(source, command, payload)
   }
 
+  // ===================================================================
+  //  Chat
+  // ===================================================================
+
+  /**
+   * Nachricht an ein Konto schicken. Der Server ergibt sich aus dem
+   * Objekt-Kontext, sonst aus `serverId`, sonst der Standard-Server —
+   * Konto-IDs sind je Server verschieden und nur dort gültig.
+   *
+   * @param {string} to  Konto-ID (roh; bei Objekt-Kontext dessen `owner`)
+   * @param {{text:string, object?:string, meta?:any, serverId?:string}} msg
+   */
+  async sendChat(to, { text, object = null, meta = null, serverId = null } = {}) {
+    const client = object ? this._clientFor(object)
+      : (serverId ? this.clients.get(serverId) : this.defaultClient)
+    if (!client) throw new Error('sendChat: unknown server')
+    return client.sendChat(to, { text, object, meta })
+  }
+
+  /**
+   * Eingehende Nachrichten abonnieren — über ALLE Server, bei denen der
+   * Spieler angemeldet ist. Jede Nachricht trägt `_origin`.
+   * @returns {Promise<() => void>} gemeinsames unsubscribe
+   */
+  async onChat(callback) {
+    const offs = []
+    for (const c of this.clients.values()) {
+      if (!c.isLoggedIn()) continue
+      try { offs.push(await c.onChat(callback)) }
+      catch (err) { console.warn(`[AjnaManager] onChat "${c.label}":`, err?.message || err) }
+    }
+    return () => { for (const off of offs) { try { off() } catch {} } }
+  }
+
   /** Für Agents: eigene Kommandos abonnieren (Default-Server). */
   async onAgentCommand(source, callback, serverId = null) {
     const c = serverId ? this.clients.get(serverId) : this.defaultClient
@@ -510,14 +578,161 @@ export class AjnaManager {
     return this._clientFor(compositeId).publishQuest(compositeId, opts)
   }
 
-  /** Auftrag annehmen (reserviert ihn für dich). */
-  async acceptQuest(compositeId) {
-    return this._clientFor(compositeId).acceptQuest(compositeId)
+  /**
+   * Auftrag annehmen (reserviert ihn für dich).
+   *
+   * @param {string} compositeId
+   * @param {{ich?: {lat, lon}, ziel?: {lat, lon}, radiusM?: number}} [ort]
+   *        Nur nötig, wenn der Auftrag „nur vor Ort" verlangt. Übergeben wird
+   *        die EXAKTE Position — was davon den Server erreicht, entscheidet
+   *        die Stufe unten.
+   */
+  async acceptQuest(compositeId, ort = null) {
+    const client = this._clientFor(compositeId)
+    return client.acceptQuest(compositeId, this._annahmeOrt(client.id, ort))
+  }
+
+  /**
+   * Was beim Annehmen über den Standort mitgeht — nach der Stufe DIESES Servers.
+   *
+   * Die Entscheidung liegt hier und nicht im Auftrags-Dienst, weil sie hierhin
+   * gehört: Der Manager ist der eine Ort, an dem die Stufe angewandt wird
+   * (wie bei `reportProximity` und den Interessensbereichen). Eine zweite
+   * Stelle, die Positionen freigibt, wäre eine zweite Stelle, die es falsch
+   * machen kann.
+   *
+   * @returns {{at?: {lat, lon}, nah?: boolean}|null} `null` = es geht nichts raus
+   */
+  _annahmeOrt(serverId, ort) {
+    const r = Number(ort?.radiusM) || 0
+    const ich = ort?.ich
+    if (!r || !Number.isFinite(ich?.lat) || !Number.isFinite(ich?.lon)) return null
+
+    const stufe = privacy.levelFor(serverId)
+    if (stufe === 'exact') return { at: { lat: ich.lat, lon: ich.lon } }
+    if (stufe === 'area') {
+      const p = fuzzPoint(ich.lat, ich.lon)
+      return { at: { lat: p.lat, lon: p.lon } }
+    }
+    if (stufe === 'proximity') {
+      // Keine Koordinate. Der Client rechnet den Umkreis selbst aus und meldet
+      // nur das Ergebnis — dieselbe Linie wie ProximityReporter, und für diese
+      // Frage die vollständige Antwort.
+      const z = ort?.ziel
+      if (!Number.isFinite(z?.lat) || !Number.isFinite(z?.lon)) return null
+      const d = abstandM(z.lat, z.lon, ich.lat, ich.lon)
+      if (!Number.isFinite(d)) return null
+      return { nah: d <= r }
+    }
+    return null   // „Verborgen" — der Server erfährt gar nichts
+  }
+
+  /**
+   * Die Position im Nachweis nach der Stufe DIESES Servers zusenden.
+   *
+   * Derselbe Grund wie bei `_annahmeOrt`: Ein Nachweis mit Ortsangabe ist eine
+   * Aussage darüber, wo jemand war. Sie ging bisher roh raus, egal was der
+   * Nutzer für diesen Server eingestellt hatte.
+   *
+   * `precise` reicht die Wahrheit über die eigene Angabe mit: Der Server
+   * schreibt es an den Nachweis, damit der Prüfer eine gerundete Angabe nicht
+   * für eine exakte hält. Ohne dieses Feld wäre der Nachlass für die Rundung
+   * ein stiller Rabatt für jeden.
+   */
+  _nachweisOrt(serverId, proof) {
+    if (!proof || typeof proof !== 'object') return proof
+    if (!proof.at) return proof
+    const p = privacy.positionFor(serverId, proof.at)
+    const { at, ...rest } = proof
+    // Kein Ort freigegeben: Die Angabe fällt weg. Verlangt der Auftrag sie,
+    // sagt der Server das — mit derselben Liste wie bei jedem anderen fehlenden
+    // Nachweis.
+    return p ? { ...rest, at: { lat: p.lat, lon: p.lon, precise: p.precise } } : rest
   }
 
   /** Auftrag abschließen: atomarer Tausch geforderte Items ↔ Belohnung. */
-  async completeQuest(compositeId) {
-    return this._clientFor(compositeId).completeQuest(compositeId)
+  async completeQuest(compositeId, proof = null) {
+    const client = this._clientFor(compositeId)
+    return client.completeQuest(compositeId, this._nachweisOrt(client.id, proof))
+  }
+
+  /** Schwarm-Abnahme: eine Einreichung bestätigen oder zurückweisen. */
+  async confirmQuest(compositeId, verdict, note = '') {
+    return this._clientFor(compositeId).confirmQuest(compositeId, verdict, note)
+  }
+
+  /**
+   * Aufträge der Gegend — über ALLE verbundenen Server.
+   *
+   * Jeder Server führt seine eigenen Aufträge und sein eigenes Karma; die
+   * Liste wird zusammengelegt, die IDs bleiben zusammengesetzt („server:id"),
+   * damit jede Aktion wieder beim richtigen Server landet. Ein Server, der
+   * nicht antwortet, lässt die übrigen stehen — sonst nähme ein einzelner
+   * Ausfall die ganze Liste mit.
+   *
+   * @returns {Promise<{quests: object[], karma: Object<string, number>, fehler: object[]}>}
+   */
+  /**
+   * Aufträge in der Umgebung — je Server nach dessen Freigabe-Stufe.
+   *
+   * DIE STELLE, AN DER DIE STUFE HÄNGEN MUSS: Die Regionsliste ist eine Frage
+   * mit einem Ort darin („was gibt es HIER"). Sie unverändert an jeden Server
+   * zu schicken hiess, dass ein Server auf „Verborgen" die exakte Position
+   * beim ersten Blick in die Auftragsliste bekam — die Stufe stand daneben und
+   * galt für alles ausser genau diesen Aufruf.
+   *
+   * Wer keinen Ort bekommt, bekommt auch keine Frage gestellt. Seine Aufträge
+   * fehlen dann in der Liste; das ist die gewollte Folge und wird als
+   * `verborgen` gemeldet, NICHT als Fehler. Ein Fehler heisst „etwas ist
+   * schiefgegangen" — hier hat jemand etwas entschieden.
+   *
+   * `mine: true` läuft immer: Die eigenen Ausschreibungen sind keine Aussage
+   * darüber, wo man gerade ist.
+   */
+  async questsNear(opts = {}) {
+    const karma = {}
+    const fehler = []
+    const verborgen = []
+    const mitOrt = !opts.mine && Number.isFinite(opts.lat) && Number.isFinite(opts.lon)
+
+    const teile = await Promise.all([...this.clients.values()].map(async (client) => {
+      let frage = opts
+      if (mitOrt) {
+        const p = privacy.positionFor(client.id, { lat: opts.lat, lon: opts.lon })
+        if (!p) {
+          verborgen.push({ server: client.id, label: client.label || client.id })
+          return []
+        }
+        frage = { ...opts, lat: p.lat, lon: p.lon }
+      }
+      try {
+        const res = await client.questsNear(frage)
+        karma[client.id] = res.karma
+        return res.quests
+      } catch (err) {
+        // ABGEBROCHENE ANFRAGEN SIND KEINE FEHLER. Das SDK storniert eine
+        // laufende Anfrage, sobald dieselbe erneut gestellt wird — das ist
+        // gewollt (die neuere Antwort zählt). Sie dem Nutzer als Störung zu
+        // zeigen, macht aus einer Optimierung eine Fehlermeldung.
+        if (err?.isAbort || /autocancelled/i.test(err?.message || '')) return []
+        // Namen UND Ursache mitgeben. Eine rohe Server-Kennung samt „Something
+        // went wrong" sagt niemandem etwas — 401 heisst schlicht: dort
+        // abgemeldet, und dann hilft Anmelden, nicht Neuladen.
+        fehler.push({
+          server: client.id,
+          label: client.label || client.url || client.id,
+          status: err?.status || err?.response?.status || 0,
+          error: err?.message || String(err),
+        })
+        return []
+      }
+    }))
+    return { quests: teile.flat(), karma, fehler, verborgen }
+  }
+
+  /** Angenommenen Auftrag zurückgeben (nur Bearbeiter) — bleibt ausgeschrieben. */
+  async abandonQuest(compositeId) {
+    return this._clientFor(compositeId).abandonQuest(compositeId)
   }
 
   /** Auftrag abbrechen (nur Aussteller) — Treuhand wird frei. */

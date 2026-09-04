@@ -40,7 +40,7 @@ const CHECK = process.argv.includes('--check')
 // ServerRegistry UND PrivacyPolicy nach — fehlt eine davon, stirbt der Import.
 // Die Liste wird unten gegen die echten Imports geprüft, damit ein neuer
 // Ajna-Import nicht unbemerkt durchrutscht.
-const VENDOR = ['AjnaClient.js', 'AjnaManager.js', 'ServerRegistry.js', 'PrivacyPolicy.js']
+const VENDOR = ['AjnaClient.js', 'AjnaManager.js', 'ServerRegistry.js', 'PrivacyPolicy.js', 'aktionsReichweite.js']
 const VENDOR_DIR = path.join(ROOT, 'agents', 'vendor', 'ajna')
 
 const BROWSER_OUT = path.join(ROOT, 'pocketbase', 'pb_public', 'inc', 'heimatradar', 'AjnaClient.js')
