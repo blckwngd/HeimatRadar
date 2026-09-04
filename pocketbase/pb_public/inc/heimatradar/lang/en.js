@@ -92,4 +92,20 @@ export const texte = {
   "ausloggen": "log out",
   "Stand": "stall",
   "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> is Open Source 💚",
+
+  // ── freigabe (Freigabe-Links aus der Admin-Mail + Antworten des Agenten) ──
+  "Eintrag freigeben": "Release entry",
+  "Einen Moment …": "One moment …",
+  "Dieser Link ist unvollständig.": "This link is incomplete.",
+  "Eintrag wird angenommen …": "Accepting the entry …",
+  "Eintrag wird abgelehnt …": "Rejecting the entry …",
+  "Der Aufruf ist fehlgeschlagen. Bitte später erneut versuchen.": "The request failed. Please try again later.",
+  "Der HeimatRadar-Dienst läuft gerade nicht. Bitte später erneut versuchen — der Link bleibt gültig.": "The HeimatRadar service is not running right now. Please try again later — the link stays valid.",
+  "Keine Rückmeldung erhalten. Prüfe auf der Karte, ob der Stand erschienen ist.": "No reply received. Check the map to see whether the stall has appeared.",
+  "Ungültige Kennung.": "Invalid identifier.",
+  "Der Link ist ungültig oder abgelaufen.": "This link is invalid or has expired.",
+  "Dieser Eintrag existiert nicht (mehr).": "This entry does not exist (any more).",
+  "Dieser Eintrag war bereits angenommen.": "This entry had already been accepted.",
+  "Angenommen — der Stand erscheint in Kürze auf der Karte.": "Accepted — the stall will appear on the map shortly.",
+  "Abgelehnt — der Eintrag wurde gelöscht.": "Rejected — the entry has been deleted.",
 }

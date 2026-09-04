@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/i18n.js @ 6e101a0
+// Quelle: Ajna client/core/i18n.js @ 6e101a0 (+ nicht eingecheckte Änderungen)
 // Wortgleiche ESM-Kopie für <script type="module">; Katalog aus ../lang/<code>.js (HeimatRadars eigener).
 //
 // i18n — Oberflächentexte in mehreren Sprachen, ohne Zwang.

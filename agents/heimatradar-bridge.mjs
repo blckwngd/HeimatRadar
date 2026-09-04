@@ -25,6 +25,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
@@ -71,6 +72,7 @@ const cfg = {
 }
 
 const TYPE = 'hofflohmarkt-stand'
+const SOURCE = 'heimatradar'   // Agent-Name: Ziel von /api/agents/heimatradar/command
 const log = (...a) => console.log(`[${new Date().toISOString()}]`, ...a)
 const die = (m) => { console.error('✗ ' + m); process.exit(1) }
 
@@ -78,9 +80,9 @@ if (!cfg.suEmail || !cfg.suPass) {
   die(`HR_SU_EMAIL / HR_SU_PASSWORD fehlen${existsSync(resolve(__dirname, '.env')) ? ' in .env' : ' — es gibt noch keine .env'}.\n`
     + '  Einrichtung starten mit:  npm run setup')
 }
-// Der Agent würde ohne Token zwar laufen, aber die Accept-Links aus der
-// Admin-Mail liefen alle ins 401 — das fällt sonst erst beim ersten echten
-// Eintrag auf, also lieber hier warnen.
+// Ohne ADMIN_TOKEN gibt es keine signierten Freigabe-Links: Der Agent liefe
+// zwar, lehnte aber jeden Annehmen/Ablehnen-Aufruf ab — das fällt sonst erst
+// beim ersten echten Eintrag auf, also lieber hier warnen.
 if (!cfg.adminToken) {
   console.warn('⚠ ADMIN_TOKEN fehlt — die Annehmen/Ablehnen-Links funktionieren nicht. (npm run setup)')
 }
@@ -124,8 +126,8 @@ async function geocode(strasse, hausnummer) {
 
 // ── Helfer (Ajna-Routinen für die Operationen) ─────────────────────────────
 const stateOf = (rec) => (rec && rec.state && typeof rec.state === 'object') ? rec.state : {}
-// Ajna liefert Objekt-IDs composite ("default:<rawId>"); die PB-Routen
-// (/accept,/reject) erwarten die ROHE ID — Präfix entfernen.
+// Ajna liefert Objekt-IDs composite ("default:<rawId>"); Links und Kommandos
+// tragen die ROHE ID — Präfix entfernen.
 const rawId = (id) => (id && String(id).includes(':')) ? String(id).slice(String(id).indexOf(':') + 1) : id
 const addrKey = (rec) => {
   const st = stateOf(rec)
@@ -168,10 +170,99 @@ function confirmMailHtml(st, owner) {
   return `<h2>Deine Teilnahme ist bestätigt</h2>
 <p>Hallo ${esc(owner?.name)},</p>
 <p>dein Stand in der <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b> ist jetzt auf der Karte sichtbar.</p>
-<p><a href="${esc(cfg.publicBaseUrl)}/karte">Zur Karte</a></p>`
+<p><a href="${esc(seite('karte.html'))}">Zur Karte</a></p>`
 }
 async function ownerOf(rec) {
   return rec.owner ? await ajna.pb.collection('users').getOne(rec.owner).catch(() => null) : null
+}
+
+// ── Freigabe-Links: vom Agenten signiert, vom Agenten geprüft ──────────────
+//
+// Der Link in der Admin-Mail führt auf freigabe.html; die Seite schickt ein
+// ANONYMES Kommando über Ajnas generische Route (/api/agents/heimatradar/
+// command). Der Server prüft nichts — er reicht durch. Legitim ist der Aufruf,
+// wenn das Token stimmt: HMAC(ADMIN_TOKEN, "<aktion>:<objekt-id>"). Ein Token
+// gilt genau für EIN Objekt und EINE Aktion: Aus einem Annehmen-Link wird kein
+// Ablehnen-Link, und auf einen anderen Stand lässt er sich nicht übertragen.
+// Das Geheimnis kennt nur der Agent (agents/.env); in pb_hooks/config.js steht
+// nichts mehr, und der Server braucht keine HeimatRadar-Route.
+const AKTIONEN = ['annehmen', 'ablehnen']
+
+/** Adresse einer Frontend-Seite — PUBLIC_BASE_URL ist, wo die Website liegt. */
+function seite(name) {
+  return new URL(name, cfg.publicBaseUrl.replace(/\/?$/, '/')).href
+}
+function freigabeToken(aktion, raw) {
+  return createHmac('sha256', cfg.adminToken).update(`${aktion}:${raw}`).digest('base64url').slice(0, 32)
+}
+function tokenGueltig(aktion, raw, token) {
+  if (!cfg.adminToken || typeof token !== 'string') return false
+  const soll = Buffer.from(freigabeToken(aktion, raw)), ist = Buffer.from(token)
+  return soll.length === ist.length && timingSafeEqual(soll, ist)
+}
+function freigabeUrl(aktion, raw) {
+  const u = new URL(seite('freigabe.html'))
+  u.searchParams.set('id', raw)
+  u.searchParams.set('aktion', aktion)
+  u.searchParams.set('token', freigabeToken(aktion, raw))
+  return u.href
+}
+
+/**
+ * Kommando „annehmen"/„ablehnen" aus freigabe.html.
+ *
+ * Die Antwort geht — falls die Seite eine Antwortadresse mitschickt — als
+ * Chat-Nachricht an dieses Topic; die Seite hört anonym auf `chat:<antwort>`.
+ * Der Server verlangt kein Konto hinter der Adresse, nur einen angemeldeten
+ * Absender, und das ist der Agent.
+ */
+async function onFreigabe(evt) {
+  const aktion = String(evt?.command || '')
+  if (!AKTIONEN.includes(aktion)) return
+  const p = (evt.payload && typeof evt.payload === 'object') ? evt.payload : {}
+  const raw = String(p.id || '')
+  const antwort = (ok, code, text) => {
+    log(`[freigabe] ${aktion} ${raw || '?'}: ${code}`)
+    if (!p.antwort || typeof p.antwort !== 'string') return Promise.resolve()
+    return ajna.sendChat(p.antwort.slice(0, 64), { text, meta: { ok, code, aktion, id: raw } })
+      .catch(err => log('[freigabe] Antwort nicht zustellbar: ' + (err?.message || err)))
+  }
+  if (!/^[a-z0-9]{15}$/.test(raw)) return antwort(false, 'ungueltig', 'Ungültige Kennung.')
+  if (!tokenGueltig(aktion, raw, p.token)) return antwort(false, 'token', 'Der Link ist ungültig oder abgelaufen.')
+
+  const rec = await ajna.pb.collection('objects').getOne(raw).catch(() => null)
+  if (!rec || rec.type !== TYPE) return antwort(false, 'fehlt', 'Dieser Eintrag existiert nicht (mehr).')
+  const id = `${ajna.defaultClient.id}:${raw}`   // Ajna-Routinen erwarten die zusammengesetzte ID
+
+  if (aktion === 'annehmen') {
+    const st = stateOf(rec)
+    if (st.verifiziert) return antwort(true, 'bereits', 'Dieser Eintrag war bereits angenommen.')
+    // Nur das Flag setzen — Freischalten (everyone:view) und Bestätigungsmail
+    // übernimmt onUpdate über das Update-Event, wie bei jeder anderen Änderung.
+    await ajna.updateObject(id, { state: { ...st, verifiziert: true } })
+    return antwort(true, 'angenommen', 'Angenommen — der Stand erscheint in Kürze auf der Karte.')
+  }
+
+  // ablehnen: Eintrag weg, Wegwerf-Konto weg — aber NUR, wenn es wirklich
+  // eines ist: Markierung `app_data.heimatradar.angelegt_von_hr` UND kein
+  // weiteres Objekt (beliebigen Typs). Sonst löschte das Ablehnen eines Standes
+  // das Konto einer Person, die dieselbe Ajna-Instanz für etwas anderes nutzt.
+  const ownerId = rec.owner
+  await ajna.deleteObject(id)
+  addrCache.delete(id)
+  if (ownerId) {
+    try {
+      const rest = await ajna.pb.collection('objects').getList(1, 1, { filter: `owner = "${ownerId}"` })
+      if (rest.totalItems === 0) {
+        const owner = await ajna.pb.collection('users').getOne(ownerId)
+        if (owner?.app_data?.heimatradar?.angelegt_von_hr === true) {
+          await ajna.pb.collection('users').delete(ownerId)
+          log(`[freigabe] Wegwerf-Konto ${ownerId} gelöscht`)
+        }
+      }
+    } catch (err) { log('[freigabe] Konto-Prüfung: ' + (err?.message || err)) }
+  }
+  return antwort(true, 'abgelehnt', 'Abgelehnt — der Eintrag wurde gelöscht.')
 }
 
 // ── Darstellung für Ajna-Clients (Karte + AR) ──────────────────────────────
@@ -241,8 +332,8 @@ async function onNewEntry(rec) {
   await ensureAppearance(rec)
 
   const raw = rawId(rec.id)
-  const accept = `${cfg.publicBaseUrl}/accept/${raw}?token=${encodeURIComponent(cfg.adminToken)}`
-  const reject = `${cfg.publicBaseUrl}/reject/${raw}?token=${encodeURIComponent(cfg.adminToken)}`
+  const accept = freigabeUrl('annehmen', raw)
+  const reject = freigabeUrl('ablehnen', raw)
   if (!mailer) {
     log(`[admin] DRY-RUN — Annehmen: ${accept}`)
     log(`[admin] DRY-RUN — Ablehnen: ${reject}`)
@@ -307,6 +398,13 @@ async function main() {
       else if (action === 'update') await onUpdate(rec)
     } catch (err) { log('[event] Fehler: ' + (err?.message || err)) }
   })
+
+  // Freigabe-Links aus der Admin-Mail: Der Klick landet auf freigabe.html, die
+  // Seite schickt ein ANONYMES Kommando über Ajnas generische Route. Legitim
+  // ist es nur mit dem signierten Token — das prüft onFreigabe.
+  await ajna.onAgentCommand(SOURCE, (evt) => {
+    onFreigabe(evt).catch(err => log('[freigabe] Fehler: ' + (err?.message || err)))
+  }, { public: true })
 
   log('[agent] läuft — warte auf Events. Strg+C zum Beenden.')
 }

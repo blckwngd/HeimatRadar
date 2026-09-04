@@ -6,8 +6,7 @@
 // erfahrungsgemäß die Stolpersteine:
 //
 //   • das Superuser-Passwort (steht nirgends, wird oft geändert),
-//   • ADMIN_TOKEN, das EXAKT `admin_token` in pb_hooks/config.js entsprechen
-//     muss — sonst laufen die Accept-Links aus der Mail in ein 401,
+//   • ADMIN_TOKEN, ohne das die Freigabe-Links aus der Mail nicht funktionieren,
 //   • SMTP, das ohne Test erst beim ersten echten Eintrag auffällt.
 //
 // Deshalb fragt der Assistent nicht nur ab, sondern PRÜFT: PocketBase
@@ -140,24 +139,10 @@ export function writeEnv(path, values, previous) {
 }
 
 // ─── pb_hooks/config.js ────────────────────────────────────────────────────
-const DEFAULT_TOKEN = 'dev-admin-token-change-me'
-
 /** Einzelnen String-Wert aus config.js lesen (ohne die Datei auszuführen). */
 export function configValue(text, key) {
   const m = text.match(new RegExp(`^\\s*${key}\\s*:\\s*"([^"]*)"`, 'm'))
   return m ? m[1] : null
-}
-
-/**
- * admin_token in config.js ersetzen — gezielt über die eine Zeile, damit
- * Kommentare und alle anderen Einstellungen unangetastet bleiben.
- * @returns {boolean} geschrieben?
- */
-export function patchAdminToken(path, text, token) {
-  const re = /^(\s*admin_token\s*:\s*")([^"]*)(")/m
-  if (!re.test(text)) return false
-  writeFileSync(path, text.replace(re, `$1${token}$3`))
-  return true
 }
 
 // ─── Prüfungen ─────────────────────────────────────────────────────────────
@@ -287,33 +272,18 @@ async function main() {
 
   // ── 3/6 Admin-Token ───────────────────────────────────────────────────
   header('Schritt 3/6 · Admin-Token')
-  hint('Schützt die Annehmen/Ablehnen-Links in der Benachrichtigungs-Mail. Der Wert '
-    + 'muss in .env und in pb_hooks/config.js IDENTISCH sein — sonst liefern die Links '
-    + 'nur ein 401, und zwar erst beim ersten echten Eintrag.')
-  const cfgToken = cfgText ? configValue(cfgText, 'admin_token') : null
-  if (cfgToken === DEFAULT_TOKEN) warnLine(`config.js enthält noch das Beispiel-Token "${DEFAULT_TOKEN}".`)
-  else if (cfgToken) infoLine(`config.js: Token gesetzt (${cfgToken.slice(0, 4)}…, ${cfgToken.length} Zeichen)`)
-
-  const needNew = !cfgToken || cfgToken === DEFAULT_TOKEN
-  if (needNew && await confirm('Neues, zufälliges Token erzeugen und in beide Dateien schreiben?', true)) {
+  hint('Geheimnis, mit dem der Agent die Annehmen/Ablehnen-Links in der '
+    + 'Benachrichtigungs-Mail signiert und beim Klick selbst prüft. Nur der Agent '
+    + 'kennt es (agents/.env) — der Server braucht es nicht.')
+  if (val.ADMIN_TOKEN) infoLine(`Token gesetzt (${val.ADMIN_TOKEN.slice(0, 4)}…, ${val.ADMIN_TOKEN.length} Zeichen)`)
+  if (!val.ADMIN_TOKEN && await confirm('Neues, zufälliges Token erzeugen?', true)) {
     val.ADMIN_TOKEN = randomBytes(24).toString('base64url')
-    if (cfgText && patchAdminToken(CONFIG_PATH, cfgText, val.ADMIN_TOKEN)) {
-      cfgText = readFileSync(CONFIG_PATH, 'utf8')
-      ok('Token erzeugt und in config.js eingetragen')
-      warnLine('PocketBase neu starten — Hook-Änderungen greifen erst danach (unter Windows sicher).')
-    } else {
-      warnLine(`Token erzeugt, aber config.js konnte nicht geändert werden. Bitte dort eintragen: ${val.ADMIN_TOKEN}`)
-    }
+    ok('Token erzeugt')
   } else {
-    val.ADMIN_TOKEN = await ask('ADMIN_TOKEN', val.ADMIN_TOKEN || cfgToken || '')
-    if (cfgToken && val.ADMIN_TOKEN && val.ADMIN_TOKEN !== cfgToken) {
-      failLine('Weicht von config.js ab — die Accept-Links würden nicht funktionieren.')
-      if (await confirm('config.js auf diesen Wert setzen?', true) && cfgText && patchAdminToken(CONFIG_PATH, cfgText, val.ADMIN_TOKEN)) {
-        cfgText = readFileSync(CONFIG_PATH, 'utf8')
-        ok('config.js angeglichen — PocketBase danach neu starten.')
-      }
-    } else if (cfgToken) ok('stimmt mit config.js überein')
+    val.ADMIN_TOKEN = await ask('ADMIN_TOKEN', val.ADMIN_TOKEN || '')
   }
+  if (!val.ADMIN_TOKEN) warnLine('Ohne Token funktionieren die Freigabe-Links nicht.')
+  else ok('Token vorhanden')
 
   // ── 4/6 Veranstaltung + Geocoding ─────────────────────────────────────
   header('Schritt 4/6 · Veranstaltungsort und Geocoding')

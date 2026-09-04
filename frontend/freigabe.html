@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Eintrag freigeben</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <article>
+    <h2 data-i18n>Eintrag freigeben</h2>
+    <p id="status" aria-live="polite" data-i18n>Einen Moment …</p>
+    <p><a href="karte.html" role="button" class="secondary" data-i18n>Zur Karte aller Stände</a></p>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  // Der Link aus der Admin-Mail: ?id=…&aktion=annehmen|ablehnen&token=…
+  //
+  // Diese Seite schickt das Kommando ANONYM über Ajnas generische Route
+  // (/api/agents/heimatradar/command) an den HeimatRadar-Agenten. Der Server
+  // prüft nichts und kennt kein Geheimnis — er reicht durch. Der Agent prüft
+  // das Token, das er selbst signiert hat, und antwortet über ein Chat-Topic,
+  // auf das diese Seite hört. So braucht Ajna keine HeimatRadar-Routen.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
+    const status = document.getElementById('status')
+    const sag = (text, art) => { status.textContent = text; status.className = art ? 'hr-' + art : '' }
+
+    const p = new URLSearchParams(location.search)
+    const id = p.get('id') || '', aktion = p.get('aktion') || '', token = p.get('token') || ''
+    if (!/^[a-z0-9]{15}$/.test(id) || !['annehmen', 'ablehnen'].includes(aktion) || !token) {
+      return sag(t('Dieser Link ist unvollständig.'), 'error')
+    }
+
+    // Antwortadresse: zufällig je Aufruf, damit niemand fremde Antworten liest.
+    const antwort = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '')
+    let fertig = false
+    try {
+      await client.pb.realtime.subscribe('chat:' + antwort, (msg) => {
+        const m = typeof msg === 'string' ? JSON.parse(msg) : msg
+        fertig = true
+        sag(t(m.text || ''), m.meta && m.meta.ok ? 'ok' : 'error')
+      })
+    } catch (err) { console.warn('[freigabe] kein Rückkanal:', err.message) }
+
+    sag(t(aktion === 'annehmen' ? 'Eintrag wird angenommen …' : 'Eintrag wird abgelehnt …'))
+    let res
+    try { res = await client.ajna.sendAgentCommand('heimatradar', aktion, { id, token, antwort }) }
+    catch (err) {
+      console.warn('[freigabe]', err)
+      return sag(t('Der Aufruf ist fehlgeschlagen. Bitte später erneut versuchen.'), 'error')
+    }
+    // delivered = 0: niemand hört zu — der Agent läuft gerade nicht.
+    if (!res || !res.delivered) {
+      return sag(t('Der HeimatRadar-Dienst läuft gerade nicht. Bitte später erneut versuchen — der Link bleibt gültig.'), 'error')
+    }
+    setTimeout(() => {
+      if (!fertig) sag(t('Keine Rückmeldung erhalten. Prüfe auf der Karte, ob der Stand erschienen ist.'), 'error')
+    }, 15000)
+  })
+</script>
+
+</body>
+</html>

@@ -55,7 +55,6 @@ Kopiere die Beispiel-Konfiguration und passe sie an:
 copy config.example.js config.js      # Linux/macOS:  cp config.example.js config.js
 ```
 Wichtige Werte in `config.js`:
-- `admin_token` – ein selbst gewähltes Geheimwort (schützt die Freigabe-Links)
 - `event_plz`, `event_ort`, `event_land` – Ort der Veranstaltung
 - `initial_coords`, `initial_zoom` – Startausschnitt der Karte
 - `allowAnonymousEntries` – dürfen Stände ohne Login angemeldet werden? (`true`/`false`)
@@ -77,12 +76,11 @@ PocketBase erreichbar ist, ob der Superuser-Login stimmt, ob das Ajna-Schema
 vorhanden ist, ob der Google-Key funktioniert (mit einer echten Testabfrage) und
 ob der Mailserver eine Verbindung annimmt. Auf Wunsch verschickt er eine Testmail.
 
-Zwei Dinge nimmt er dir dabei ab, die sonst gern schiefgehen:
+Zwei Dinge nimmt er dir dabei ab:
 
-- Das **Admin-Token** muss in `agents/.env` und in `pb_hooks/config.js` identisch
-  sein – sonst laufen die *Annehmen*-Links aus der Mail in einen Fehler, und das
-  merkt man erst beim ersten echten Eintrag. Der Assistent erzeugt auf Wunsch ein
-  zufälliges Token und trägt es in **beide** Dateien ein.
+- Das **Admin-Token** erzeugt er auf Wunsch zufällig. Damit signiert der Agent die
+  *Annehmen*/*Ablehnen*-Links in der Benachrichtigungs-Mail und prüft sie beim
+  Klick selbst – der Server kennt das Geheimnis nicht.
 - **PLZ/Ort** übernimmt er als Vorgabe aus `config.js`, damit Agent und Website
   nicht auseinanderlaufen.
 
@@ -148,9 +146,11 @@ jeden beliebigen Webspace, ein CDN oder GitHub Pages kopieren:
 2. Dort in `config.json` bei `pocketbase_uri` die öffentliche Adresse deiner
    PocketBase eintragen (leer = dieselbe Adresse wie die Website).
 
-Damit laufen Website und Datenhaltung getrennt. Umgekehrt gilt: Alles, was
-Sonderrechte braucht (Anmeldung, Annehmen/Ablehnen), bleibt bei PocketBase —
-die Website spricht diese Routen nur an.
+Damit laufen Website und Datenhaltung getrennt. Die Anmeldung läuft über eine
+PocketBase-Route; *Annehmen*/*Ablehnen* schickt `freigabe.html` als Kommando
+über Ajnas generische Agent-Route (`/api/agents/heimatradar/command`) an den
+Agenten, der den signierten Link selbst prüft – die Website spricht beides nur
+an, und der Ajna-Server braucht dafür keine HeimatRadar-Routen.
 
 ---
 

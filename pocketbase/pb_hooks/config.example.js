@@ -19,12 +19,8 @@ module.exports = {
    */
   requireEntryValidation: true,
 
-  /**
-   * Token für die Admin-Direktlinks (Accept/Reject), die in der
-   * Benachrichtigungs-Mail an die Organisator:innen verschickt werden.
-   * Lange Zufallszeichenkette wählen.
-   */
-  admin_token: "DEIN_ADMIN_TOKEN_HIER",
+  // Ein Admin-Token gibt es hier nicht mehr: Die Annehmen/Ablehnen-Links
+  // signiert und prüft der Agent selbst (ADMIN_TOKEN in agents/.env).
 
   // --- Website ---
   /**
