@@ -1,5 +1,5 @@
 <!-- ERZEUGT von tools/build-pages.mjs aus frontend/login.html — NICHT hier ändern.
-     Texte stehen in pb_public/i18n/*.json, Struktur in frontend/. -->
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
 <html lang="de" data-theme="light">
 <head>
@@ -14,9 +14,9 @@
   <script src="inc/pocketbase/pocketbase.umd.js"></script>
   <script src="inc/heimatradar/AjnaClient.js"></script>
   <script src="inc/heimatradar/heimatradar.js"></script>
-  <script src="inc/heimatradar/i18n.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
-  <title data-i18n="login.titel">Zum Bearbeiten anmelden</title>
+  <title data-i18n>Zum Bearbeiten anmelden</title>
 </head>
 <body>
 
@@ -42,12 +42,12 @@
     </svg>
   </label>
   <div class="hr-navlinks">
-    <a href="karte.html" data-page="karte" data-i18n="karte.bezeichnung">Karte</a>
-    <a href="registrierung.html" data-page="registrierung" data-i18n="reg.bezeichnung">Teilnehmen</a>
-    <a href="#" class="isLoggedIn" style="display:none" data-i18n="logout"
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Teilnehmen</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
-       data-i18n="login.bezeichnung">Einloggen</a>
+       data-i18n>Einloggen</a>
     <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
          Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
     <select id="languageSelect" aria-label="Sprache">
@@ -56,30 +56,30 @@
   </div>
 </nav>
 
-  <h2 data-i18n="login.titel">Zum Bearbeiten anmelden</h2>
+  <h2 data-i18n>Zum Bearbeiten anmelden</h2>
 
   <form action="#" id="loginForm" novalidate method="POST" class="hr-form">
     <fieldset>
-      <label for="username" data-i18n="login.inputUsername_label">E-Mail</label>
+      <label for="username" data-i18n>E-Mail</label>
       <input type="email" id="username" autocomplete="email" maxlength="60" required
              placeholder="deine@email.de"
-             data-i18n="login.inputUsername_platzhalter" data-i18n-attr="placeholder">
+             data-i18n-attr="placeholder">
     </fieldset>
 
     <fieldset>
-      <label for="password" data-i18n="login.inputPassword_label">Passwort</label>
+      <label for="password" data-i18n>Passwort</label>
       <input type="password" id="password" autocomplete="current-password" maxlength="60" required
              placeholder="*******"
-             data-i18n="login.inputPassword_platzhalter" data-i18n-attr="placeholder">
+             data-i18n-attr="placeholder">
     </fieldset>
 
     <p id="loginError" class="hr-error" role="alert" hidden></p>
 
-    <button type="submit" id="btnSubmit" data-i18n="login.btnLogin">Einloggen</button>
+    <button type="submit" id="btnSubmit" data-i18n>Einloggen</button>
   </form>
 
   <footer class="hr-footer">
-  <small data-i18n="fusszeile"><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+  <small data-i18n><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
 </footer>
 </main>
 
@@ -89,8 +89,8 @@
     const btn = document.getElementById('btnSubmit')
     const err = document.getElementById('loginError')
 
-    const fail = (key, fallback) => {
-      err.textContent = HR_I18N.t(key, fallback)
+    const fail = (text) => {
+      err.textContent = HR_I18N.t(text)
       err.hidden = false
       btn.ariaBusy = false
     }
@@ -101,10 +101,10 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       err.hidden = true
-      if (!form.checkValidity()) return fail('reg.fehler_ungueltig', 'Bitte prüfe deine Eingaben.')
+      if (!form.checkValidity()) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
       btn.ariaBusy = true
       doLogin(document.getElementById('username').value, document.getElementById('password').value)
-        .catch(() => fail('login.msgLoginFailed', 'Login fehlgeschlagen.'))
+        .catch(() => fail('Login fehlgeschlagen.'))
     })
 
     // Magic-Link aus der Bestätigungsmail: ?email=…&key=…
@@ -112,7 +112,7 @@
     const email = p.get('email'), key = p.get('key')
     if (email && key) {
       btn.ariaBusy = true
-      doLogin(email, key).catch(() => fail('login.msgLoginFailed', 'Login fehlgeschlagen.'))
+      doLogin(email, key).catch(() => fail('Login fehlgeschlagen.'))
     }
   })
 </script>

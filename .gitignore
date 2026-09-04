@@ -14,3 +14,6 @@ pocketbase/pocketbase
 # Node (HeimatRadar agent)
 node_modules/
 .env
+
+# je Installation: deutsche Umformulierungen (Vorlage: lang/de.example.js)
+pocketbase/pb_public/inc/heimatradar/lang/de.js

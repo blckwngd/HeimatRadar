@@ -121,10 +121,14 @@ weiter — bereits gedruckte Flyer und QR-Codes funktionieren also weiter.
 
 ## Anpassen
 
-- **Oberflächentexte / Übersetzungen:** `pocketbase/pb_public/i18n/de.json` und `en.json`.
-  Du bearbeitest **nur diese Dateien**, nie das HTML. Danach im Ordner `agents/`
-  einmal `npm run build` aufrufen (oder den Agenten neu starten, der macht es
-  von selbst) — die Seiten werden daraus neu erzeugt.
+- **Deutsche Texte umformulieren** (Datum im Titel, eigener Datenschutzhinweis …):
+  `pocketbase/pb_public/inc/heimatradar/lang/de.js` anlegen — Original-Satz →
+  neuer Satz, Vorlage ist `lang/de.example.js`. Das HTML bleibt unberührt.
+  Danach im Ordner `agents/` einmal `npm run build` aufrufen (oder den Agenten
+  neu starten, der macht es von selbst).
+- **Übersetzungen:** `pocketbase/pb_public/inc/heimatradar/lang/en.js` — der
+  deutsche Satz ist der Schlüssel. Ein fehlender Eintrag ist kein Fehler, dann
+  steht dort Deutsch; `npm run build` warnt, was noch fehlt.
 - **Aussehen der Veranstaltung** (Ort, Startausschnitt, Sprachen, Clustering):
   `pocketbase/pb_hooks/config.js`. Auch hier erzeugt `npm run build` die
   Website-Konfiguration daraus neu.
@@ -153,30 +157,37 @@ die Website spricht diese Routen nur an.
 ## Für Entwickler:innen: Wie die Seiten entstehen
 
 `pocketbase/pb_public/*.html` ist **erzeugt**, nicht gepflegt. Quelle sind die
-Vorlagen in `frontend/` plus die Texte in `pb_public/i18n/de.json`:
+Vorlagen in `frontend/`:
 
 ```bash
 node tools/build-pages.mjs           # Seiten + config.json erzeugen
 node tools/build-pages.mjs --check   # nur prüfen (Exit 1 = veraltet)
 ```
 
-Der Generator stempelt die **deutschen** Texte fest ins HTML. Das ist der
-Grund, warum die Seiten ohne JavaScript sauber auf Deutsch dastehen und beim
-Laden nichts flackert; `inc/heimatradar/i18n.js` tauscht nur dann, wenn jemand
-eine andere Sprache wählt. Ein fehlender Schlüssel in `de.json` lässt den
-Generator abbrechen, **ohne** etwas zu schreiben — halb aktualisierte Seiten
-gibt es also nicht.
+Die Vorlagen enthalten fertiges **Deutsch**, und der deutsche Satz ist zugleich
+der Übersetzungsschlüssel — Ajnas i18n-Modell (`client/core/i18n.js`, per
+Sync-Skript wortgleich als `inc/heimatradar/vendor/i18n.js` übernommen).
+Deshalb stehen die Seiten ohne JavaScript sauber auf Deutsch da und flackern
+beim Laden nicht; `inc/heimatradar/i18n.js` tauscht nur, wenn jemand eine
+andere Sprache wählt, und holt sich dafür `lang/en.js`. Der Generator setzt
+Bausteine ein, wendet `lang/de.js` an (falls vorhanden) und warnt, welche
+Sätze der Seiten in `lang/en.js` fehlen. Ein kaputter Baustein lässt ihn
+abbrechen, **ohne** etwas zu schreiben — halb aktualisierte Seiten gibt es
+also nicht.
 
 In den Vorlagen:
 
 | Schreibweise | Wirkung |
 |---|---|
-| `<h1 data-i18n="karte.titel">…</h1>` | Inhalt kommt aus `de.json` |
-| `… data-i18n="reg.x" data-i18n-attr="placeholder">` | Attribut statt Inhalt |
+| `<h1 data-i18n>Willkommen …</h1>` | Inhalt übersetzbar; Schlüssel = sichtbarer Text |
+| `<input placeholder="Nr." data-i18n-attr="placeholder">` | Attribut übersetzbar; Schlüssel = deutscher Wert |
+| `<th data-i18n="Spalte: Stände">Stände</th>` | ausdrücklicher Schlüssel, wenn derselbe Text an anderer Stelle anders übersetzt wird |
 | `<!--#include nav-->` | Baustein aus `frontend/_partials/nav.html` |
 
-Enthält ein Text HTML-Auszeichnung, wird sie übernommen (wie früher `| raw`);
-reiner Text wird escaped.
+Enthält eine Übersetzung HTML-Auszeichnung, wird sie als HTML eingesetzt;
+reiner Text wird escaped. Im Browser listet `ajnaFehlendeTexte()` auf, was
+unübersetzt angezeigt wurde — auch JS-gebaute Texte, die der Generator nicht
+sieht; `ajnaSprache('en')` schaltet um.
 
 ---
 
@@ -189,6 +200,7 @@ Kopien von dessen Client-Bibliothek — beide **erzeugt, nicht gepflegt**:
 |---|---|
 | `agents/vendor/ajna/` | ESM für den Node-Agenten, wortgleich zur Quelle |
 | `pocketbase/pb_public/inc/heimatradar/AjnaClient.js` | Browser-Port; nutzt das globale `PocketBase` aus `pocketbase.umd.js`, damit die Seiten ohne Build-Schritt auskommen |
+| `pocketbase/pb_public/inc/heimatradar/vendor/i18n.js` | Ajnas i18n-Modul, wortgleich (ESM für `<script type="module">`) |
 
 Aktualisiert werden sie mit dem Ajna-Repo als Nachbarordner:
 

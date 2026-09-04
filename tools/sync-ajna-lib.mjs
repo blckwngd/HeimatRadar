@@ -4,9 +4,11 @@
 // HeimatRadar hält ZWEI Kopien von Ajnas Bibliothek, und zwar mit Absicht:
 //
 //   • agents/vendor/ajna/            — ESM, für den Node-Agenten. Wortgleich.
-//   • pocketbase/pb_public/inc/…/    — Browser-Port fürs SSR-Frontend. Nutzt
-//     das globale `PocketBase` aus pocketbase.umd.js statt eines ESM-Imports,
+//   • pocketbase/pb_public/inc/…/    — Browser-Port fürs Frontend. Nutzt das
+//     globale `PocketBase` aus pocketbase.umd.js statt eines ESM-Imports,
 //     damit die Seiten ohne Build-Schritt auskommen.
+//   • …/inc/heimatradar/vendor/      — wortgleiche ESM-Kopien für den Browser
+//     (<script type="module">), derzeit i18n.js.
 //
 // Von Hand kopiert driften die beiden weg (real passiert: knapp 300 Zeilen in
 // zwei Monaten). Dieses Skript macht daraus einen reproduzierbaren Schritt und
@@ -149,6 +151,28 @@ const browserOut = banner('AjnaClient.js', commit,
   'Browser-Port: globales PocketBase (pocketbase.umd.js) statt ESM-Import, kein Build.')
   + browser + BROWSER_TAIL
 if (put(BROWSER_OUT, browserOut)) changed.push(path.relative(ROOT, BROWSER_OUT).replace(/\\/g, '/'))
+
+// 3) Wortgleiche ESM-Kopien für den Browser. Moderne Browser laden ESM direkt
+//    (<script type="module">), also braucht es hier keine Regeln — und keine
+//    Geschwister-Imports, sonst müssten die mit.
+//    i18n.js lädt seinen Katalog relativ zu sich selbst (`../lang/<code>.js`);
+//    der Katalog liegt deshalb neben `vendor/` in `lang/` — und er ist
+//    HeimatRadars eigener, nicht Ajnas (andere Sätze, gleiches Format).
+const BROWSER_ESM = [
+  { file: 'i18n.js', dest: path.join(ROOT, 'pocketbase', 'pb_public', 'inc', 'heimatradar', 'vendor', 'i18n.js') },
+]
+for (const { file, dest } of BROWSER_ESM) {
+  const src = path.join(SRC, file)
+  if (!fs.existsSync(src)) die(`fehlt in der Ajna-Quelle: ${file}`)
+  const text = fs.readFileSync(src, 'utf8')
+  const deps = localImports(text)
+  if (deps.length) {
+    die(`${file} importiert ${deps.map(d => `'./${d}'`).join(', ')} — eine wortgleiche Browser-Kopie\n`
+      + '  braucht die Geschwister mit. → BROWSER_ESM in tools/sync-ajna-lib.mjs erweitern.')
+  }
+  const out = banner(file, commit, 'Wortgleiche ESM-Kopie für <script type="module">; Katalog aus ../lang/<code>.js (HeimatRadars eigener).') + text
+  if (put(dest, out)) changed.push(path.relative(ROOT, dest).replace(/\\/g, '/'))
+}
 
 // ─── Bericht ───────────────────────────────────────────────────────────────
 if (CHECK) {

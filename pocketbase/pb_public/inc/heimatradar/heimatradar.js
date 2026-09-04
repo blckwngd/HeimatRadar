@@ -18,6 +18,13 @@ var markersById = {}
 var gpsCentered = false
 var hrStands = []          // zuletzt gerenderte Stände, in Anzeigereihenfolge
 
+// Übersetzen — der deutsche Satz ist der Schlüssel (siehe i18n.js, lang/en.js).
+// Ohne das Modul (sehr alter Browser) bleibt es bei Deutsch; nur die
+// Platzhalter werden noch eingesetzt.
+const t = (text, werte) => (window.HR_I18N
+  ? HR_I18N.t(text, werte)
+  : String(text).replace(/\{(\w+)\}/g, (m, k) => (werte && k in werte) ? String(werte[k]) : m))
+
 // ─── Darstellung der Stände ────────────────────────────────────────────────
 
 // Symbol je Standtyp. Emoji statt Icon-Font: keine Abhängigkeit, überall da.
@@ -119,10 +126,9 @@ function mapsUrl(strasse, hausnummer, config) {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
 function popupHtml(stand, config) {
-  const t = (k, f) => (window.HR_I18N ? HR_I18N.t(k, f) : f)
-  const einheit = stand.anzahl == 1 ? t('standSingular', 'Stand') : t('standPlural', 'Stände')
+  const einheit = stand.anzahl == 1 ? t('Stand') : t('Stände')
   const link = config.mode === 'print' ? ''
-    : `<br><a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">${t('karte.in_maps', 'In Maps öffnen')}</a>`
+    : `<br><a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">${t('In Maps öffnen')}</a>`
   return `<b>${esc(stand.nr)}. ${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`
     + `<br>${esc(stand.anzahl)} ${esc(einheit)}`
     + (stand.angebot ? `<br>${esc(stand.angebot)}` : '')
@@ -178,7 +184,7 @@ function updateTable(staende, config) {
     anzahl.textContent = stand.anzahl || '–'
     // Beschriftung für die gestapelte Darstellung auf schmalen Geräten: dort
     // entfällt die Kopfzeile und die nackte Zahl wäre nicht deutbar.
-    anzahl.dataset.label = (window.HR_I18N ? HR_I18N.t('druck.spalte_anzahl', 'Stände') : 'Stände')
+    anzahl.dataset.label = t('Stände')
     tr.appendChild(anzahl)
 
     const angebot = document.createElement('td')
@@ -225,11 +231,11 @@ function focusStand(id, pan) {
 function updateSummary(staende, config) {
   const el = document.getElementById('summary')
   if (!el) return
-  const t = (k, f) => (window.HR_I18N ? HR_I18N.t(k, f) : f)
   const gesamt = staende.reduce((n, s) => n + (parseInt(s.anzahl, 10) || 0), 0)
-  const key = config.mode === 'print' ? 'karte.zusammenfassung_druckansicht' : 'karte.zusammenfassung'
-  const tpl = t(key, '%1 Stände an %2 Standorten')
-  el.innerHTML = String(tpl).replace('%1', gesamt).replace('%2', staende.length)
+  el.innerHTML = t(config.mode === 'print'
+    ? '{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.'
+    : 'Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.',
+    { staende: gesamt, orte: staende.length })
 }
 
 /**
@@ -547,7 +553,9 @@ function setupGps(config) {
     onAdd() {
       const b = L.DomUtil.create('a', 'leaflet-bar leaflet-control hr-locate')
       b.href = '#'
-      b.title = (window.HR_I18N && HR_I18N.t('karte.gps_button', 'Mein Standort')) || 'Mein Standort'
+      b.title = t('Mein Standort')
+      // Der Knopf wird nur einmal gebaut — beim Sprachwechsel nachziehen.
+      window.addEventListener('hr:languagechange', () => { b.title = t('Mein Standort') })
       b.innerHTML = '📍'
       L.DomEvent.on(b, 'click', (ev) => {
         L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev)

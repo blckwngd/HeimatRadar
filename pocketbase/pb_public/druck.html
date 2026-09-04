@@ -1,5 +1,5 @@
 <!-- ERZEUGT von tools/build-pages.mjs aus frontend/druck.html — NICHT hier ändern.
-     Texte stehen in pb_public/i18n/*.json, Struktur in frontend/. -->
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
 <html lang="de" data-theme="light">
 <head>
@@ -28,21 +28,21 @@
   <script src="inc/pocketbase/pocketbase.umd.js"></script>
   <script src="inc/heimatradar/AjnaClient.js"></script>
   <script src="inc/heimatradar/heimatradar.js"></script>
-  <script src="inc/heimatradar/i18n.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
   <link rel="stylesheet" href="inc/heimatradar/print.css">
   <script src="inc/qrcode.min.js"></script>
-  <title data-i18n="druck.titel">Hof- und Gartenflohmarkt — Aushang</title>
+  <title data-i18n>Hof- und Gartenflohmarkt — Aushang</title>
 </head>
 <body class="hr-print">
 
 <!-- Bildschirm-Leiste: erklärt die Seite und startet den Druck. Im Ausdruck
      verschwindet sie (siehe print.css). -->
 <div class="hr-printbar" role="region" aria-label="Druckoptionen">
-  <span data-i18n="druck.hinweis">Diese Ansicht ist für den Druck auf A4 gedacht. Die Nummern auf der Karte entsprechen den Nummern in der Liste.</span>
+  <span data-i18n>Diese Ansicht ist für den Druck auf A4 gedacht. Die Nummern auf der Karte entsprechen den Nummern in der Liste.</span>
   <span class="hr-printbar-actions">
-    <button type="button" onclick="window.print()" data-i18n="druck.drucken">Drucken</button>
-    <a href="karte.html" data-i18n="druck.zurueck">zurück zur Karte</a>
+    <button type="button" onclick="window.print()" data-i18n>Drucken</button>
+    <a href="karte.html" data-i18n>zurück zur Karte</a>
   </span>
 </div>
 
@@ -50,13 +50,13 @@
 
   <header class="hr-sheet-head">
     <div class="hr-sheet-title">
-      <h1 data-i18n="karte.titel">Willkommen beim Hof- und Gartenflohmarkt</h1>
-      <p class="hr-sheet-sub" data-i18n="karte.untertitel">am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis</p>
+      <h1 data-i18n>Willkommen beim Hof- und Gartenflohmarkt</h1>
+      <p class="hr-sheet-sub" data-i18n>am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis</p>
       <p class="hr-sheet-summary" id="summary"></p>
     </div>
     <figure class="hr-qr">
       <div id="qr"></div>
-      <figcaption data-i18n="druck.qr_beschriftung">Karte online</figcaption>
+      <figcaption data-i18n>Karte online</figcaption>
     </figure>
   </header>
 
@@ -66,18 +66,18 @@
     <thead>
       <tr>
         <th class="hr-col-nr">#</th>
-        <th data-i18n="reg.inputStrasse_label">Straße</th>
+        <th data-i18n>Straße</th>
         <!-- Kurzform statt „Anzahl Stände": in der schmalen Spalte bricht der
              lange Kopf um und reißt die ganze Kopfzeile in die Höhe. -->
-        <th class="hr-col-anzahl" data-i18n="druck.spalte_anzahl">Stände</th>
-        <th data-i18n="reg.inputAngebot_label">Angebot</th>
+        <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>
+        <th data-i18n>Angebot</th>
       </tr>
     </thead>
     <tbody id="tableContent"></tbody>
   </table>
 
   <footer class="hr-sheet-foot">
-    <small data-i18n="fusszeile"><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+    <small data-i18n><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
   </footer>
 
 </article>

@@ -5,11 +5,17 @@
 // Die Seiten sollen drei Dinge gleichzeitig können:
 //   1. ohne JavaScript sauberes DEUTSCH zeigen (Flyer-Publikum, Druck, Suche),
 //   2. die Sprache dynamisch wechseln,
-//   3. von Organisator:innen gepflegt werden, OHNE dass sie HTML anfassen.
-// Das geht nur, wenn das deutsche HTML nicht gepflegt, sondern ERZEUGT wird:
-// gepflegt wird `pb_public/i18n/de.json`, und dieser Generator stempelt die
-// Texte in die Vorlagen. Zur Laufzeit tauscht i18n.js nur noch, wenn jemand
-// eine ANDERE Sprache wählt — Deutsch braucht keinen Fetch und flackert nicht.
+//   3. von Organisator:innen angepasst werden, OHNE dass sie HTML anfassen.
+//
+// Das Deutsche steht fertig in den Vorlagen, und DER DEUTSCHE SATZ IST DER
+// ÜBERSETZUNGSSCHLÜSSEL — Ajnas i18n-Modell, das die Seiten zur Laufzeit über
+// inc/heimatradar/vendor/i18n.js benutzen. Dieser Generator
+//   • setzt die Bausteine ein (<!--#include name-->),
+//   • wendet lang/de.js an, falls vorhanden: deutsche UMFORMULIERUNGEN je
+//     Veranstaltung (Datum im Titel, eigener Datenschutzhinweis …). Original
+//     → neuer Text, die Vorlage bleibt unberührt,
+//   • erzeugt config.json aus pb_hooks/config.js,
+//   • warnt, welche deutschen Sätze in lang/en.js noch keine Übersetzung haben.
 //
 // AUSGABE IST STATISCH. Kein Server-Rendering, keine Template-Engine im
 // Betrieb. PocketBase liefert pb_public/ von sich aus aus; derselbe Ordner
@@ -22,13 +28,13 @@
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'frontend')
 const PARTIALS = join(SRC, '_partials')
 const OUT = join(ROOT, 'pocketbase', 'pb_public')
-const I18N_DIR = join(OUT, 'i18n')
+const LANG_DIR = join(OUT, 'inc', 'heimatradar', 'lang')
 const HOOK_CONFIG = join(ROOT, 'pocketbase', 'pb_hooks', 'config.js')
 const CHECK = process.argv.includes('--check')
 
@@ -81,74 +87,93 @@ export function expandIncludes(html, depth = 0) {
   })
 }
 
-/** Punktpfad in den Übersetzungen auflösen ("reg.titel"). */
-function lookup(dict, key) {
-  return key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), dict)
-}
-
+// ─── Texte ─────────────────────────────────────────────────────────────────
 const escapeHtml = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 const escapeAttr = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const unescape = (s) => String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+const norm = (s) => String(s).replace(/\s+/g, ' ').trim()
 
 // Enthält der Text Auszeichnung? Geprüft wird auf ein TAG-Muster, nicht bloß
 // auf ein "<": Fließtext wie „a < b" wäre sonst plötzlich HTML und der Rest
-// der Zeile verschwände im vermeintlichen Tag.
+// der Zeile verschwände im vermeintlichen Tag. Gleiche Regel wie in i18n.js.
 export const looksLikeHtml = (s) => /<\/?[a-zA-Z][^>]*>/.test(String(s))
 
 /**
- * Übersetzungen in die Vorlage stempeln.
- *
- * Vertrag (bewusst eng, damit eine Regex reicht und Fehler auffallen):
- *   <tag … data-i18n="schlüssel">Platzhalter</tag>
- *   <tag … data-i18n="schlüssel" data-i18n-attr="placeholder" …>
- * Enthält der Text HTML (`<`), wird er unescaped eingesetzt — genau wie das
- * frühere `| raw` der Go-Templates. Die Übersetzungsdateien liegen serverseitig
- * und gelten als vertrauenswürdig.
+ * Der Übersetzungsschlüssel eines markierten Elements: sein sichtbarer Text —
+ * dasselbe, was i18n.js im Browser aus `textContent` gewinnt. Ein
+ * ausdrückliches data-i18n="…" geht vor.
  */
-export function stampI18n(html, dict, where = '(Test)') {
-  const missing = new Set()
+const keyOf = (explicit, inner) => explicit || norm(unescape(inner.replace(/<[^>]+>/g, '')))
 
-  // 1) Attribute (zuerst: verändert den Tag-Kopf, nicht den Inhalt)
-  html = html.replace(
-    /<([a-zA-Z][\w-]*)((?:\s+[^<>]*?)?\sdata-i18n="([^"]+)"(?:\s+[^<>]*?)?)>/g,
-    (whole, tag, attrs, key) => {
-      const attrMatch = attrs.match(/\sdata-i18n-attr="([^"]+)"/)
-      if (!attrMatch) return whole
-      const val = lookup(dict, key)
-      if (val === undefined) { missing.add(key); return whole }
-      const name = attrMatch[1]
-      const re = new RegExp(`\\s${name}="[^"]*"`)
-      const set = ` ${name}="${escapeAttr(val)}"`
-      return `<${tag}${re.test(attrs) ? attrs.replace(re, set) : attrs + set}>`
-    })
+// Vertrag (bewusst eng, damit eine Regex reicht und Fehler auffallen):
+//   <tag … data-i18n>Deutscher Text</tag>                    Inhalt
+//   <tag … placeholder="…" data-i18n-attr="placeholder" …>   Attribut
+const RE_CONTENT = /<([a-zA-Z][\w-]*)((?:\s+[^<>]*?)?\sdata-i18n(?:="([^"]*)")?(?:\s+[^<>]*?)?)>([\s\S]*?)<\/\1>/g
+const RE_ATTR = /<([a-zA-Z][\w-]*)((?:\s+[^<>]*?)?\sdata-i18n-attr="([^"]+)"(?:\s+[^<>]*?)?)>/g
 
-  // 2) Elementinhalte
-  html = html.replace(
-    /<([a-zA-Z][\w-]*)((?:\s+[^<>]*?)?\sdata-i18n="([^"]+)"(?:\s+[^<>]*?)?)>([\s\S]*?)<\/\1>/g,
-    (whole, tag, attrs, key, _old) => {
-      if (/\sdata-i18n-attr="/.test(attrs)) return whole   // reine Attribut-Übersetzung
-      const val = lookup(dict, key)
-      if (val === undefined) { missing.add(key); return whole }
-      const text = String(val)
-      if (new RegExp(`</${tag}\\b`, 'i').test(text)) {
-        die(`Übersetzung "${key}" enthält </${tag}> — das zerlegt die Vorlage.\n`
-          + `  Anderes Umschließungselement in ${where} wählen.`)
-      }
-      return `<${tag}${attrs}>${looksLikeHtml(text) ? text : escapeHtml(text)}</${tag}>`
-    })
+/** Alle Schlüssel einer fertigen Seite — für den Abgleich mit lang/en.js. */
+export function sammleSchluessel(html) {
+  const keys = new Set()
+  for (const m of html.matchAll(RE_CONTENT)) keys.add(keyOf(m[3], m[4]))
+  for (const m of html.matchAll(RE_ATTR)) {
+    const val = m[2].match(new RegExp(`\\s${m[3]}="([^"]*)"`))
+    if (val) keys.add(unescape(val[1]))
+  }
+  return keys
+}
 
-  return { html, missing: [...missing] }
+/**
+ * Deutsche Umformulierungen aus lang/de.js anwenden (Original → neuer Text).
+ * Enthält der neue Text HTML, wird er unescaped eingesetzt; die Datei liegt
+ * serverseitig und gilt als vertrauenswürdig.
+ *
+ * Danach ist der NEUE Satz der Schlüssel — auch für lang/en.js. Das ist Ajnas
+ * Preis für Klartext-Schlüssel: Wer einen deutschen Satz ändert, trägt die
+ * englische Fassung unter dem neuen Satz nach (der Lauf warnt darauf hin).
+ */
+export function umformulieren(html, dict, where = '(Test)') {
+  html = html.replace(RE_ATTR, (whole, tag, attrs, name) => {
+    const re = new RegExp(`\\s${name}="([^"]*)"`)
+    const m = attrs.match(re)
+    if (!m) return whole
+    const neu = dict[unescape(m[1])]
+    if (neu === undefined) return whole
+    return `<${tag}${attrs.replace(re, ` ${name}="${escapeAttr(neu)}"`)}>`
+  })
+  html = html.replace(RE_CONTENT, (whole, tag, attrs, explicit, inner) => {
+    const neu = dict[keyOf(explicit, inner)]
+    if (neu === undefined) return whole
+    const text = String(neu)
+    if (new RegExp(`</${tag}\\b`, 'i').test(text)) {
+      die(`Umformulierung in lang/de.js enthält </${tag}> — das zerlegt die Vorlage.\n`
+        + `  Anderes Umschließungselement in ${where} wählen.`)
+    }
+    return `<${tag}${attrs}>${looksLikeHtml(text) ? text : escapeHtml(text)}</${tag}>`
+  })
+  return html
+}
+
+/** lang/<code>.js laden (ESM mit `export const texte`), fehlend → null. */
+async function ladeKatalog(code) {
+  const file = join(LANG_DIR, `${code}.js`)
+  if (!existsSync(file)) return null
+  try {
+    const mod = await import(pathToFileURL(file).href)
+    const texte = mod?.texte || mod?.default
+    if (!texte || typeof texte !== 'object') die(`${file}: erwartet \`export const texte = { … }\``)
+    return texte
+  } catch (err) { die(`${file} nicht ladbar: ${err.message}`) }
 }
 
 // ─── Lauf ──────────────────────────────────────────────────────────────────
 // Nur bei direktem Aufruf; die Helfer oben sind exportiert und werden getestet.
 const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-if (invokedDirectly) main()
+if (invokedDirectly) await main()
 
-function main() {
+async function main() {
 if (!existsSync(SRC)) die(`Quellordner fehlt: ${SRC}`)
-const defaultLangFile = join(I18N_DIR, 'de.json')
-if (!existsSync(defaultLangFile)) die(`Übersetzungen fehlen: ${defaultLangFile}`)
-const de = JSON.parse(readFileSync(defaultLangFile, 'utf8'))
+const deUeber = await ladeKatalog('de')     // optional: Umformulierungen
+const en = await ladeKatalog('en')          // zum Abgleich
 
 const cfg = readHookConfig()
 const changed = []
@@ -168,39 +193,39 @@ if (cfg) {
   console.warn('⚠ pb_hooks/config.js nicht gefunden — config.json bleibt unverändert')
 }
 
-// 2) Seiten — ERST alle übersetzen, DANN schreiben. Andersherum hinterließe
-//    ein fehlender Schlüssel einen halb aktualisierten pb_public-Ordner,
-//    und weil `npm start` diesen Generator vorschaltet, wäre das genau der
-//    Moment, in dem niemand hinschaut.
+// 2) Seiten — ERST alle rendern, DANN schreiben. Ein Abbruch (fehlender
+//    Baustein, kaputte Umformulierung) hinterlässt so keinen halb
+//    aktualisierten pb_public-Ordner; `npm start` schaltet diesen Generator
+//    vor, und das wäre genau der Moment, in dem niemand hinschaut.
 const pages = readdirSync(SRC).filter(f => f.endsWith('.html'))
 if (!pages.length) die('keine Vorlagen in frontend/')
 const rendered = []
-const allMissing = new Set()
+const keys = new Set()
 for (const page of pages) {
-  const expanded = expandIncludes(readFileSync(join(SRC, page), 'utf8'))
-  const { html, missing } = stampI18n(expanded, de, `frontend/${page}`)
-  missing.forEach(k => allMissing.add(k))
+  let html = expandIncludes(readFileSync(join(SRC, page), 'utf8'))
+  if (deUeber) html = umformulieren(html, deUeber, `frontend/${page}`)
+  sammleSchluessel(html).forEach(k => keys.add(k))
   const banner = '<!-- ERZEUGT von tools/build-pages.mjs aus frontend/' + page
-    + ' — NICHT hier ändern.\n     Texte stehen in pb_public/i18n/*.json, Struktur in frontend/. -->\n'
+    + ' — NICHT hier ändern.\n     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in'
+    + ' inc/heimatradar/lang/. -->\n'
   rendered.push([page, banner + html])
-}
-if (allMissing.size) {
-  die(`Übersetzungen fehlen in de.json:\n  ${[...allMissing].sort().join('\n  ')}\n`
-    + '  (Nichts geschrieben — die bisherigen Seiten bleiben unverändert.)')
 }
 for (const [page, html] of rendered) {
   if (put(join(OUT, page), html)) changed.push(page)
 }
 
-// 4) Andere Sprachen gegen Deutsch prüfen (nur Warnung — eine unvollständige
-//    Übersetzung fällt zur Laufzeit auf Deutsch zurück, das ist verkraftbar).
-const flatKeys = (o, p = '') => Object.entries(o).flatMap(([k, v]) =>
-  (v && typeof v === 'object' && !Array.isArray(v)) ? flatKeys(v, `${p}${k}.`) : [`${p}${k}`])
-const deKeys = new Set(flatKeys(de))
-for (const f of readdirSync(I18N_DIR).filter(f => f.endsWith('.json') && f !== 'de.json')) {
-  const other = new Set(flatKeys(JSON.parse(readFileSync(join(I18N_DIR, f), 'utf8'))))
-  const gaps = [...deKeys].filter(k => !other.has(k))
-  if (gaps.length) console.warn(`⚠ ${f}: ${gaps.length} Schlüssel fehlen (Rückfall auf Deutsch): ${gaps.slice(0, 5).join(', ')}${gaps.length > 5 ? ' …' : ''}`)
+// 3) Englisch gegen die Seiten prüfen (nur Warnung — ein fehlender Eintrag
+//    zeigt zur Laufzeit den deutschen Satz, das ist verkraftbar). JS-gebaute
+//    Texte sieht dieser Abgleich nicht; dafür gibt es im Browser
+//    `ajnaFehlendeTexte()`.
+if (en) {
+  const gaps = [...keys].filter(k => !(k in en))
+  if (gaps.length) {
+    console.warn(`⚠ lang/en.js: ${gaps.length} Satz/Sätze der Seiten ohne Übersetzung (Rückfall auf Deutsch):`)
+    for (const g of gaps) console.warn(`    ${JSON.stringify(g.length > 90 ? g.slice(0, 90) + '…' : g)}`)
+  }
+} else {
+  console.warn('⚠ inc/heimatradar/lang/en.js fehlt — die Seiten bleiben einsprachig')
 }
 
 // ─── Bericht ───────────────────────────────────────────────────────────────

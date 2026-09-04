@@ -2,113 +2,111 @@
 <html lang="de" data-theme="light">
 <head>
   <!--#include head-->
-  <title data-i18n="reg.titel">Teilnahme am Hof- und Gartenflohmarkt</title>
+  <title data-i18n>Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026</title>
 </head>
 <body>
 
 <main class="container">
   <!--#include nav-->
 
-  <h2 data-i18n="reg.titel">Teilnahme am Hof- und Gartenflohmarkt</h2>
+  <h2 data-i18n>Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026</h2>
 
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
-  <p class="isLoggedIn hr-note" style="display:none" data-i18n="reg.hinweis_bearbeiten">
-    Du bearbeitest deinen bestehenden Eintrag.
-  </p>
+  <p class="isLoggedIn hr-note" style="display:none" data-i18n>Du bearbeitest deinen bestehenden Eintrag. Über „weiteren Stand anlegen“ kannst du stattdessen einen zusätzlichen Stand eintragen.</p>
 
   <form action="#" method="post" id="registrationForm" class="hr-form">
 
     <fieldset>
-      <label for="name" data-i18n="reg.inputName_label">Name</label>
+      <label for="name" data-i18n>Name</label>
       <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional"
              aria-describedby="hint-name" onchange="checkInputValidity(this)">
-      <small id="hint-name" data-i18n="reg.inputName_platzhalter">dein Name (optional)</small>
+      <small id="hint-name" data-i18n>dein Name (optional, wird nicht veröffentlicht; max. 100 Zeichen)</small>
     </fieldset>
 
     <fieldset>
-      <label for="email" data-i18n="reg.inputEmail_label">Email</label>
+      <label for="email" data-i18n>Email</label>
       <input type="email" id="email" autocomplete="email" maxlength="50" required
              aria-describedby="hint-email" onchange="checkInputValidity(this)">
-      <small id="hint-email" data-i18n="reg.inputEmail_platzhalter">Pflichtfeld, wird nicht veröffentlicht.</small>
+      <small id="hint-email" data-i18n>(Pflichtfeld, wird nicht veröffentlicht) an diese Adresse senden wir Informationen zum Markt und den Link zum Bearbeiten deines Eintrags.</small>
     </fieldset>
 
     <fieldset>
-      <label for="phone" data-i18n="reg.inputPhone_label">Telefonnummer</label>
+      <label for="phone" data-i18n>Telefonnummer</label>
       <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional"
              pattern="^\+?[0-9\s\(\)\-]*$" aria-describedby="hint-phone" onchange="checkInputValidity(this)">
-      <small id="hint-phone" data-i18n="reg.inputPhone_platzhalter">optional, wird nicht veröffentlicht</small>
+      <small id="hint-phone" data-i18n>(optional, wird nicht veröffentlicht)</small>
     </fieldset>
 
-    <label for="strasse"><span data-i18n="reg.inputStrasse_label">Straße</span> *</label>
+    <label for="strasse"><span data-i18n>Straße</span> *</label>
     <fieldset role="group">
       <input type="text" id="strasse" autocomplete="street-address" maxlength="100" required
              aria-describedby="hint-strasse" onchange="checkInputValidity(this)">
       <input type="text" id="hausnummer" maxlength="20" required style="width:30%"
-             placeholder="Nr." data-i18n="reg.inputHausnummer_platzhalter" data-i18n-attr="placeholder"
+             placeholder="Nr." data-i18n-attr="placeholder"
              aria-label="Hausnummer" onchange="checkInputValidity(this)">
     </fieldset>
-    <small id="hint-strasse" data-i18n="reg.inputStrasse_platzhalter">bitte Straße und Hausnummer eingeben</small>
-    <small data-i18n="reg.hinweis_ort">Stände müssen auf dem eigenen Grundstück stehen.</small>
+    <small id="hint-strasse" data-i18n>bitte Straße und Hausnummer eingeben (Pflichtfeld)</small>
+    <small data-i18n>ACHTUNG: Stände müssen auf dem eigenen Grundstück stehen; Gehweg, Straße o.Ä. sind leider nicht gestattet.</small>
 
     <fieldset>
-      <label for="anzahl" data-i18n="reg.inputAnzahl_label">Anzahl Stände</label>
+      <label for="anzahl" data-i18n>Anzahl Stände</label>
       <select id="anzahl" style="width:auto" required>
         <option selected value="1">1</option><option value="2">2</option><option value="3">3</option>
         <option value="4">4</option><option value="5">5</option><option value="6">6</option>
         <option value="7">7</option><option value="8">8</option><option value="9">9</option>
         <option value="10">10+</option>
       </select>
-      <small data-i18n="reg.inputAnzahl_hinweis">Wie viele Haushalte nehmen an dieser Adresse teil?</small>
+      <small data-i18n>Wie viele Haushalte werden an dieser Adresse teilnehmen?</small>
     </fieldset>
 
     <fieldset>
-      <label for="angebot" data-i18n="reg.inputAngebot_label">Angebot</label>
+      <label for="angebot" data-i18n>Angebot</label>
       <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …"
                 aria-describedby="hint-angebot" onchange="checkInputValidity(this)"></textarea>
-      <small id="hint-angebot" data-i18n="reg.inputAngebot_platzhalter">was bietest du an?</small>
+      <small id="hint-angebot" data-i18n>(optional) was bietest du an? (max. 200 Zeichen)</small>
     </fieldset>
 
     <fieldset>
-      <label for="kommentar" data-i18n="reg.inputKommentar_label">Kommentar</label>
+      <label for="kommentar" data-i18n>Kommentar</label>
       <textarea id="kommentar" maxlength="200"
                 aria-describedby="hint-kommentar" onchange="checkInputValidity(this)"></textarea>
-      <small id="hint-kommentar" data-i18n="reg.inputKommentar_platzhalter">optional, wird nicht veröffentlicht</small>
+      <small id="hint-kommentar" data-i18n>(optional, wird nicht veröffentlicht) möchtest du uns noch etwas mitteilen? (max. 200 Zeichen)</small>
     </fieldset>
 
     <fieldset>
       <label>
         <input type="checkbox" name="teilnahme" id="inputTeilnahme" role="switch" required
                onchange="checkInputValidity(this)">
-        <span data-i18n="reg.inputTeilnahme_label">Ich möchte teilnehmen.</span>
+        <span data-i18n>Ich möchte an der Veranstaltung an o.g. Adresse teilnehmen.</span>
       </label>
       <label>
         <input type="checkbox" name="erinnerung" id="inputErinnerung" role="switch">
-        <span data-i18n="reg.inputErinnerung_label">Ich möchte nächstes Jahr erinnert werden.</span>
+        <span data-i18n>Ich möchte kommendes Jahr eine Erinnerung erhalten wenn die Anmeldung für die Veranstaltung startet.</span>
       </label>
       <label>
         <input type="checkbox" name="datenschutz" id="inputDatenschutz" role="switch" required
                onchange="checkInputValidity(this)">
-        <span data-i18n="reg.inputDatenschutz_label">Ich habe die Datenschutzhinweise gelesen.</span>
+        <span data-i18n>Ich habe die u.g. Hinweise zum Datenschutz zur Kenntnis genommen und akzeptiert.</span>
       </label>
     </fieldset>
 
     <section>
-      <h6 data-i18n="reg.hinweis_allgemein_titel">ALLGEMEINE HINWEISE</h6>
-      <small data-i18n="reg.hinweis_allgemein">Es sind ausschließlich private Angebote erlaubt.</small>
+      <h6 data-i18n>ALLGEMEINE HINWEISE</h6>
+      <small data-i18n><p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p><p>Sollten <strong>nachträglich Änderungen</strong> am Eintrag gewünscht sein, gib uns bitte kurz per <a href="mailto:info@rethink-ev.de">Mail</a> oder telefonisch unter 02622/902787 Bescheid.</p></small>
     </section>
 
     <section>
-      <h6 data-i18n="reg.hinweis_datenschutz_titel">HINWEISE ZUM DATENSCHUTZ</h6>
-      <small data-i18n="reg.hinweis_datenschutz">Deine Daten werden ausschließlich für die Veranstaltung verarbeitet.</small>
+      <h6 data-i18n>HINWEISE ZUM DATENSCHUTZ</h6>
+      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse kann online und auf Flyern und Plakaten veröffentlicht werden, um Besuchern das Auffinden des jeweiligen Verkaufsstandes zu ermöglichen. Wenn du dich für eine Erinnerung entscheidest, werden deine Daten bis zu 5 Jahre gespeichert. Andernfalls werden sie innerhalb von 7 Tagen nach der Veranstaltung von unseren Systemen gelöscht. Eine Löschung kann auch zu jedem früheren Zeitpunkt beantragt werden. Die Rechtsgrundlage der Verarbeitung ist deine Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, welche du jederzeit widerrufen kannst. Verantwortlich für die Datenverarbeitung ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe der Daten an Dritte zu anderen als den oben genannten Zwecken ist ausgeschlossen. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
     </section>
 
     <p id="regError" class="hr-error" role="alert" hidden></p>
 
     <section class="hr-actions">
-      <button type="submit" id="btnSubmit" data-i18n="reg.jetztTeilnehmen">JETZT TEILNEHMEN</button>
+      <button type="submit" id="btnSubmit" data-i18n>JETZT TEILNEHMEN</button>
       <button type="button" class="isLoggedIn secondary outline" style="display:none"
-              onclick="neuerStand()" data-i18n="reg.btn_neuer_stand">weiteren Stand anlegen</button>
+              onclick="neuerStand()" data-i18n>weiteren Stand anlegen</button>
     </section>
   </form>
 
@@ -134,8 +132,8 @@
     const err = document.getElementById('regError')
     const val = (id) => document.getElementById(id)?.value || ''
 
-    const fail = (key, fallback) => {
-      err.textContent = HR_I18N.t(key, fallback)
+    const fail = (text) => {
+      err.textContent = HR_I18N.t(text)
       err.hidden = false
       btn.ariaBusy = false
       err.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -206,10 +204,10 @@
         window.location.href = u.href
         return
       }
-      if (res.status === 409) return fail('reg.fehler_email_doppelt', 'Diese E-Mail ist bereits angemeldet.')
-      if (res.status === 403) return fail('reg.fehler_deaktiviert', 'Anmeldungen sind derzeit nicht möglich.')
-      if (res.status === 400) return fail('reg.fehler_ungueltig', 'Bitte prüfe deine Eingaben.')
-      return fail('reg.fehler_allgemein', 'Ein Fehler ist aufgetreten.')
+      if (res.status === 409) return fail('Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.')
+      if (res.status === 403) return fail('Anmeldungen sind derzeit nicht möglich.')
+      if (res.status === 400) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
+      return fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
     }
 
     form.addEventListener('submit', async (e) => {
@@ -217,7 +215,7 @@
       err.hidden = true
       if (!form.checkValidity()) {
         form.reportValidity()
-        return fail('reg.fehler_ungueltig', 'Bitte prüfe deine Eingaben.')
+        return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
       }
       btn.ariaBusy = true
       const f = {
@@ -230,7 +228,7 @@
         else await saveAnonymous(f)
       } catch (error) {
         console.error('Speichern fehlgeschlagen:', error)
-        fail('reg.fehler_allgemein', 'Ein Fehler ist aufgetreten.')
+        fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
       }
     })
   })
