@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaClient.js @ 6e101a0 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna client/core/AjnaClient.js @ e1765af
 //
 import PocketBase, { LocalAuthStore } from 'pocketbase'
 

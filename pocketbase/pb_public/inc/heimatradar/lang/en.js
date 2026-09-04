@@ -109,4 +109,8 @@ export const texte = {
   "Angenommen — der Stand erscheint in Kürze auf der Karte.": "Accepted — the stall will appear on the map shortly.",
   "Abgelehnt — der Eintrag wurde gelöscht.": "Rejected — the entry has been deleted.",
   "Diese Seite braucht eine sichere Verbindung (https).": "This page needs a secure connection (https).",
+
+  // ── Anmeldung ohne Server-Route ──
+  "Anmeldungen ohne Login sind derzeit nicht möglich.": "Registrations without login are currently not possible.",
+  "Zu viele Anmeldungen von diesem Anschluss. Bitte versuche es in einer Stunde noch einmal.": "Too many registrations from this connection. Please try again in an hour.",
 }

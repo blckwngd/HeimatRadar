@@ -6,7 +6,8 @@ und Besucher:innen finden alle Stände auf einer interaktiven Karte.
 
 ## Funktionen
 
-- **Anmeldung** von Ständen (Adresse, Angebot, Kontaktdaten)
+- **Anmeldung** von Ständen (Adresse, Angebot, Kontaktdaten) – ohne Konto; der
+  Bearbeiten-Link aus der Bestätigungsmail ist der Schlüssel
 - **Interaktive Karte** mit allen freigegebenen Ständen – aktualisiert sich
   live, ohne Neuladen
 - **Freigabe per E-Mail**: Organisator:innen erhalten zu jedem neuen Eintrag
@@ -146,11 +147,13 @@ jeden beliebigen Webspace, ein CDN oder GitHub Pages kopieren:
 2. Dort in `config.json` bei `pocketbase_uri` die öffentliche Adresse deiner
    PocketBase eintragen (leer = dieselbe Adresse wie die Website).
 
-Damit laufen Website und Datenhaltung getrennt. Die Anmeldung läuft über eine
-PocketBase-Route; *Annehmen*/*Ablehnen* schickt `freigabe.html` als Kommando
-über Ajnas generische Agent-Route (`/api/agents/heimatradar/command`) an den
-Agenten, der den signierten Link selbst prüft – die Website spricht beides nur
-an, und der Ajna-Server braucht dafür keine HeimatRadar-Routen.
+Damit laufen Website und Datenhaltung getrennt. Der Ajna-Server braucht dafür
+**keine HeimatRadar-Routen**: Die Anmeldung legt über die normale Ajna-API ein
+Konto und den Stand an; *Annehmen*/*Ablehnen* schickt `freigabe.html` als
+Kommando über Ajnas generische Agent-Route (`/api/agents/heimatradar/command`)
+an den Agenten, der den signierten Link selbst prüft. HeimatRadar läuft damit
+auf jeder Ajna-Instanz ab Stand September 2026 – eigene Hooks sind nur noch
+für die Weiterleitungen alter Adressen da.
 
 ---
 

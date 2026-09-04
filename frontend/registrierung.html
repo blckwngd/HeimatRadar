@@ -126,7 +126,7 @@
     document.querySelector('.hr-note')?.setAttribute('hidden', '')
   }
 
-  HR.ready.then(({ client }) => {
+  HR.ready.then(({ client, config }) => {
     const form = document.getElementById('registrationForm')
     const btn = document.getElementById('btnSubmit')
     const err = document.getElementById('regError')
@@ -139,12 +139,24 @@
       err.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
 
+    // Anmeldung ohne Login abgeschaltet (config.allowAnonymousEntries)? Dann
+    // bleibt das Formular für Nicht-Eingeloggte zu. Serverseitig setzt Ajna
+    // dasselbe künftig über die Instanz-Einstellung `signup.guests` durch.
+    if (!config.allowAnonymousEntries && !client.isLoggedIn()) {
+      for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
+      fail('Anmeldungen ohne Login sind derzeit nicht möglich.')
+    }
+
+    // Der Name der Person liegt in app_data.heimatradar.name — users.name ist
+    // bei Ajna eindeutig und trägt nur einen erzeugten Handle (gast-…).
+    const personName = (me) => (me.app_data && me.app_data.heimatradar && me.app_data.heimatradar.name) || me.name || ''
+
     // Eingeloggt: Kontaktdaten und bestehenden Stand vorbefüllen.
     ;(async () => {
       if (!client.isLoggedIn()) return
       const me = client.ajna.currentUser()
       if (me) {
-        document.getElementById('name').value = me.name || ''
+        document.getElementById('name').value = personName(me)
         const emailEl = document.getElementById('email')
         emailEl.value = me.email || ''
         emailEl.readOnly = true         // E-Mail = Login-Identität
@@ -164,13 +176,22 @@
       } catch (e) { console.warn('Vorbefüllen fehlgeschlagen:', e) }
     })()
 
+    const standDaten = (f) => ({
+      type: 'hofflohmarkt-stand',
+      state: { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl,
+               icon: 'store', source: 'heimatradar',
+               // Ohne Freigabepflicht gleich verifiziert — der Agent veröffentlicht dann sofort.
+               verifiziert: !config.requireEntryValidation },
+    })
+
     async function saveLoggedIn(f) {
       const me = client.ajna.currentUser()
       // App-eigene Nutzerdaten liegen namensgetrennt in app_data — so bleibt
       // die users-Collection über alle Ajna-Anwendungen hinweg dieselbe.
+      // users.name bleibt unangetastet (bei Ajna eindeutig, siehe oben).
       const appData = me.app_data || {}
-      appData.heimatradar = Object.assign({}, appData.heimatradar, { kommentar: f.kommentar })
-      await client.ajna.updateCurrentUser({ name: f.name, telefon: f.telefon, app_data: appData })
+      appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name, kommentar: f.kommentar })
+      await client.ajna.updateCurrentUser({ telefon: f.telefon, app_data: appData })
 
       if (editId) {
         const cur = client.ajna.getObjectById(editId)
@@ -178,36 +199,68 @@
           { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl })
         await client.ajna.updateObject(editId, { state: st })
       } else {
-        await client.ajna.createObject({
-          type: 'hofflohmarkt-stand',
-          state: { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot,
-                   anzahl: f.anzahl, icon: 'store', verifiziert: false, source: 'heimatradar' },
-        })
+        await client.ajna.createObject(standDaten(f))
       }
       window.location.href = 'registriert.html'
     }
 
+    /** Zufallszeichen aus dem Browser-Zufallsgenerator (Schlüssel, Handle). */
+    const zufall = (n) => {
+      const zeichen = 'abcdefghijklmnopqrstuvwxyz0123456789'
+      const r = new Uint32Array(n); crypto.getRandomValues(r)
+      let s = ''; for (const x of r) s += zeichen[x % zeichen.length]
+      return s
+    }
+
+    // Anmeldung ohne Login — alles über Standard-Ajna, ohne HeimatRadar-Route
+    // auf dem Server: Konto anlegen (users.createRule ist offen) → damit
+    // anmelden → Stand als Besitzer:in anlegen. Das Passwort kennt niemand;
+    // es ist der Schlüssel im Bearbeiten-Link, den registriert.html zeigt und
+    // die Bestätigungsmail verschickt. Sobald Ajnas Gastkonten (users.guest,
+    // Passwortvergabe per Mail) da sind, kommt der Übergang zum echten Konto
+    // hier dazu.
     async function saveAnonymous(f) {
-      // Anonyme dürfen keine Objekte anlegen (Ajna-createRule) → privilegierte
-      // Route, die Wegwerf-Nutzer und Objekt in einem Rutsch erzeugt.
-      const base = HR.config.pocketbase_uri || ''
-      const res = await fetch(base + '/hr/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(f),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (res.ok) {
-        const u = new URL('registriert.html', window.location.href)
-        u.searchParams.set('key', data.key || '')
-        u.searchParams.set('email', f.email)
-        window.location.href = u.href
-        return
+      const pb = client.pb
+      const key = zufall(24)
+      const daten = {
+        email: f.email, password: key, passwordConfirm: key, emailVisibility: false,
+        telefon: f.telefon,
+        app_data: { heimatradar: { name: f.name, kommentar: f.kommentar, angelegt_von_hr: true } },
       }
-      if (res.status === 409) return fail('Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.')
-      if (res.status === 403) return fail('Anmeldungen sind derzeit nicht möglich.')
-      if (res.status === 400) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
-      return fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
+      // users.name ist bei Ajna eindeutig → erzeugter Handle nach Ajnas
+      // Gastkonten-Konvention; bei einer Kollision neu würfeln.
+      let user = null
+      for (let versuch = 0; versuch < 3 && !user; versuch++) {
+        try {
+          user = await pb.collection('users').create(Object.assign({ name: 'gast-' + zufall(6) }, daten))
+        } catch (e) {
+          const d = (e && e.response && e.response.data) || {}
+          if (d.name && d.name.code === 'validation_not_unique') continue
+          if (d.email && d.email.code === 'validation_not_unique') {
+            return fail('Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.')
+          }
+          if (e.status === 429) return fail('Zu viele Anmeldungen von diesem Anschluss. Bitte versuche es in einer Stunde noch einmal.')
+          if (e.status === 403) return fail('Anmeldungen sind derzeit nicht möglich.')
+          if (e.status === 400) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
+          throw e
+        }
+      }
+      if (!user) return fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
+
+      await client.ajna.login(f.email, key)
+      try {
+        await client.ajna.createObject(standDaten(f))
+      } catch (e) {
+        // Konto ohne Stand wäre eine Leiche — wieder wegräumen (das eigene
+        // Konto darf man löschen), dann den Fehler zeigen.
+        try { await pb.collection('users').delete(user.id) } catch (_) { /* egal */ }
+        client.ajna.logout()
+        throw e
+      }
+      const u = new URL('registriert.html', window.location.href)
+      u.searchParams.set('key', key)
+      u.searchParams.set('email', f.email)
+      window.location.href = u.href
     }
 
     form.addEventListener('submit', async (e) => {

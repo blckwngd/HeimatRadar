@@ -153,10 +153,15 @@ const addrCache = new Map()
 
 // ── Mail-Inhalte ───────────────────────────────────────────────────────────
 function esc(s) { return ('' + (s ?? '')).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])) }
+// Der Name der Person steht in app_data.heimatradar.name: users.name ist bei
+// Ajna eindeutig und trägt bei Anmeldungen über die Website nur einen
+// erzeugten Handle (gast-…). Ältere Konten (frühere Server-Route) haben den
+// Namen noch in users.name.
+const personName = (owner) => owner?.app_data?.heimatradar?.name || owner?.name || ''
 function adminMailHtml(st, owner, acceptUrl, rejectUrl) {
   return `<h2>Neuer Hofflohmarkt-Eintrag</h2>
 <ul>
-  <li><b>Name:</b> ${esc(owner?.name)}</li>
+  <li><b>Name:</b> ${esc(personName(owner))}</li>
   <li><b>Adresse:</b> ${esc(st.strasse)} ${esc(st.hausnummer)}</li>
   <li><b>Angebot:</b> ${esc(st.angebot)}</li>
   <li><b>Anzahl Stände:</b> ${esc(st.anzahl)}</li>
@@ -168,7 +173,7 @@ function adminMailHtml(st, owner, acceptUrl, rejectUrl) {
 }
 function confirmMailHtml(st, owner) {
   return `<h2>Deine Teilnahme ist bestätigt</h2>
-<p>Hallo ${esc(owner?.name)},</p>
+<p>Hallo ${esc(personName(owner))},</p>
 <p>dein Stand in der <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b> ist jetzt auf der Karte sichtbar.</p>
 <p><a href="${esc(seite('karte.html'))}">Zur Karte</a></p>`
 }
@@ -356,6 +361,9 @@ async function onNewEntry(rec) {
   addrCache.set(rec.id, addrKey(rec))
   if (st.strasse && st.hausnummer) await setCoords(rec.id, st.strasse, st.hausnummer)
   await ensureAppearance(rec)
+  // Ohne Freigabepflicht (requireEntryValidation=false) legt die Website den
+  // Stand schon als verifiziert an — dann sofort veröffentlichen.
+  if (st.verifiziert) await onVerified(rec, { withMail: true })
 
   const raw = rawId(rec.id)
   const accept = freigabeUrl('annehmen', raw)
