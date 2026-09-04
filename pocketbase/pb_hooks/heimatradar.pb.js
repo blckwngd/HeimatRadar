@@ -90,7 +90,17 @@ routerAdd("POST", "/hr/register", (e) => {
     user.set("verified", true)
     user.set("name", name)
     if (b.telefon) user.set("telefon", ("" + b.telefon).trim())
-    user.set("app_data", { heimatradar: { kommentar: ("" + (b.kommentar || "")).trim() } })
+    // `angelegt_von_hr` markiert diesen Datensatz als WEGWERF-Konto, das nur
+    // für diese Anmeldung entstanden ist. /reject löscht Konten ausschließlich
+    // mit dieser Markierung — sonst könnte das Ablehnen eines Standes das
+    // Konto einer Person löschen, die sich in einer ANDEREN Ajna-Anwendung
+    // auf derselben Instanz angemeldet hat.
+    user.set("app_data", {
+      heimatradar: {
+        kommentar: ("" + (b.kommentar || "")).trim(),
+        angelegt_von_hr: true,
+      },
+    })
     user.setPassword(token)
     $app.save(user)
 
@@ -210,12 +220,27 @@ routerAdd("GET", "/reject/{id}", (e) => {
   const ownerId = rec.get("owner")
   $app.delete(rec)
 
-  // Wegwerf-User mitlöschen, wenn er keine weiteren Stände besitzt.
+  // Wegwerf-Konto mitlöschen — aber NUR, wenn es wirklich eines ist.
+  //
+  // Zwei Bedingungen, beide nötig: Das Konto muss von /hr/register stammen
+  // (Markierung `app_data.heimatradar.angelegt_von_hr`) UND darf kein weiteres
+  // Objekt besitzen. Ohne die Markierung würde das Ablehnen eines Standes das
+  // Konto einer Person löschen, die dieselbe Ajna-Instanz für etwas anderes
+  // nutzt und dort zufällig gerade kein Objekt besitzt. Die Objektabfrage
+  // zählt bewusst ALLE Typen, nicht nur Stände.
+  //
+  // Konten aus älteren Fassungen tragen die Markierung nicht und bleiben
+  // stehen. Ein verwaistes Konto ist der harmlosere Fehler.
   if (ownerId) {
     try {
       const remaining = $app.findRecordsByFilter("objects", "owner = {:o}", "", 1, 0, { o: ownerId })
       if (!remaining || remaining.length === 0) {
-        $app.delete($app.findRecordById("users", ownerId))
+        const utils2 = require(`${__hooks}/hr_utils.js`)
+        const owner = $app.findRecordById("users", ownerId)
+        const appData = utils2.parseJsonField(owner.get("app_data")) || {}
+        if (appData.heimatradar && appData.heimatradar.angelegt_von_hr === true) {
+          $app.delete(owner)
+        }
       }
     } catch (_) { /* User evtl. schon weg — egal */ }
   }
