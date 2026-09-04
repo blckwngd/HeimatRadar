@@ -97,9 +97,25 @@
       })
     } catch (err) { console.warn('[freigabe] kein Rückkanal:', err.message) }
 
+    // Das Token selbst verlässt die Seite NICHT: Realtime-Topics sind für jedes
+    // angemeldete Konto mitlesbar. Gesendet wird ein Nachweis, gebunden an
+    // Aktion, Objekt, Antwortadresse und Zeit — für Mitleser wertlos, weil die
+    // Antwortadresse nur einmal gilt (siehe nachweisGueltig im Agenten).
+    if (!(window.crypto && crypto.subtle && crypto.subtle.importKey)) {
+      return sag(t('Diese Seite braucht eine sichere Verbindung (https).'), 'error')
+    }
+    const nachweis = async (schluessel, text) => {
+      const enc = new TextEncoder()
+      const key = await crypto.subtle.importKey('raw', enc.encode(schluessel), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(text)))
+      return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    }
+    const ts = Date.now()
+    const proof = await nachweis(token, `${aktion}:${id}:${antwort}:${ts}`)
+
     sag(t(aktion === 'annehmen' ? 'Eintrag wird angenommen …' : 'Eintrag wird abgelehnt …'))
     let res
-    try { res = await client.ajna.sendAgentCommand('heimatradar', aktion, { id, token, antwort }) }
+    try { res = await client.ajna.sendAgentCommand('heimatradar', aktion, { id, ts, antwort, proof }) }
     catch (err) {
       console.warn('[freigabe]', err)
       return sag(t('Der Aufruf ist fehlgeschlagen. Bitte später erneut versuchen.'), 'error')

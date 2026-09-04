@@ -108,4 +108,5 @@ export const texte = {
   "Dieser Eintrag war bereits angenommen.": "This entry had already been accepted.",
   "Angenommen — der Stand erscheint in Kürze auf der Karte.": "Accepted — the stall will appear on the map shortly.",
   "Abgelehnt — der Eintrag wurde gelöscht.": "Rejected — the entry has been deleted.",
+  "Diese Seite braucht eine sichere Verbindung (https).": "This page needs a secure connection (https).",
 }

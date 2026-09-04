@@ -181,8 +181,9 @@ async function ownerOf(rec) {
 // Der Link in der Admin-Mail führt auf freigabe.html; die Seite schickt ein
 // ANONYMES Kommando über Ajnas generische Route (/api/agents/heimatradar/
 // command). Der Server prüft nichts — er reicht durch. Legitim ist der Aufruf,
-// wenn das Token stimmt: HMAC(ADMIN_TOKEN, "<aktion>:<objekt-id>"). Ein Token
-// gilt genau für EIN Objekt und EINE Aktion: Aus einem Annehmen-Link wird kein
+// wenn die Seite NACHWEIST, das Token aus dem Link zu kennen (siehe
+// nachweisGueltig): HMAC(ADMIN_TOKEN, "<aktion>:<objekt-id>"). Ein Token gilt
+// genau für EIN Objekt und EINE Aktion: Aus einem Annehmen-Link wird kein
 // Ablehnen-Link, und auf einen anderen Stand lässt er sich nicht übertragen.
 // Das Geheimnis kennt nur der Agent (agents/.env); in pb_hooks/config.js steht
 // nichts mehr, und der Server braucht keine HeimatRadar-Route.
@@ -195,10 +196,35 @@ function seite(name) {
 function freigabeToken(aktion, raw) {
   return createHmac('sha256', cfg.adminToken).update(`${aktion}:${raw}`).digest('base64url').slice(0, 32)
 }
-function tokenGueltig(aktion, raw, token) {
-  if (!cfg.adminToken || typeof token !== 'string') return false
-  const soll = Buffer.from(freigabeToken(aktion, raw)), ist = Buffer.from(token)
-  return soll.length === ist.length && timingSafeEqual(soll, ist)
+/**
+ * Nachweis prüfen, dass der Aufrufer das Token aus dem Link kennt — OHNE dass
+ * das Token selbst über den Broker geht. Die Seite schickt statt des Tokens
+ * einen HMAC darüber, gebunden an Aktion, Objekt, Antwortadresse und Zeit:
+ *
+ *   proof = HMAC-SHA256(token, "<aktion>:<id>:<antwort>:<ts>")
+ *
+ * Grund (Messung der Ajna-Seite): Realtime-Topics sind für jedes angemeldete
+ * Konto mitlesbar, ein rohes Token im Kommando wäre also kein Geheimnis mehr.
+ * Der Nachweis ist für Mitleser wertlos: an eine Antwortadresse gebunden, die
+ * nur einmal angenommen wird, und nach zehn Minuten verfallen. Der Link in der
+ * Mail bleibt dagegen so lange gültig wie bisher.
+ */
+const NACHWEIS_FENSTER_MS = 10 * 60 * 1000
+const verbraucht = new Map()   // antwort → verfällt (ms)
+function nachweisGueltig(aktion, raw, p) {
+  if (!cfg.adminToken) return false
+  const { proof, antwort, ts } = p || {}
+  if (typeof proof !== 'string' || typeof antwort !== 'string' || !antwort || !Number.isFinite(Number(ts))) return false
+  const jetzt = Date.now()
+  if (Math.abs(jetzt - Number(ts)) > NACHWEIS_FENSTER_MS) return false
+  for (const [k, bis] of verbraucht) if (bis < jetzt) verbraucht.delete(k)
+  if (verbraucht.has(antwort)) return false
+  const soll = Buffer.from(createHmac('sha256', freigabeToken(aktion, raw))
+    .update(`${aktion}:${raw}:${antwort}:${ts}`).digest('base64url'))
+  const ist = Buffer.from(proof)
+  if (soll.length !== ist.length || !timingSafeEqual(soll, ist)) return false
+  verbraucht.set(antwort, jetzt + NACHWEIS_FENSTER_MS)
+  return true
 }
 function freigabeUrl(aktion, raw) {
   const u = new URL(seite('freigabe.html'))
@@ -228,7 +254,7 @@ async function onFreigabe(evt) {
       .catch(err => log('[freigabe] Antwort nicht zustellbar: ' + (err?.message || err)))
   }
   if (!/^[a-z0-9]{15}$/.test(raw)) return antwort(false, 'ungueltig', 'Ungültige Kennung.')
-  if (!tokenGueltig(aktion, raw, p.token)) return antwort(false, 'token', 'Der Link ist ungültig oder abgelaufen.')
+  if (!nachweisGueltig(aktion, raw, p)) return antwort(false, 'token', 'Der Link ist ungültig oder abgelaufen.')
 
   const rec = await ajna.pb.collection('objects').getOne(raw).catch(() => null)
   if (!rec || rec.type !== TYPE) return antwort(false, 'fehlt', 'Dieser Eintrag existiert nicht (mehr).')
