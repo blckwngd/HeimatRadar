@@ -1,0 +1,199 @@
+/* print.css — Aushang/Druckansicht (druck.html).
+ *
+ * Die alte Druckansicht war die Bildschirmseite mit ein paar ausgeblendeten
+ * Elementen: keine einzige @media-print- oder @page-Regel, dafür eine per
+ * JavaScript auf 200 mm gesetzte Karte (breiter als der bedruckbare Bereich
+ * von A4) und ein QR-Code, der mit `position:absolute; top:235mm` irgendwo
+ * hin fiel. Ergebnis: abgeschnittene Karte, zerrissene Tabelle.
+ *
+ * Diese Datei macht daraus ein Blatt: feste Seitenmaße, eine Karte, die in
+ * den Satzspiegel passt, und eine Tabelle, die sauber über Seiten läuft.
+ *
+ * DIE ZAHLEN: A4 hoch = 210 × 297 mm, bei 12 mm Rand bleiben 186 × 273 mm.
+ * Alles unten rechnet gegen diese 186 mm Breite.
+ */
+
+:root {
+  --hr-page-margin: 12mm;
+  --hr-content-width: 186mm;
+  --hr-ink: #111;
+  --hr-rule: #444;
+}
+
+/* ── Bildschirm: Blatt als Vorschau zeigen ─────────────────────────────── */
+body.hr-print {
+  margin: 0;
+  background: #6b7280;
+  color: var(--hr-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 11pt;
+  line-height: 1.4;
+}
+
+.hr-printbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  background: #1f2937;
+  color: #f3f4f6;
+  font-size: 0.9rem;
+}
+.hr-printbar-actions { display: flex; gap: 0.75rem; align-items: center; }
+.hr-printbar button {
+  font: inherit;
+  padding: 0.35rem 1rem;
+  border: 0;
+  border-radius: 4px;
+  background: #50AA11;
+  color: #fff;
+  cursor: pointer;
+}
+.hr-printbar a { color: #d1d5db; }
+
+.hr-sheet {
+  width: var(--hr-content-width);
+  min-height: 273mm;
+  margin: 1.5rem auto;
+  padding: var(--hr-page-margin);
+  box-sizing: content-box;
+  background: #fff;
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Kopf: Titel links, QR rechts ──────────────────────────────────────── */
+.hr-sheet-head {
+  display: flex;
+  gap: 8mm;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 1.5pt solid var(--hr-rule);
+  padding-bottom: 3mm;
+  margin-bottom: 4mm;
+}
+.hr-sheet-title { min-width: 0; }
+.hr-sheet-head h1 {
+  margin: 0;
+  font-size: 20pt;
+  line-height: 1.15;
+  /* Lange Veranstaltungstitel dürfen umbrechen, aber nicht den QR verdrängen. */
+  overflow-wrap: break-word;
+}
+.hr-sheet-sub { margin: 1mm 0 0; font-size: 12pt; font-weight: 600; }
+.hr-sheet-summary { margin: 2mm 0 0; font-size: 10pt; }
+
+.hr-qr { margin: 0; text-align: center; flex: 0 0 auto; }
+.hr-qr #qr img, .hr-qr #qr canvas { width: 26mm; height: 26mm; display: block; }
+.hr-qr figcaption { font-size: 7.5pt; margin-top: 1mm; }
+
+/* ── Karte ─────────────────────────────────────────────────────────────── */
+/* Höhe fest in mm, nicht in vh: der Ausdruck hat keinen Viewport. 128 mm
+   lassen unter der Karte noch Platz für die ersten Tabellenzeilen.
+ *
+ * SELEKTOR MIT #map, NICHT nur .hr-sheet-map: heimatradar.css setzt `#map`
+ * auf 70vh, und eine ID schlägt jede Klasse. Ohne die ID hier bekäme das
+ * Blatt die Bildschirmhöhe — und genau daran krankte die alte Druckansicht. */
+.hr-print #map {
+  width: 100%;
+  height: 120mm;
+  min-height: 0;
+  margin: 0 0 5mm;
+  border: 0.8pt solid var(--hr-rule);
+  background: #e8e8e8;
+}
+
+/* ── Tabelle ───────────────────────────────────────────────────────────── */
+.hr-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+}
+.hr-sheet-table thead th {
+  text-align: left;
+  font-size: 9pt;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1pt solid var(--hr-rule);
+  padding: 1.2mm 2mm;
+}
+.hr-sheet-table td {
+  padding: 1.2mm 2mm;
+  border-bottom: 0.4pt solid #bbb;
+  vertical-align: top;
+}
+.hr-sheet-table .hr-col-nr { width: 9mm; text-align: right; font-variant-numeric: tabular-nums; }
+.hr-sheet-table .hr-col-anzahl { width: 16mm; text-align: center; }
+.hr-sheet-table .hr-addr { font-weight: 600; white-space: nowrap; }
+
+/* Zeilen, die sich eine Kartennummer teilen (zusammengefasste Nadel):
+   Trennlinie zwischen ihnen weg und die wiederholte Nummer zurücknehmen —
+   sonst liest sich die Wiederholung wie ein Fehler. */
+.hr-sheet-table tr.hr-row-same-nr > td { border-top: 0; }
+.hr-sheet-table tr:not(.hr-row-same-nr) + tr.hr-row-same-nr > td,
+.hr-sheet-table tr.hr-row-same-nr > td { padding-top: 0.4mm; }
+.hr-sheet-table tr.hr-row-same-nr .hr-col-nr { color: #999; font-weight: 400; }
+.hr-sheet-table tr:has(+ tr.hr-row-same-nr) > td { border-bottom: 0; padding-bottom: 0.4mm; }
+
+.hr-sheet-foot {
+  margin-top: 4mm;
+  padding-top: 2mm;
+  border-top: 0.5pt solid #bbb;
+  text-align: center;
+  font-size: 8pt;
+  color: #444;
+}
+
+/* ── Druck ─────────────────────────────────────────────────────────────── */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body.hr-print { background: #fff; font-size: 10pt; }
+  .hr-printbar { display: none !important; }
+
+  /* Das Blatt IST jetzt die Seite — Rand kommt von @page, nicht vom Element. */
+  .hr-sheet {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  /* Kartenfarben nicht wegoptimieren lassen: ohne das drucken die meisten
+     Browser Flächen weiß und die Karte wird unlesbar. */
+  .hr-print #map, .hr-print #map * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Höhe ABSICHTLICH identisch zur Vorschau: Ein Wechsel hier zwänge MapLibre
+     zum Neuzeichnen genau im Druckmoment. Das klappt zwar (beforeprint →
+     invalidateSize), ist aber eine unnötige Abhängigkeit — so ist die Vorschau
+     exakt das, was aus dem Drucker kommt. */
+  .hr-print #map { break-inside: avoid; }
+
+  /* Kopfzeile der Tabelle auf jeder Folgeseite wiederholen und Zeilen nicht
+     mitten im Text umbrechen. */
+  .hr-sheet-table { break-inside: auto; }
+  .hr-sheet-table thead { display: table-header-group; }
+  .hr-sheet-table tfoot { display: table-footer-group; }
+  .hr-sheet-table tr { break-inside: avoid; break-after: auto; }
+
+  a { color: inherit; text-decoration: none; }
+
+  /* Leaflet-Bedienelemente haben auf Papier nichts verloren. */
+  .leaflet-control-container { display: none !important; }
+}
+
+/* Querformat für sehr lange Listen: die Karte wird flacher, damit auf Seite 1
+   trotzdem Tabellenzeilen mitkommen. Wird über ?format=quer aktiviert. */
+@media print {
+  body.hr-landscape.hr-print #map { height: 95mm; }
+}

@@ -1,0 +1,18 @@
+<!--#include meta-->
+  <!-- PicoCSS in der BEDINGTEN Variante: styled nur innerhalb von .pico.
+       Auf Kartenseiten wichtig, sonst greifen Picos globale Regeln in
+       Leaflet-Bedienelemente und Popups ein. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+
+  <!-- Leaflet | https://leafletjs.com/ -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- MapLibre GL als Vektor-Basemap in Leaflet. Beschriftungen werden live
+       gerendert → auf jeder Zoomstufe scharf und viele Straßennamen auch in
+       der Ortsübersicht. Genau das braucht die Druckansicht. -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+
+  <!--#include hr-assets-->

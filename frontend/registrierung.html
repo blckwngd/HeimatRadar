@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n="reg.titel">Teilnahme am Hof- und Gartenflohmarkt</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n="reg.titel">Teilnahme am Hof- und Gartenflohmarkt</h2>
+
+  <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
+       bearbeitet wird, statt einen neuen anzulegen. -->
+  <p class="isLoggedIn hr-note" style="display:none" data-i18n="reg.hinweis_bearbeiten">
+    Du bearbeitest deinen bestehenden Eintrag.
+  </p>
+
+  <form action="#" method="post" id="registrationForm" class="hr-form">
+
+    <fieldset>
+      <label for="name" data-i18n="reg.inputName_label">Name</label>
+      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional"
+             aria-describedby="hint-name" onchange="checkInputValidity(this)">
+      <small id="hint-name" data-i18n="reg.inputName_platzhalter">dein Name (optional)</small>
+    </fieldset>
+
+    <fieldset>
+      <label for="email" data-i18n="reg.inputEmail_label">Email</label>
+      <input type="email" id="email" autocomplete="email" maxlength="50" required
+             aria-describedby="hint-email" onchange="checkInputValidity(this)">
+      <small id="hint-email" data-i18n="reg.inputEmail_platzhalter">Pflichtfeld, wird nicht veröffentlicht.</small>
+    </fieldset>
+
+    <fieldset>
+      <label for="phone" data-i18n="reg.inputPhone_label">Telefonnummer</label>
+      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional"
+             pattern="^\+?[0-9\s\(\)\-]*$" aria-describedby="hint-phone" onchange="checkInputValidity(this)">
+      <small id="hint-phone" data-i18n="reg.inputPhone_platzhalter">optional, wird nicht veröffentlicht</small>
+    </fieldset>
+
+    <label for="strasse"><span data-i18n="reg.inputStrasse_label">Straße</span> *</label>
+    <fieldset role="group">
+      <input type="text" id="strasse" autocomplete="street-address" maxlength="100" required
+             aria-describedby="hint-strasse" onchange="checkInputValidity(this)">
+      <input type="text" id="hausnummer" maxlength="20" required style="width:30%"
+             placeholder="Nr." data-i18n="reg.inputHausnummer_platzhalter" data-i18n-attr="placeholder"
+             aria-label="Hausnummer" onchange="checkInputValidity(this)">
+    </fieldset>
+    <small id="hint-strasse" data-i18n="reg.inputStrasse_platzhalter">bitte Straße und Hausnummer eingeben</small>
+    <small data-i18n="reg.hinweis_ort">Stände müssen auf dem eigenen Grundstück stehen.</small>
+
+    <fieldset>
+      <label for="anzahl" data-i18n="reg.inputAnzahl_label">Anzahl Stände</label>
+      <select id="anzahl" style="width:auto" required>
+        <option selected value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+        <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+        <option value="10">10+</option>
+      </select>
+      <small data-i18n="reg.inputAnzahl_hinweis">Wie viele Haushalte nehmen an dieser Adresse teil?</small>
+    </fieldset>
+
+    <fieldset>
+      <label for="angebot" data-i18n="reg.inputAngebot_label">Angebot</label>
+      <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …"
+                aria-describedby="hint-angebot" onchange="checkInputValidity(this)"></textarea>
+      <small id="hint-angebot" data-i18n="reg.inputAngebot_platzhalter">was bietest du an?</small>
+    </fieldset>
+
+    <fieldset>
+      <label for="kommentar" data-i18n="reg.inputKommentar_label">Kommentar</label>
+      <textarea id="kommentar" maxlength="200"
+                aria-describedby="hint-kommentar" onchange="checkInputValidity(this)"></textarea>
+      <small id="hint-kommentar" data-i18n="reg.inputKommentar_platzhalter">optional, wird nicht veröffentlicht</small>
+    </fieldset>
+
+    <fieldset>
+      <label>
+        <input type="checkbox" name="teilnahme" id="inputTeilnahme" role="switch" required
+               onchange="checkInputValidity(this)">
+        <span data-i18n="reg.inputTeilnahme_label">Ich möchte teilnehmen.</span>
+      </label>
+      <label>
+        <input type="checkbox" name="erinnerung" id="inputErinnerung" role="switch">
+        <span data-i18n="reg.inputErinnerung_label">Ich möchte nächstes Jahr erinnert werden.</span>
+      </label>
+      <label>
+        <input type="checkbox" name="datenschutz" id="inputDatenschutz" role="switch" required
+               onchange="checkInputValidity(this)">
+        <span data-i18n="reg.inputDatenschutz_label">Ich habe die Datenschutzhinweise gelesen.</span>
+      </label>
+    </fieldset>
+
+    <section>
+      <h6 data-i18n="reg.hinweis_allgemein_titel">ALLGEMEINE HINWEISE</h6>
+      <small data-i18n="reg.hinweis_allgemein">Es sind ausschließlich private Angebote erlaubt.</small>
+    </section>
+
+    <section>
+      <h6 data-i18n="reg.hinweis_datenschutz_titel">HINWEISE ZUM DATENSCHUTZ</h6>
+      <small data-i18n="reg.hinweis_datenschutz">Deine Daten werden ausschließlich für die Veranstaltung verarbeitet.</small>
+    </section>
+
+    <p id="regError" class="hr-error" role="alert" hidden></p>
+
+    <section class="hr-actions">
+      <button type="submit" id="btnSubmit" data-i18n="reg.jetztTeilnehmen">JETZT TEILNEHMEN</button>
+      <button type="button" class="isLoggedIn secondary outline" style="display:none"
+              onclick="neuerStand()" data-i18n="reg.btn_neuer_stand">weiteren Stand anlegen</button>
+    </section>
+  </form>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  let editId = null            // id des bearbeiteten Stands (null = neuer Stand)
+
+  function checkInputValidity(el) { el.ariaInvalid = !el.checkValidity() }
+
+  function neuerStand() {
+    editId = null
+    for (const id of ['strasse', 'hausnummer', 'angebot']) document.getElementById(id).value = ''
+    document.getElementById('anzahl').selectedIndex = 0
+    document.getElementById('strasse').focus()
+    document.querySelector('.hr-note')?.setAttribute('hidden', '')
+  }
+
+  HR.ready.then(({ client }) => {
+    const form = document.getElementById('registrationForm')
+    const btn = document.getElementById('btnSubmit')
+    const err = document.getElementById('regError')
+    const val = (id) => document.getElementById(id)?.value || ''
+
+    const fail = (key, fallback) => {
+      err.textContent = HR_I18N.t(key, fallback)
+      err.hidden = false
+      btn.ariaBusy = false
+      err.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+
+    // Eingeloggt: Kontaktdaten und bestehenden Stand vorbefüllen.
+    ;(async () => {
+      if (!client.isLoggedIn()) return
+      const me = client.ajna.currentUser()
+      if (me) {
+        document.getElementById('name').value = me.name || ''
+        const emailEl = document.getElementById('email')
+        emailEl.value = me.email || ''
+        emailEl.readOnly = true         // E-Mail = Login-Identität
+        document.getElementById('phone').value = me.telefon || ''
+        document.getElementById('kommentar').value =
+          (me.app_data && me.app_data.heimatradar && me.app_data.heimatradar.kommentar) || ''
+      }
+      try {
+        const entry = await client.getOwnEntry()
+        if (!entry) return
+        editId = entry.id
+        const st = entry.state || {}
+        document.getElementById('strasse').value = st.strasse || ''
+        document.getElementById('hausnummer').value = st.hausnummer || ''
+        document.getElementById('angebot').value = st.angebot || ''
+        if (st.anzahl) document.getElementById('anzahl').value = String(st.anzahl)
+      } catch (e) { console.warn('Vorbefüllen fehlgeschlagen:', e) }
+    })()
+
+    async function saveLoggedIn(f) {
+      const me = client.ajna.currentUser()
+      // App-eigene Nutzerdaten liegen namensgetrennt in app_data — so bleibt
+      // die users-Collection über alle Ajna-Anwendungen hinweg dieselbe.
+      const appData = me.app_data || {}
+      appData.heimatradar = Object.assign({}, appData.heimatradar, { kommentar: f.kommentar })
+      await client.ajna.updateCurrentUser({ name: f.name, telefon: f.telefon, app_data: appData })
+
+      if (editId) {
+        const cur = client.ajna.getObjectById(editId)
+        const st = Object.assign({}, cur && cur.state,
+          { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl })
+        await client.ajna.updateObject(editId, { state: st })
+      } else {
+        await client.ajna.createObject({
+          type: 'hofflohmarkt-stand',
+          state: { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot,
+                   anzahl: f.anzahl, icon: 'store', verifiziert: false, source: 'heimatradar' },
+        })
+      }
+      window.location.href = 'registriert.html'
+    }
+
+    async function saveAnonymous(f) {
+      // Anonyme dürfen keine Objekte anlegen (Ajna-createRule) → privilegierte
+      // Route, die Wegwerf-Nutzer und Objekt in einem Rutsch erzeugt.
+      const base = HR.config.pocketbase_uri || ''
+      const res = await fetch(base + '/hr/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(f),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        const u = new URL('registriert.html', window.location.href)
+        u.searchParams.set('key', data.key || '')
+        u.searchParams.set('email', f.email)
+        window.location.href = u.href
+        return
+      }
+      if (res.status === 409) return fail('reg.fehler_email_doppelt', 'Diese E-Mail ist bereits angemeldet.')
+      if (res.status === 403) return fail('reg.fehler_deaktiviert', 'Anmeldungen sind derzeit nicht möglich.')
+      if (res.status === 400) return fail('reg.fehler_ungueltig', 'Bitte prüfe deine Eingaben.')
+      return fail('reg.fehler_allgemein', 'Ein Fehler ist aufgetreten.')
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      err.hidden = true
+      if (!form.checkValidity()) {
+        form.reportValidity()
+        return fail('reg.fehler_ungueltig', 'Bitte prüfe deine Eingaben.')
+      }
+      btn.ariaBusy = true
+      const f = {
+        name: val('name'), email: val('email'), telefon: val('phone'),
+        strasse: val('strasse'), hausnummer: val('hausnummer'),
+        anzahl: parseInt(val('anzahl'), 10), angebot: val('angebot'), kommentar: val('kommentar'),
+      }
+      try {
+        if (client.isLoggedIn()) await saveLoggedIn(f)
+        else await saveAnonymous(f)
+      } catch (error) {
+        console.error('Speichern fehlgeschlagen:', error)
+        fail('reg.fehler_allgemein', 'Ein Fehler ist aufgetreten.')
+      }
+    })
+  })
+</script>
+
+</body>
+</html>

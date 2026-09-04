@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-map-->
+  <link rel="stylesheet" href="inc/heimatradar/print.css">
+  <script src="inc/qrcode.min.js"></script>
+  <title data-i18n="druck.titel">Hof- und Gartenflohmarkt — Aushang</title>
+</head>
+<body class="hr-print">
+
+<!-- Bildschirm-Leiste: erklärt die Seite und startet den Druck. Im Ausdruck
+     verschwindet sie (siehe print.css). -->
+<div class="hr-printbar" role="region" aria-label="Druckoptionen">
+  <span data-i18n="druck.hinweis">Diese Ansicht ist für den Druck auf A4 gedacht. Der QR-Code führt zur interaktiven Karte.</span>
+  <span class="hr-printbar-actions">
+    <button type="button" onclick="window.print()" data-i18n="druck.drucken">Drucken</button>
+    <a href="karte.html" data-i18n="druck.zurueck">zurück zur Karte</a>
+  </span>
+</div>
+
+<article class="hr-sheet">
+
+  <header class="hr-sheet-head">
+    <div class="hr-sheet-title">
+      <h1 data-i18n="karte.titel">Willkommen beim Hof- und Gartenflohmarkt</h1>
+      <p class="hr-sheet-sub" data-i18n="karte.untertitel">am 30.05.2026, 9-16 Uhr</p>
+      <p class="hr-sheet-summary" id="summary"></p>
+    </div>
+    <figure class="hr-qr">
+      <div id="qr"></div>
+      <figcaption data-i18n="druck.qr_beschriftung">Karte online</figcaption>
+    </figure>
+  </header>
+
+  <div id="map" class="hr-sheet-map" role="img" aria-label="Übersichtskarte der Stände"></div>
+
+  <table class="hr-table hr-sheet-table">
+    <thead>
+      <tr>
+        <th class="hr-col-nr">#</th>
+        <th data-i18n="reg.inputStrasse_label">Straße</th>
+        <!-- Kurzform statt „Anzahl Stände": in der schmalen Spalte bricht der
+             lange Kopf um und reißt die ganze Kopfzeile in die Höhe. -->
+        <th class="hr-col-anzahl" data-i18n="druck.spalte_anzahl">Stände</th>
+        <th data-i18n="reg.inputAngebot_label">Angebot</th>
+      </tr>
+    </thead>
+    <tbody id="tableContent"></tbody>
+  </table>
+
+  <footer class="hr-sheet-foot">
+    <small data-i18n="fusszeile">HeimatRadar ist Open Source</small>
+  </footer>
+
+</article>
+
+<script>
+  HR.ready.then(({ config, client }) => {
+    initHeimatRadar(client, {
+      mode: 'print',
+      initialCoords: config.initial_coords,
+      initialZoom: config.initial_zoom,
+      eventPlz: config.event_plz,
+      eventCity: config.event_ort,
+      eventCountry: config.event_land,
+      clustering: false,
+    })
+
+    // QR auf die interaktive Karte — bewusst nicht auf diese Druckseite.
+    const target = new URL('karte.html', window.location.href).href
+    new QRCode(document.getElementById('qr'), {
+      text: target, width: 132, height: 132,
+      colorDark: '#000000', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M,
+    })
+  })
+</script>
+
+</body>
+</html>

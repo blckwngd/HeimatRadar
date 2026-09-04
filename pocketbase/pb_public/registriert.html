@@ -1,0 +1,95 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/registriert.html — NICHT hier ändern.
+     Texte stehen in pb_public/i18n/*.json, Struktur in frontend/. -->
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <title data-i18n="regdone.titel">Du bist registriert!</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n="karte.bezeichnung">Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n="reg.bezeichnung">Teilnehmen</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n="logout"
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n="login.bezeichnung">Einloggen</a>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <article>
+    <h2 data-i18n="regdone.titel">Du bist registriert!</h2>
+    <p data-i18n="regdone.beschreibung">Vielen Dank für deine Teilnahme am Hof- und Gartenflohmarkt! Bitte beachte, dass dein Eintrag erst auf der Karte erscheint, wenn er von uns verifiziert wurde. Wenn du eine Mailadresse hinterlegt hast erhältst du dann eine Information.</p>
+
+    <p><a href="karte.html" role="button" data-i18n="regdone.zur_karte">Zur Karte aller Stände</a></p>
+
+    <section id="editLinkSection" hidden>
+      <mark><span data-i18n="regdone.link_fuer_bearbeitung">Du kannst deinen Eintrag nachträglich bearbeiten, indem du folgenden Link benutzt:</span>
+        <a id="editLink" href="#"></a></mark>
+      <br>
+      <small data-i18n="regdone.link_warnung">ACHTUNG: gib diesen Link aus Sicherheitsgründen niemals weiter!</small>
+    </section>
+  </article>
+
+  <footer class="hr-footer">
+  <small data-i18n="fusszeile"><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  HR.ready.then(({ config }) => {
+    if (!config.enable_entry_edit) return
+    const p = new URLSearchParams(window.location.search)
+    const key = p.get('key'), email = p.get('email')
+    if (!key || !email) return
+    const url = new URL('login.html', window.location.href)
+    url.searchParams.set('email', email)
+    url.searchParams.set('key', key)
+    const a = document.getElementById('editLink')
+    a.href = url.href
+    a.textContent = url.href
+    document.getElementById('editLinkSection').hidden = false
+  })
+</script>
+
+</body>
+</html>

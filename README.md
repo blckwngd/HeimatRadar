@@ -69,15 +69,26 @@ Der Agent ist ein kleiner Dienst, der neue Einträge geocodiert, die Organisator
 benachrichtigt und freigegebene Stände öffentlich schaltet.
 ```bash
 cd agents
-copy .env.example .env                # Linux/macOS:  cp .env.example .env
 npm install
+npm run setup
 ```
-Trage in `agents/.env` ein:
-- `HR_SU_EMAIL`, `HR_SU_PASSWORD` – dein Administrator-Konto aus Schritt 2
-- `GOOGLE_MAPS_API_KEY` – dein Google-Key (leer = keine Kartenpins)
-- `ADMIN_EMAIL` – Empfänger der Benachrichtigung über neue Stände
-- `ADMIN_TOKEN` – **dasselbe Geheimwort** wie `admin_token` in `config.js`
-- `SMTP_*` – dein Mailserver (leer = Mails werden nur in der Konsole angezeigt)
+Der Einrichtungsassistent fragt alles Nötige ab und **prüft es gleich mit**: ob
+PocketBase erreichbar ist, ob der Superuser-Login stimmt, ob das Ajna-Schema
+vorhanden ist, ob der Google-Key funktioniert (mit einer echten Testabfrage) und
+ob der Mailserver eine Verbindung annimmt. Auf Wunsch verschickt er eine Testmail.
+
+Zwei Dinge nimmt er dir dabei ab, die sonst gern schiefgehen:
+
+- Das **Admin-Token** muss in `agents/.env` und in `pb_hooks/config.js` identisch
+  sein – sonst laufen die *Annehmen*-Links aus der Mail in einen Fehler, und das
+  merkt man erst beim ersten echten Eintrag. Der Assistent erzeugt auf Wunsch ein
+  zufälliges Token und trägt es in **beide** Dateien ein.
+- **PLZ/Ort** übernimmt er als Vorgabe aus `config.js`, damit Agent und Website
+  nicht auseinanderlaufen.
+
+Ein späterer Aufruf von `npm run setup` übernimmt die bisherigen Werte als
+Vorgabe – zum Nachziehen einzelner Einstellungen genügt also Enter-Drücken.
+Wer lieber von Hand konfiguriert, kopiert `.env.example` nach `.env`.
 
 Starten:
 ```bash
@@ -87,9 +98,13 @@ npm start
 > praktisch zum Testen ohne Mailversand.
 
 ### 5. Fertig
-- **Karte:** `http://127.0.0.1:8090/karte`
-- **Anmeldung:** `http://127.0.0.1:8090/registrierung`
+- **Karte:** `http://127.0.0.1:8090/karte.html`
+- **Aushang zum Ausdrucken:** `http://127.0.0.1:8090/druck.html`
+- **Anmeldung:** `http://127.0.0.1:8090/registrierung.html`
 - **Administration:** `http://127.0.0.1:8090/_/`
+
+Die alten Adressen ohne `.html` (auch `/de/karte` und `/karte?print`) leiten
+weiter — bereits gedruckte Flyer und QR-Codes funktionieren also weiter.
 
 ---
 
@@ -106,9 +121,87 @@ npm start
 
 ## Anpassen
 
-- **Oberflächentexte / Übersetzungen:** `pocketbase/pb_public/i18n/de.json` und `en.json`
+- **Oberflächentexte / Übersetzungen:** `pocketbase/pb_public/i18n/de.json` und `en.json`.
+  Du bearbeitest **nur diese Dateien**, nie das HTML. Danach im Ordner `agents/`
+  einmal `npm run build` aufrufen (oder den Agenten neu starten, der macht es
+  von selbst) — die Seiten werden daraus neu erzeugt.
+- **Aussehen der Veranstaltung** (Ort, Startausschnitt, Sprachen, Clustering):
+  `pocketbase/pb_hooks/config.js`. Auch hier erzeugt `npm run build` die
+  Website-Konfiguration daraus neu.
 - **Mail-Texte:** derzeit im Agent (`agents/heimatradar-bridge.mjs`)
 - **Eigene Daten löschen/bearbeiten:** jederzeit im Admin-Dashboard unter `…/_/`
+
+---
+
+## Die Website getrennt hosten (optional)
+
+Das Frontend ist eine **statische Website** — HTML, CSS und JavaScript, kein
+Server-Rendering. Normalerweise liefert PocketBase sie einfach mit aus, es gibt
+also nichts zu tun. Du kannst den Ordner `pocketbase/pb_public/` aber auch auf
+jeden beliebigen Webspace, ein CDN oder GitHub Pages kopieren:
+
+1. Ordner hochladen.
+2. Dort in `config.json` bei `pocketbase_uri` die öffentliche Adresse deiner
+   PocketBase eintragen (leer = dieselbe Adresse wie die Website).
+
+Damit laufen Website und Datenhaltung getrennt. Umgekehrt gilt: Alles, was
+Sonderrechte braucht (Anmeldung, Annehmen/Ablehnen), bleibt bei PocketBase —
+die Website spricht diese Routen nur an.
+
+---
+
+## Für Entwickler:innen: Wie die Seiten entstehen
+
+`pocketbase/pb_public/*.html` ist **erzeugt**, nicht gepflegt. Quelle sind die
+Vorlagen in `frontend/` plus die Texte in `pb_public/i18n/de.json`:
+
+```bash
+node tools/build-pages.mjs           # Seiten + config.json erzeugen
+node tools/build-pages.mjs --check   # nur prüfen (Exit 1 = veraltet)
+```
+
+Der Generator stempelt die **deutschen** Texte fest ins HTML. Das ist der
+Grund, warum die Seiten ohne JavaScript sauber auf Deutsch dastehen und beim
+Laden nichts flackert; `inc/heimatradar/i18n.js` tauscht nur dann, wenn jemand
+eine andere Sprache wählt. Ein fehlender Schlüssel in `de.json` lässt den
+Generator abbrechen, **ohne** etwas zu schreiben — halb aktualisierte Seiten
+gibt es also nicht.
+
+In den Vorlagen:
+
+| Schreibweise | Wirkung |
+|---|---|
+| `<h1 data-i18n="karte.titel">…</h1>` | Inhalt kommt aus `de.json` |
+| `… data-i18n="reg.x" data-i18n-attr="placeholder">` | Attribut statt Inhalt |
+| `<!--#include nav-->` | Baustein aus `frontend/_partials/nav.html` |
+
+Enthält ein Text HTML-Auszeichnung, wird sie übernommen (wie früher `| raw`);
+reiner Text wird escaped.
+
+---
+
+## Für Entwickler:innen: Ajna-Bibliothek aktualisieren
+
+HeimatRadar baut auf [Ajna](https://github.com/blckwngd/Ajna) auf und hält zwei
+Kopien von dessen Client-Bibliothek — beide **erzeugt, nicht gepflegt**:
+
+| Kopie | Wofür |
+|---|---|
+| `agents/vendor/ajna/` | ESM für den Node-Agenten, wortgleich zur Quelle |
+| `pocketbase/pb_public/inc/heimatradar/AjnaClient.js` | Browser-Port; nutzt das globale `PocketBase` aus `pocketbase.umd.js`, damit die Seiten ohne Build-Schritt auskommen |
+
+Aktualisiert werden sie mit dem Ajna-Repo als Nachbarordner:
+
+```bash
+node tools/sync-ajna-lib.mjs           # übernehmen
+node tools/sync-ajna-lib.mjs --check   # nur prüfen (Exit 1 = veraltet)
+AJNA_SRC=../anderer-pfad node tools/sync-ajna-lib.mjs
+```
+
+Jede erzeugte Datei nennt im Kopf den Ajna-Commit, aus dem sie stammt. Ändert
+Ajna eine der wenigen Stellen, die der Browser-Port anpassen muss, bricht das
+Skript mit einer Erklärung ab — statt still eine kaputte Datei zu schreiben.
+Änderungen gehören deshalb in die Ajna-Quelle, nicht in die Kopien.
 
 ---
 

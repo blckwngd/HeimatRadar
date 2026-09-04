@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <!-- Ohne JavaScript geht es auf die Karte — das ist für praktisch jede
+       Installation die richtige Startseite. Mit JavaScript entscheidet
+       `initial_page` aus config.json. -->
+  <meta http-equiv="refresh" content="0; url=karte.html">
+  <link rel="icon" href="favicon.ico">
+  <title>HeimatRadar</title>
+  <script>
+    (function () {
+      fetch('config.json', { cache: 'no-cache' })
+        .then(r => r.json())
+        .then(c => {
+          const page = (c && c.initial_page) || 'karte'
+          if (page !== 'karte') location.replace(page + '.html' + location.search)
+        })
+        .catch(() => { /* meta-refresh übernimmt */ })
+    })()
+  </script>
+</head>
+<body>
+  <p>Weiter zur <a href="karte.html">Karte</a>.</p>
+</body>
+</html>

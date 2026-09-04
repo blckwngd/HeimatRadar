@@ -26,9 +26,19 @@ module.exports = {
    */
   admin_token: "DEIN_ADMIN_TOKEN_HIER",
 
-  // --- Frontend (SSR-Seiten) ---
-  /** Basis-URL der PocketBase-Instanz (für den Browser-Client). */
-  pocketbase_uri: "http://127.0.0.1:8090",
+  // --- Website ---
+  /**
+   * Basis-URL der PocketBase-Instanz, die der Browser anspricht.
+   *
+   * LEER LASSEN, wenn PocketBase die Website selbst ausliefert (Normalfall) —
+   * dann nimmt sie automatisch dieselbe Adresse, unter der sie geöffnet wurde.
+   * Ein fest eingetragenes "http://127.0.0.1:8090" wäre unter einer echten
+   * Domain der Rechner des BESUCHERS und die Karte bliebe leer.
+   *
+   * Nur ausfüllen, wenn die Website getrennt gehostet wird (eigener Webspace,
+   * CDN) — dann hier die öffentliche Adresse der PocketBase eintragen.
+   */
+  pocketbase_uri: "",
   /** Verfügbare Sprachen (erste = Default). */
   languages: { de: "Deutsch", en: "English" },
   /** Startseite, auf die "/" weiterleitet ("karte" oder "registrierung"). */
@@ -45,4 +55,21 @@ module.exports = {
 
   /** Marker bei dichten Lagen auf der Karte gruppieren (Clustering)? */
   enable_clustering: false,
+  /**
+   * Wie stark wird gruppiert? Radius in BILDSCHIRMPUNKTEN — Nadeln, die enger
+   * beieinander liegen, wandern in eine Gruppe. Klein = viele Einzelnadeln
+   * (in dichten Straßen unübersichtlich), groß = wenige dicke Gruppen (man
+   * muss weit hineinzoomen). Leaflets Vorgabe ist 80; für ein Dorf sind 40–60
+   * meist angenehm.
+   *
+   * Zum Ausprobieren OHNE Neubau: `?cluster=30` an die Karten-Adresse hängen,
+   * `?cluster=off` schaltet das Gruppieren ganz ab.
+   */
+  cluster_radius: 45,
+  /**
+   * Ab dieser Zoomstufe wird nicht mehr gruppiert, egal wie eng es ist —
+   * beim Heranzoomen auf eine Straße erscheint dann jeder Stand einzeln.
+   * 0 = immer gruppieren.
+   */
+  cluster_max_zoom: 18,
 }

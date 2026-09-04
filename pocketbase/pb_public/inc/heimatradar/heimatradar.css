@@ -1,235 +1,238 @@
-
-.bd-placeholder-img {
-  font-size: 1.125rem;
-  text-anchor: middle;
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  user-select: none;
-}
-
-@media (min-width: 850px) {
-  .bd-placeholder-img-lg {
-    font-size: 3.5rem;
-  }
-}
+/* heimatradar.css — Bildschirmdarstellung.
+ * Die Druckansicht hat ihr eigenes Blatt-Layout in print.css. */
 
 body {
-  font-size: 14pt;
-  /* Moderne, gut lesbare System-Schrift (kein externer Font-Download).
-     Alternativen für maximale Lesbarkeit: "Atkinson Hyperlegible" (a11y) oder
-     "Inter" — jeweils per Google-Fonts-Link + hier eintragen. */
+  /* 14pt waren auf kleinen Geräten unnötig groß und rissen die Tabelle
+     auseinander; rem skaliert mit der Nutzereinstellung. */
+  font-size: 1.05rem;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   line-height: 1.55;
-  height: 100%;
 }
 
-.myFormLabel {
+/* ── Kopfbereich ───────────────────────────────────────────────────────── */
+/* Schlichte Leiste statt Burger-Menü: umbricht auf schmalen Geräten in eine
+   zweite Zeile, statt Platz für ein eingeklapptes Menü freizuhalten. */
+.hr-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0;
+}
+.hr-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  color: inherit;
+}
+.hr-brand strong { font-size: clamp(1.15rem, 5vw, 1.6rem); }
+
+.hr-navlinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+}
+.hr-navlinks a { text-decoration: none; }
+
+/* ── Burger (nur schmale Geräte) ───────────────────────────────────────── */
+/* ALLE Regeln hier mit `.hr-nav` davor: die Seiten mit Karte laden die
+   BEDINGTE Pico-Variante, deren Selektoren `.pico label` bzw. `.pico input`
+   lauten. Die schlagen eine bloße Klasse — ohne den Zusatz stand der
+   Burger-Knopf auch auf dem Desktop (gemessen: display "block" statt "none").
+ *
+ * Die Checkbox wird sichtbar versteckt statt display:none, damit sie mit der
+ * Tastatur erreichbar bleibt. */
+.hr-nav .hr-burger-input {
+  position: absolute;
+  width: 1px; height: 1px;
+  min-width: 0;
+  margin: 0; padding: 0; border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.hr-nav .hr-burger { cursor: pointer; padding: 0.25rem; margin: 0; color: inherit; }
+/* Die Geschwister-Schreibweise ist kein Zierrat: Pico hat eine Regel
+   `.pico [type="checkbox"] ~ label { display: inline-block }` für seine
+   Schalter — und genau dieses Muster ist ein Burger aus Checkbox + Label.
+   Mit (0,2,1) schlägt sie `.hr-nav .hr-burger`; per DevTools nachgesehen,
+   nachdem der Knopf hartnäckig auch auf dem Desktop stand. */
+.hr-nav .hr-burger-input ~ .hr-burger { display: none; }
+.hr-nav .hr-burger svg { display: block; }
+.hr-nav .hr-burger .hr-burger-close { display: none; }
+.hr-nav .hr-burger-input:focus-visible + .hr-burger {
+  outline: 2px solid #50AA11;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 849px) {
+  .hr-nav .hr-burger-input ~ .hr-burger { display: inline-flex; }
+  /* EINGEKLAPPT = AUS DEM FLUSS. `visibility:hidden` würde den Platz
+     reservieren (siehe Kommentar in nav.html). */
+  .hr-nav .hr-navlinks { display: none; }
+  .hr-nav:has(.hr-burger-input:checked) .hr-navlinks {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.5rem 0 0.25rem;
+  }
+  .hr-nav:has(.hr-burger-input:checked) .hr-burger .hr-burger-open { display: none; }
+  .hr-nav:has(.hr-burger-input:checked) .hr-burger .hr-burger-close { display: block; }
+}
+.hr-navlinks select {
   width: auto;
-  float: left;
+  margin: 0;
+  padding: 0.15rem 1.8rem 0.15rem 0.5rem;
+  font-size: 0.9rem;
+  height: auto;
 }
+.hr-navlinks [data-page][aria-current="page"] { font-weight: 700; text-decoration: underline; }
 
+#title { text-align: center; margin-top: 0.5rem; }
+/* Auf 419 px Gerätebreite riss die feste Größe die Überschrift auf zwei Zeilen
+   und schob die Karte unter den Falz. clamp() skaliert sie mit. */
+#title h1 { margin-bottom: 0.2rem; font-size: clamp(1.35rem, 5.5vw, 2rem); }
+#title p { font-size: clamp(0.95rem, 3.5vw, 1.1rem); opacity: 0.85; margin-bottom: 0.4rem; }
+
+.hr-summary { text-align: center; margin: 0 0 0.5rem; }
+
+/* Sprung zur Liste: Auf dem Handy liegen zwischen Kartenoberkante und Tabelle
+   über 600 px. Ohne diesen Anker wischt man blind an der Karte vorbei. */
+.hr-jump { display: block; text-align: center; margin: 0 0 0.75rem; font-size: 0.95rem; }
+@media (min-width: 850px) { .hr-jump { display: none; } }
+
+/* ── Karte ─────────────────────────────────────────────────────────────── */
 #map {
-  height: 75vh;
-  min-height: 380px;
+  /* Etwas flacher als 70vh: so lugt die Werkzeugleiste unter der Karte hervor
+     und zeigt, dass darunter noch etwas kommt. */
+  height: 58vh;
+  min-height: 300px;
   width: 100%;
   margin: 0 auto;
 }
 @media (min-width: 850px) {
-  #map {
-    width: 92%;
-    height: 70vh;
+  #map { width: 92%; height: 70vh; min-height: 340px; }
+}
+
+/* Eigene SVG-Nadeln: divIcon bringt Kastenrahmen mit, die hier stören. */
+.hr-pin { background: none; border: 0; }
+.hr-pin svg { display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+
+.hr-locate {
+  font-size: 20px; text-align: center; line-height: 34px;
+  width: 34px; height: 34px; cursor: pointer; user-select: none; text-decoration: none;
+}
+
+/* ── Werkzeugleiste über der Liste ─────────────────────────────────────── */
+.hr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 1.5rem 0 0.5rem;
+}
+.hr-toolbar input[type="search"] {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+/* ── Liste ─────────────────────────────────────────────────────────────── */
+#table { padding-bottom: 2rem; }
+
+.hr-table { width: 100%; margin-top: 0.5rem; }
+.hr-table th { text-align: left; vertical-align: bottom; }
+.hr-table td { vertical-align: top; }
+.hr-table .hr-col-nr {
+  width: 3rem; text-align: right; white-space: nowrap;
+  font-variant-numeric: tabular-nums; opacity: 0.7;
+}
+.hr-table .hr-col-anzahl { width: 5rem; text-align: center; }
+.hr-table .hr-addr { white-space: nowrap; }
+/* Zeilen sind mit der Karte verknüpft (Hover öffnet das Popup) — das darf man
+   sehen, sonst probiert es niemand aus. */
+.hr-row-linked { cursor: pointer; }
+.hr-row-linked:hover { background: rgba(80, 170, 17, 0.12); }
+
+.hr-empty { text-align: center; opacity: 0.75; padding: 2rem 0; }
+
+/* ── Rückweg zur Karte ─────────────────────────────────────────────────── */
+/* Schwebt unten rechts, sobald die Karte aus dem Bild ist. env(safe-area-*)
+   hält ihn über der Gestenleiste heutiger Telefone. */
+.hr-backtomap {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 500;                       /* über Leaflet (400), unter Dialogen */
+  width: auto;
+  margin: 0;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #3f8f10;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.hr-backtomap[hidden] { display: none; }
+.hr-backtomap:hover, .hr-backtomap:focus { background: #357a0d; color: #fff; }
+@media print { .hr-backtomap { display: none !important; } }
+
+/* ── Liste auf schmalen Geräten ────────────────────────────────────────── */
+/* Vier Spalten passen nicht in 376 px: auf dem Handy gemessen lief die Spalte
+   „Angebot" rechts aus dem Bild. Deshalb wird jede Zeile zu einem Block —
+   Nummer links außen, Adresse fett, Angebot darunter. */
+@media (max-width: 700px) {
+  .hr-table thead { display: none; }
+  .hr-table, .hr-table tbody, .hr-table tr, .hr-table td { display: block; width: auto; }
+  .hr-table tr {
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--pico-muted-border-color, #d7dce2);
   }
-}
-
-#qr {
-  position: absolute;
-  left: 30px;
-  top: 235mm;
-  z-index: 9999;
-}
-#qr img {
-  width: 200px;
-  height: 200px;
-} 
-#title {
-  text-align: center;
-}
-#summary {
-  text-align: center;
-}
-
-i.big {
-  padding-top: 8px;
-}
-
-#table {
-  padding-bottom: 30px;
-}
-
-table {
-  width: 100%;
-  border: 1px solid #000000;
-  border-bottom: 2px solid #000000;
-  margin-top:30px;
-}
-table th {
-  text-align: left;
-  vertical-align: bottom;
-  font-size: 14pt;
-  font-family: inherit;
-}
-table td {
-  border: 1pt solid #000000;
-  font-size: 13pt;
-  font-family: inherit;
-  vertical-align: top;
-}
-
-input:invalid {
-  border: 2px solid black;
-}
-
-input:valid {
-  border: 2px solid green;
-}
-
-.adminFeature {
-  color: darkgreen;
-}
-
-/** Burger menu by wwmoraes: https://github.com/picocss/pico/discussions/343 */
-/*******************************************************************************
-  * Pico CSS  - responsive nav
-  * Grows vertically (mobile-first). Changes back to horizontal growth on higher
-  * resolutions.
-  *****************************************************************************/
-
-  :where(menu, [role="menu"]),
-  :where(menu, [role="menu"]) > [role="menuitem"] {
-    flex-direction: column;
-    position: relative;
-  }
-  
-  @media (min-width: 850px) {
-    :where(menu, [role="menu"]),
-    :where(menu, [role="menu"]) > [role="menuitem"] {
-      flex-direction: row;
-    }
-  }
-  
-  /*******************************************************************************
-    * Pure CSS burger menu
-    * Styles a parent + checkbox to look like 3 stacked lines when unchecked and
-    * as a cross when checked. Includes animations.
-    *****************************************************************************/
-  
-  [data-role="burger"] {
+  .hr-table td { padding: 0; border: 0; background: none; }
+  /* Picos Zebrastreifen liegt auf den Zellen. Gestapelt hinterlegt das nur
+     Textbreiten (die Anzahl-Zeile ist inline) — der Streifen gehört an die
+     ganze Zeile. */
+  .hr-table tbody tr:nth-child(odd) { background: var(--pico-table-row-stripped-background-color, rgba(0, 0, 0, 0.03)); }
+  .hr-table .hr-addr { white-space: normal; font-weight: 600; }
+  /* Ohne Kopfzeile braucht die nackte Zahl eine Beschriftung. */
+  .hr-table .hr-col-anzahl {
+    display: inline-block;
+    text-align: left;
+    width: auto;
+    font-size: 0.9rem;
     opacity: 0.8;
-    cursor: pointer;
-    border-radius: 10%;
-    box-sizing: border-box;
-    background-color: transparent;
-    height: 24px;
-    width: 28px;
-    padding: 0;
-    margin: 0;
-    border: 0 solid #e7edf2;
   }
-  
-  [data-role="burger"] > input[type="checkbox"] {
-    height: 4px;
-    width: 28px;
-    border: none;
-    background-color: #e7edf2;
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 0 4px 0 #161724;
-    position: relative;
-    margin-inline: 0;
-  }
-  
-  [data-role="burger"] > input[type="checkbox"]:checked {
-    background-image: none;
-    background-color: transparent;
-  }
-  
-  [data-role="burger"] > input[type="checkbox"]::before, [data-role="burger"] > input[type="checkbox"]::after {
-    height: 4px;
-    width: 28px;
-    border-radius: 2px;
-    background-color: #e7edf2;
-    position: absolute;
-    content: "";
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 0 4px 0 #161724;
-  }
-  
-  [data-role="burger"] > input[type="checkbox"]::before {
-    top: -10px;
-  }
-  
-  [data-role="burger"] > input[type="checkbox"]::after {
-    top: 10px;
-  }
-  
-  [data-role="burger"] > input[type="checkbox"]:checked::before {
-    box-shadow: none;
-    transform: rotate(45deg) translate(7px, 7px);
-  }
-  
-  [data-role="burger"] > input[type="checkbox"]:checked::after {
-    box-shadow: none;
-    transform: rotate(-45deg) translate(7px, -7px);
-  }
-  
-  /*******************************************************************************
-    * Pure CSS toggle
-    * Uses a checkbox to trigger rules and show/hide related elements.
-    *****************************************************************************/
-  
-  /* adjust menu for toggling */
-  :where(menu, [role="menu"]) {
-    position: relative; /* anchor for children */
-    /* needed otherwise it grows to fit all its children */
-    max-height: calc(var(--pico-line-height) * 1em + var(--pico-nav-element-spacing-vertical)*2);
-  }
-  
-  /* hide entries within menu */
-  :where(menu, [role="menu"]) > [role="menuitem"] {
-    visibility: hidden;
-    opacity: 0;
-    transition: all 0.2s ease-in-out;
-    position: relative;
-    background-color: var(--pico-card-background-color);
-  }
-  
-  /* show hidden items when burger is checked :D */
-  :where(menu, [role="menu"]):has(> label > input[type="checkbox"]:checked) > [role="menuitem"] {
-    visibility: visible;
-    opacity: 1;
-    z-index: 9999;
-  }
-  
-  /* position the menu button */
-  :where(menu, [role="menu"]) > label {
-    position: absolute;
-    right: 0;
-    top: var(--pico-nav-element-spacing-vertical);
-    padding: var(--pico-nav-element-spacing-vertical) var(--pico-nav-element-spacing-horizontal);
-  }
-  
-  @media (min-width: 850px) {
-    /* hide menu button */
-    :where(menu, nav[role="menu"]) > label {
-      display: none;
-    }
-  
-      /* show all elements */
-    :where(menu, [role="menu"]) > [role="menuitem"] {
-      visibility: visible;
-      opacity: 1;
-      display: flex;
-      top: unset;
-    }
-  }
+  .hr-table .hr-col-anzahl::before { content: attr(data-label) ": "; }
+  .hr-table .hr-col-angebot { font-size: 0.95rem; }
+}
 
-  
+/* ── Formulare ─────────────────────────────────────────────────────────── */
+.hr-form { max-width: 800px; }
+.hr-note {
+  border-left: 4px solid #50AA11;
+  padding: 0.5rem 0.9rem;
+  background: rgba(80, 170, 17, 0.08);
+}
+.hr-error {
+  border-left: 4px solid #c0392b;
+  padding: 0.6rem 0.9rem;
+  background: rgba(192, 57, 43, 0.08);
+  color: #7f1d1d;
+}
+.hr-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.hr-actions button { margin: 0; }
+
+/* Die frühere Regel färbte JEDES gültige Feld grün — auch die leeren
+   optionalen, was wie eine Erfolgsmeldung aussah. Jetzt nur noch Fehler
+   markieren, und die erst nach einer Eingabe. */
+input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
+
+.hr-footer { text-align: center; padding: 2rem 0 1rem; }

@@ -54,7 +54,8 @@
         "fehler_deaktiviert": "Anmeldungen sind derzeit nicht möglich.",
         "fehler_allgemein": "Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.",
         "fehler_verbindung": "Verbindungsfehler. Bitte versuche es später noch einmal.",
-        "btn_neuer_stand": "weiteren Stand anlegen"
+        "btn_neuer_stand": "weiteren Stand anlegen",
+        "hinweis_bearbeiten": "Du bearbeitest deinen bestehenden Eintrag. Über „weiteren Stand anlegen“ kannst du stattdessen einen zusätzlichen Stand eintragen."
     },
 
     "regdone": {
@@ -73,10 +74,26 @@
         "inputVerify_label": "Verifizieren",
         "inputUnverify_question": "soll der Eintrag zur Überarbeitung offline genommen werden?",
         "inputDelete_label": "Löschen",
-        "zusammenfassung_druckansicht": "Es nehmen %1 Stände an %2 Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>",
-        "zusammenfassung": "Es sind bereits <b>%1 Stände an %2 Standorten</b> registriert! (<a href='#' onclick='toggleFullscreen()'>Vollbild</a>)",
-        "hinweis_druckansicht": "Das Layout dieser Ansicht eignet sich zum Druck auf A4 oder A5.<br/>Der eingebettete QR-Code verweist auf die Webseite der Veranstaltung.",
-        "gps_button": "Mein Standort"
+        "zusammenfassung_druckansicht": "%1 Stände an %2 Standorten — die Nummern auf der Karte entsprechen der Liste.",
+        "zusammenfassung": "Es sind bereits <b>%1 Stände an %2 Standorten</b> registriert.",
+        "gps_button": "Mein Standort",
+        "laedt": "Stände werden geladen …",
+        "keine_staende": "Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!",
+        "druckansicht": "Druckansicht / Aushang",
+        "vollbild": "Vollbild",
+        "suche_platzhalter": "Straße oder Angebot suchen …",
+        "in_maps": "In Maps öffnen",
+        "zur_liste": "↓ Zur Liste aller Stände",
+        "zurueck_zur_karte": "↑ Karte"
+    },
+
+    "druck": {
+        "titel": "Hof- und Gartenflohmarkt — Aushang",
+        "hinweis": "Diese Ansicht ist für den Druck auf A4 gedacht. Die Nummern auf der Karte entsprechen den Nummern in der Liste.",
+        "drucken": "Drucken",
+        "zurueck": "zurück zur Karte",
+        "qr_beschriftung": "Karte online",
+        "spalte_anzahl": "Stände"
     },
     
     "login": {

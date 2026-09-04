@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n="regdone.titel">Du bist registriert!</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <article>
+    <h2 data-i18n="regdone.titel">Du bist registriert!</h2>
+    <p data-i18n="regdone.beschreibung">Vielen Dank für deine Teilnahme!</p>
+
+    <p><a href="karte.html" role="button" data-i18n="regdone.zur_karte">Zur Karte aller Stände</a></p>
+
+    <section id="editLinkSection" hidden>
+      <mark><span data-i18n="regdone.link_fuer_bearbeitung">Du kannst deinen Eintrag später bearbeiten:</span>
+        <a id="editLink" href="#"></a></mark>
+      <br>
+      <small data-i18n="regdone.link_warnung">ACHTUNG: gib diesen Link niemals weiter!</small>
+    </section>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  HR.ready.then(({ config }) => {
+    if (!config.enable_entry_edit) return
+    const p = new URLSearchParams(window.location.search)
+    const key = p.get('key'), email = p.get('email')
+    if (!key || !email) return
+    const url = new URL('login.html', window.location.href)
+    url.searchParams.set('email', email)
+    url.searchParams.set('key', key)
+    const a = document.getElementById('editLink')
+    a.href = url.href
+    a.textContent = url.href
+    document.getElementById('editLinkSection').hidden = false
+  })
+</script>
+
+</body>
+</html>

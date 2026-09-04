@@ -56,7 +56,8 @@
         "fehler_deaktiviert": "Registrations are currently not possible.",
         "fehler_allgemein": "An error occurred. Please try again later.",
         "fehler_verbindung": "Connection error. Please try again later.",
-        "btn_neuer_stand": "register another stall"
+        "btn_neuer_stand": "register another stall",
+        "hinweis_bearbeiten": "You are editing your existing entry. Use “register another stall” to add a second one instead."
     },
 
     "regdone": {
@@ -75,10 +76,26 @@
         "inputVerify_label": "verify",
         "inputUnverify_question": "do you want to take this entry offline for maintenance?",
         "inputDelete_label": "delete",
-        "zusammenfassung_druckansicht": "There are %1 booths at %2 locations.<br/>Interactive map on <b>www.rethink-ev.de</b>",
-        "zusammenfassung": "%1 booths have signed up at %2 locations! (<a href='#' onclick='toggleFullscreen()'>fullscreen</a>)",
-        "hinweis_druckansicht": "This layout is intended to be printed on A4 or A5. The embedded QR-code links to the events webseite.",
-        "gps_button": "My location"
+        "zusammenfassung_druckansicht": "%1 booths at %2 locations — the numbers on the map match the list.",
+        "zusammenfassung": "<b>%1 booths at %2 locations</b> have signed up so far.",
+        "gps_button": "My location",
+        "laedt": "Loading stalls …",
+        "keine_staende": "No stalls have been registered yet. Please check back later!",
+        "druckansicht": "Print view / poster",
+        "vollbild": "Fullscreen",
+        "suche_platzhalter": "Search street or offer …",
+        "in_maps": "Open in Maps",
+        "zur_liste": "↓ To the list of all stalls",
+        "zurueck_zur_karte": "↑ Map"
+    },
+
+    "druck": {
+        "titel": "Yard flea market — poster",
+        "hinweis": "This view is made for printing on A4. The numbers on the map match the numbers in the list.",
+        "drucken": "Print",
+        "zurueck": "back to the map",
+        "qr_beschriftung": "Map online",
+        "spalte_anzahl": "Stalls"
     },
     
     "login": {

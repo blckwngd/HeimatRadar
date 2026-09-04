@@ -1,0 +1,146 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/karte.html — NICHT hier ändern.
+     Texte stehen in pb_public/i18n/*.json, Struktur in frontend/. -->
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <!-- PicoCSS in der BEDINGTEN Variante: styled nur innerhalb von .pico.
+       Auf Kartenseiten wichtig, sonst greifen Picos globale Regeln in
+       Leaflet-Bedienelemente und Popups ein. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+
+  <!-- Leaflet | https://leafletjs.com/ -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- MapLibre GL als Vektor-Basemap in Leaflet. Beschriftungen werden live
+       gerendert → auf jeder Zoomstufe scharf und viele Straßennamen auch in
+       der Ortsübersicht. Genau das braucht die Druckansicht. -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+
+  <!-- Nur die interaktive Karte braucht diese Ergänzungen; die Druckansicht
+       lädt sie bewusst nicht (Vollbild, Clustering und Gestensteuerung sind
+       auf Papier sinnlos und kosten nur Ladezeit). -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.css">
+  <script src="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.js"></script>
+  <script src="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/Leaflet.fullscreen.min.js"></script>
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css">
+
+  <title data-i18n="karte.titel">Willkommen beim Hof- und Gartenflohmarkt</title>
+</head>
+<body>
+
+<main class="container pico">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n="karte.bezeichnung">Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n="reg.bezeichnung">Teilnehmen</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n="logout"
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n="login.bezeichnung">Einloggen</a>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <header id="title">
+    <h1 data-i18n="karte.titel">Willkommen beim Hof- und Gartenflohmarkt</h1>
+    <p data-i18n="karte.untertitel">am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis</p>
+  </header>
+
+  <p id="summary" class="hr-summary" data-i18n="karte.laedt">Stände werden geladen …</p>
+  <a class="hr-jump" href="#table" data-i18n="karte.zur_liste">↓ Zur Liste aller Stände</a>
+</main>
+
+<div id="map" role="region" aria-label="Karte der Stände"></div>
+
+<main class="container pico">
+  <section class="hr-toolbar">
+    <a href="druck.html" class="secondary" data-i18n="karte.druckansicht">Druckansicht / Aushang</a>
+    <a href="#" class="secondary" onclick="event.preventDefault();toggleFullscreen()" data-i18n="karte.vollbild">Vollbild</a>
+    <input type="search" id="tableFilter" placeholder="Straße oder Angebot suchen …"
+           data-i18n="karte.suche_platzhalter" data-i18n-attr="placeholder" aria-label="Liste filtern">
+  </section>
+
+  <div id="table">
+    <table class="striped hr-table">
+      <thead>
+        <tr>
+          <th data-i18n="reg.inputStrasse_label">Straße</th>
+          <th class="hr-col-anzahl"><span data-i18n="reg.inputAnzahl_label">Anzahl Stände</span></th>
+          <th data-i18n="reg.inputAngebot_label">Angebot</th>
+        </tr>
+      </thead>
+      <tbody id="tableContent"></tbody>
+    </table>
+    <p id="tableEmpty" class="hr-empty" hidden data-i18n="karte.keine_staende">Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!</p>
+  </div>
+
+  <footer class="hr-footer">
+  <small data-i18n="fusszeile"><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<!-- Rückweg zur Karte beim Lesen der Liste. Erscheint erst, wenn die Karte
+     aus dem Bild gescrollt ist (siehe setupBackToMap) — sonst schwebt er
+     sinnlos über der Karte selbst. -->
+<button type="button" id="backToMap" class="hr-backtomap" hidden
+        data-i18n="karte.zurueck_zur_karte">↑ Karte</button>
+
+<script>
+  HR.ready.then(({ config, client }) => {
+    initHeimatRadar(client, {
+      mode: 'screen',
+      initialCoords: config.initial_coords,
+      initialZoom: config.initial_zoom,
+      eventPlz: config.event_plz,
+      eventCity: config.event_ort,
+      eventCountry: config.event_land,
+      clustering: config.enable_clustering,
+      clusterRadius: config.cluster_radius,
+      clusterMaxZoom: config.cluster_max_zoom,
+    })
+  })
+</script>
+
+</body>
+</html>

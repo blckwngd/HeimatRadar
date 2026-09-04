@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n="login.titel">Zum Bearbeiten anmelden</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n="login.titel">Zum Bearbeiten anmelden</h2>
+
+  <form action="#" id="loginForm" novalidate method="POST" class="hr-form">
+    <fieldset>
+      <label for="username" data-i18n="login.inputUsername_label">E-Mail</label>
+      <input type="email" id="username" autocomplete="email" maxlength="60" required
+             placeholder="deine@email.de"
+             data-i18n="login.inputUsername_platzhalter" data-i18n-attr="placeholder">
+    </fieldset>
+
+    <fieldset>
+      <label for="password" data-i18n="login.inputPassword_label">Passwort</label>
+      <input type="password" id="password" autocomplete="current-password" maxlength="60" required
+             placeholder="*******"
+             data-i18n="login.inputPassword_platzhalter" data-i18n-attr="placeholder">
+    </fieldset>
+
+    <p id="loginError" class="hr-error" role="alert" hidden></p>
+
+    <button type="submit" id="btnSubmit" data-i18n="login.btnLogin">Einloggen</button>
+  </form>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  HR.ready.then(({ client }) => {
+    const form = document.getElementById('loginForm')
+    const btn = document.getElementById('btnSubmit')
+    const err = document.getElementById('loginError')
+
+    const fail = (key, fallback) => {
+      err.textContent = HR_I18N.t(key, fallback)
+      err.hidden = false
+      btn.ariaBusy = false
+    }
+
+    const doLogin = (email, password) =>
+      client.ajna.login(email, password).then(() => { window.location.href = 'registrierung.html' })
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      err.hidden = true
+      if (!form.checkValidity()) return fail('reg.fehler_ungueltig', 'Bitte prüfe deine Eingaben.')
+      btn.ariaBusy = true
+      doLogin(document.getElementById('username').value, document.getElementById('password').value)
+        .catch(() => fail('login.msgLoginFailed', 'Login fehlgeschlagen.'))
+    })
+
+    // Magic-Link aus der Bestätigungsmail: ?email=…&key=…
+    const p = new URLSearchParams(window.location.search)
+    const email = p.get('email'), key = p.get('key')
+    if (email && key) {
+      btn.ariaBusy = true
+      doLogin(email, key).catch(() => fail('login.msgLoginFailed', 'Login fehlgeschlagen.'))
+    }
+  })
+</script>
+
+</body>
+</html>
