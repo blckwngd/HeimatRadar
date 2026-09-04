@@ -202,13 +202,29 @@ function appearanceFor(rec) {
   }
 }
 
+/**
+ * JSON mit sortierten Schlüsseln — zum Vergleichen. PocketBase liefert ein
+ * JSON-Feld mit ALPHABETISCH sortierten Schlüsseln zurück; `appearanceFor`
+ * baut es in Schreibreihenfolge (emoji, color, label). Ein naives
+ * JSON.stringify-Paar war deshalb NIE gleich: Der Agent schrieb die
+ * Darstellung, bekam sein eigenes Update-Event, schrieb erneut — 342.000
+ * Schreibvorgänge in einer halben Stunde, gefunden beim Test gegen eine
+ * Ajna-Instanz mit vorhandenem `appearance`-Feld (auf der eigenen Instanz
+ * fehlte das Feld zuvor, da fiel es nicht auf).
+ */
+function canon(o) {
+  if (!o || typeof o !== 'object') return JSON.stringify(o)
+  if (Array.isArray(o)) return '[' + o.map(canon).join(',') + ']'
+  return '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}'
+}
+
 /** Darstellung setzen, aber nur wenn sie sich wirklich ändert. */
 async function ensureAppearance(rec) {
   const soll = appearanceFor(rec)
   const ist = (rec.appearance && typeof rec.appearance === 'object') ? rec.appearance : null
-  // Genauer Vergleich: sonst schriebe jeder Tick erneut und löste ein
-  // Update-Event aus, das wieder hier landet.
-  if (ist && JSON.stringify(ist) === JSON.stringify(soll)) return false
+  // Reihenfolge-unabhängiger Vergleich (siehe canon): sonst schriebe jeder
+  // Tick erneut und löste ein Update-Event aus, das wieder hier landet.
+  if (ist && canon(ist) === canon(soll)) return false
   await ajna.updateObject(rec.id, { appearance: soll })
   log(`[look] ${rec.id} Darstellung gesetzt (${soll.emoji})`)
   return true
