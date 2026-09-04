@@ -9,6 +9,9 @@
 //     damit die Seiten ohne Build-Schritt auskommen.
 //   • …/inc/heimatradar/vendor/      — wortgleiche ESM-Kopien für den Browser
 //     (<script type="module">), derzeit i18n.js.
+//   • pocketbase/pb_hooks/            — Ajnas Server-Hooks für den Eigenbetrieb,
+//     wortgleich; HeimatRadars eigene Hooks (frontend.pb.js, config*.js)
+//     stehen daneben. Das Schema dazu: tools/snapshot-ajna-schema.mjs.
 //
 // Von Hand kopiert driften die beiden weg (real passiert: knapp 300 Zeilen in
 // zwei Monaten). Dieses Skript macht daraus einen reproduzierbaren Schritt und
@@ -80,7 +83,7 @@ function die(msg) { console.error(`\x1b[31m✗ ${msg}\x1b[0m`); process.exit(1) 
 function ajnaCommit() {
   try {
     const hash = execFileSync('git', ['-C', AJNA, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
-    const dirty = execFileSync('git', ['-C', AJNA, 'status', '--porcelain', '--', 'client/core'], { encoding: 'utf8' }).trim()
+    const dirty = execFileSync('git', ['-C', AJNA, 'status', '--porcelain', '--', 'client/core', 'pocketbase/pb_hooks'], { encoding: 'utf8' }).trim()
     return hash + (dirty ? ' (+ nicht eingecheckte Änderungen)' : '')
   } catch { return 'unbekannt' }
 }
@@ -172,6 +175,29 @@ for (const { file, dest } of BROWSER_ESM) {
   }
   const out = banner(file, commit, 'Wortgleiche ESM-Kopie für <script type="module">; Katalog aus ../lang/<code>.js (HeimatRadars eigener).') + text
   if (put(dest, out)) changed.push(path.relative(ROOT, dest).replace(/\\/g, '/'))
+}
+
+// 4) Ajnas Server-Hooks, wortgleich — für den Eigenbetrieb mit eigener
+//    PocketBase. Sie brauchen Ajnas Schema; das liefert nicht Ajnas
+//    Migrationskette (nicht aus dem Leeren abspielbar), sondern der Abzug aus
+//    tools/snapshot-ajna-schema.mjs. Beides zusammen nachziehen, wenn Ajna
+//    sich ändert. Dateien, die Ajna nicht mehr hat, bleiben hier liegen —
+//    darauf weist der Lauf hin, gelöscht wird nichts von selbst.
+const HOOKS_SRC = path.join(AJNA, 'pocketbase', 'pb_hooks')
+const HOOKS_DEST = path.join(ROOT, 'pocketbase', 'pb_hooks')
+const OWN_HOOKS = ['frontend.pb.js', 'config.js', 'config.example.js']
+if (!fs.existsSync(HOOKS_SRC)) die(`Ajna-Hooks nicht gefunden: ${HOOKS_SRC}`)
+const ajnaHooks = fs.readdirSync(HOOKS_SRC).filter(f => f.endsWith('.js'))
+for (const file of ajnaHooks) {
+  const text = fs.readFileSync(path.join(HOOKS_SRC, file), 'utf8')
+  const kopf = `// ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.\n`
+    + `// Quelle: Ajna pocketbase/pb_hooks/${file} @ ${commit}\n//\n`
+  if (put(path.join(HOOKS_DEST, file), kopf + text)) changed.push(`pocketbase/pb_hooks/${file}`)
+}
+for (const f of fs.readdirSync(HOOKS_DEST).filter(f => f.endsWith('.js'))) {
+  if (!ajnaHooks.includes(f) && !OWN_HOOKS.includes(f)) {
+    console.warn(`⚠ pocketbase/pb_hooks/${f} gibt es in Ajna nicht (mehr) — von Hand prüfen und ggf. löschen.`)
+  }
 }
 
 // ─── Bericht ───────────────────────────────────────────────────────────────

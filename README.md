@@ -196,14 +196,16 @@ sieht; `ajnaSprache('en')` schaltet um.
 
 ## Für Entwickler:innen: Ajna-Bibliothek aktualisieren
 
-HeimatRadar baut auf [Ajna](https://github.com/blckwngd/Ajna) auf und hält zwei
-Kopien von dessen Client-Bibliothek — beide **erzeugt, nicht gepflegt**:
+HeimatRadar baut auf [Ajna](https://github.com/blckwngd/Ajna) auf und hält
+Kopien von dessen Client-Bibliothek und Server-Hooks — alle **erzeugt, nicht
+gepflegt**:
 
 | Kopie | Wofür |
 |---|---|
 | `agents/vendor/ajna/` | ESM für den Node-Agenten, wortgleich zur Quelle |
 | `pocketbase/pb_public/inc/heimatradar/AjnaClient.js` | Browser-Port; nutzt das globale `PocketBase` aus `pocketbase.umd.js`, damit die Seiten ohne Build-Schritt auskommen |
 | `pocketbase/pb_public/inc/heimatradar/vendor/i18n.js` | Ajnas i18n-Modul, wortgleich (ESM für `<script type="module">`) |
+| `pocketbase/pb_hooks/*.js` (außer `frontend.pb.js`, `config*.js`) | Ajnas Server-Hooks für den Eigenbetrieb, wortgleich |
 
 Aktualisiert werden sie mit dem Ajna-Repo als Nachbarordner:
 
@@ -217,6 +219,19 @@ Jede erzeugte Datei nennt im Kopf den Ajna-Commit, aus dem sie stammt. Ändert
 Ajna eine der wenigen Stellen, die der Browser-Port anpassen muss, bricht das
 Skript mit einer Erklärung ab — statt still eine kaputte Datei zu schreiben.
 Änderungen gehören deshalb in die Ajna-Quelle, nicht in die Kopien.
+
+**Schema für den Eigenbetrieb:** Ajnas Migrationskette ist nicht aus dem Leeren
+abspielbar. Deshalb liegt in `pocketbase/pb_migrations/` ein **Abzug** des
+fertigen Ajna-Schemas als eine einzige Migration, erzeugt von einer laufenden
+Ajna-Instanz mit dem Zugang aus `agents/.env`:
+
+```bash
+node tools/snapshot-ajna-schema.mjs
+```
+
+Hooks und Abzug gehören zusammen nachgezogen, wenn Ajna sich ändert. Wer
+HeimatRadar gegen eine fremde Ajna-Instanz betreibt, braucht beides nicht —
+dann zählt nur `pocketbase_uri` in `config.js`.
 
 ---
 

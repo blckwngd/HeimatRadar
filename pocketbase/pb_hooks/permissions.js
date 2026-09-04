@@ -1,3 +1,6 @@
+// ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
+// Quelle: Ajna pocketbase/pb_hooks/permissions.js @ e1765af
+//
 /// <reference path="../pb_data/types.d.ts" />
 
 // =====================================================================
@@ -37,12 +40,24 @@ function transitiveGroupsOf(userId) {
   const queue  = []
 
   // Direkte Memberships
+  //
+  // FILTER-FALLE: `members ?= {:uid}` sieht richtig aus (»mindestens einer
+  // von«), findet in dieser PocketBase-Fassung aber NICHTS — gemessen, sowohl
+  // über die API als auch hier. Die Folge war still und schwerwiegend: Diese
+  // Funktion gab IMMER [] zurück, damit gewährte keine Gruppen-ACE je ein
+  // Recht und keine Untergruppe wurde aufgelöst. Aufgefallen ist es erst, als
+  // eine Prüfgruppe einen Auftrag abnehmen sollte.
+  //
+  // `~` (enthält) trifft, weil die IDs serialisiert durchsucht werden. Da alle
+  // PocketBase-IDs exakt 15 Zeichen haben, kann eine vollständige ID nicht
+  // Teilstring einer anderen sein — die Zusatzprüfung unten ist trotzdem drin,
+  // damit die Richtigkeit nicht an dieser Eigenschaft hängt.
   const direct = $app.findRecordsByFilter(
     "groups",
-    "members ?= {:uid}",
+    "members ~ {:uid}",
     "", 500, 0,
     { uid: userId }
-  )
+  ).filter(g => (g.get("members") || []).some(m => String(m) === String(userId)))
   for (const g of direct) {
     result.add(g.id)
     queue.push(g.id)
@@ -51,12 +66,13 @@ function transitiveGroupsOf(userId) {
   // Aufwärts in der subgroup-Hierarchie
   while (queue.length > 0) {
     const current = queue.shift()
+    // Gleiche Falle wie oben bei `members`.
     const parents = $app.findRecordsByFilter(
       "groups",
-      "subgroups ?= {:gid}",
+      "subgroups ~ {:gid}",
       "", 500, 0,
       { gid: current }
-    )
+    ).filter(g => (g.get("subgroups") || []).some(x => String(x) === String(current)))
     for (const p of parents) {
       if (!result.has(p.id)) {
         result.add(p.id)
@@ -98,6 +114,28 @@ function transitiveMembersOf(groupId) {
 // ACE-Auflösung
 // ----------------------------------------------------------------------
 
+// Goja-Bridge-Fallstrick: JSON-Felder (hier interact_actions) kommen je nach
+// Lesepfad als Byte-Array (Go-[]byte) oder als Einzel-Char-Strings zurück statt
+// als geparstes JS-Array. Echte Aktions-Arrays bestehen aus Mehrzeichen-Strings
+// ("talk"), die serialisierte Form aus Zahlen bzw. Einzelzeichen → erkennbar und
+// rekonstruierbar. (Gleiche Falle wie in applyOwnerDefaults.)
+function coerceStringArray(value) {
+  if (typeof value === "string") {
+    try { const p = JSON.parse(value); return Array.isArray(p) ? p : [] } catch { return [] }
+  }
+  if (!Array.isArray(value) || value.length === 0) return Array.isArray(value) ? value : []
+  const first = value[0]
+  if (typeof first === "number") {
+    // Bytes sind UTF-8, nicht Latin-1 — siehe utf8.js. Gruppennamen und
+    // Rechte-Listen dürfen Umlaute enthalten.
+    return require(`${__hooks}/utf8.js`).jsonArray(value)
+  }
+  if (typeof first === "string" && value.every(c => typeof c === "string" && c.length === 1) && value.join("").charAt(0) === "[") {
+    try { const p = JSON.parse(value.join("")); return Array.isArray(p) ? p : [] } catch { return [] }
+  }
+  return value   // bereits ein echtes String-Array
+}
+
 /** Aggregiert alle ACEs eines Objekts, deren subject-Key in subjectKeys liegt. */
 function aggregateAces(objectId, subjectKeys) {
   const aces = $app.findRecordsByFilter(
@@ -115,8 +153,8 @@ function aggregateAces(objectId, subjectKeys) {
     const key  = IMPLICIT_AUDIENCES.has(type) ? `${type}:` : `${type}:${subj}`
     if (!subjectKeys.has(key)) continue
 
-    for (const r of (ace.get("rights") || []))           rights.add(r)
-    for (const a of (ace.get("interact_actions") || [])) interact.add(a)
+    for (const r of (ace.get("rights") || []))                    rights.add(r)
+    for (const a of coerceStringArray(ace.get("interact_actions"))) interact.add(a)
   }
 
   return {
@@ -168,6 +206,10 @@ function resolveExplicit(userId, objectRecord) {
 /** Hilfsfunktion: prüft, ob ein Action-Key durch das effective-set abgedeckt ist. */
 function canInteract(effective, action) {
   const allowed = effective.interact_actions || []
+  // "examine" ist reines Inspizieren (gibt nur die Beschreibung aus, kein
+  // State-Effekt) — für JEDES sichtbare Objekt erlaubt, ohne dass jede Quelle
+  // (AIS, POI, …) es explizit in ihre ACE schreiben muss.
+  if (action === "examine" && (effective.rights || []).indexOf("view") !== -1) return true
   return allowed.indexOf("*") !== -1 || allowed.indexOf(action) !== -1
 }
 
@@ -295,12 +337,13 @@ function recomputeForGroup(groupId) {
   const queue     = [groupId]
   while (queue.length > 0) {
     const current = queue.shift()
+    // Gleiche Filter-Falle wie in transitiveGroupsOf — siehe dort.
     const parents = $app.findRecordsByFilter(
       "groups",
-      "subgroups ?= {:gid}",
+      "subgroups ~ {:gid}",
       "", 500, 0,
       { gid: current }
-    )
+    ).filter(g => (g.get("subgroups") || []).some(x => String(x) === String(current)))
     for (const p of parents) {
       if (!ancestors.has(p.id)) {
         ancestors.add(p.id)
@@ -355,8 +398,9 @@ function applyOwnerDefaults(ownerId, objectId) {
   if (Array.isArray(defaults) && defaults.length > 0 && typeof defaults[0] !== "object") {
     let raw
     try {
+      // Byte-Fassung ist UTF-8 (siehe utf8.js) — nicht Zeichen für Zeichen lesen.
       raw = typeof defaults[0] === "number"
-        ? String.fromCharCode.apply(null, defaults)
+        ? require(`${__hooks}/utf8.js`).utf8ToString(defaults)
         : defaults.join("")
       defaults = JSON.parse(raw)
       console.log(`[applyOwnerDefaults] re-parsed JSON-field from byte-array (${raw.length} chars)`)

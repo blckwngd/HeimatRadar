@@ -266,7 +266,7 @@ async function main() {
     const missing = await checkSchema(pbUrl, token)
     if (missing.length) {
       failLine(`Collections fehlen: ${missing.join(', ')} — das ist keine Instanz mit Ajna-Schema.`)
-      hint('PocketBase einmal starten, damit pb_migrations/1700000000_init_schema.js läuft.')
+      hint('PocketBase einmal starten — der Schema-Abzug in pb_migrations/ läuft beim ersten Start (tools/snapshot-ajna-schema.mjs).')
     } else ok('Ajna-Schema vorhanden (objects, object_permissions, users)')
   }
 
