@@ -30,6 +30,7 @@ import { execFileSync } from 'node:child_process'
 import readline from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import nodemailer from 'nodemailer'
+import { leseHeimatRadarSchalter, leseSignupEinstellungen, setzeEinstellung, signupAbgleich } from './signup-abgleich.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ENV_PATH = resolve(__dirname, '.env')
@@ -184,6 +185,32 @@ async function checkSchema(url, token) {
   return missing
 }
 
+/**
+ * Anmelde-Schalter abgleichen: Was das Formular anbietet (config.js), muss der
+ * Server annehmen (Ajna settings signup.*), sonst füllen Leute vergeblich aus.
+ * Bei Abweichung zeigt das Setup den Weg — und bietet an, die Instanz-
+ * Einstellung zu setzen. Die gilt für die GANZE Instanz (alle Anwendungen
+ * darauf), deshalb nur auf Nachfrage und mit Vorgabe „nein".
+ */
+async function checkSignup(url, token, cfgText) {
+  let einst
+  try { einst = await leseSignupEinstellungen(url, token) }
+  catch (err) { warnLine(`Ajna-Einstellungen signup.* nicht lesbar: ${err?.message || err}`); return }
+  const a = signupAbgleich(cfgText ? leseHeimatRadarSchalter(cfgText) : {}, einst)
+  infoLine(a.zusammenfassung)
+  for (const h of a.hinweise) hint(h)
+  if (!a.warnungen.length) { ok('Anmelde-Schalter von config.js und Ajna passen zusammen'); return }
+  for (const w of a.warnungen) warnLine(w)
+  hint('Die Einstellung gilt für die ganze Ajna-Instanz, nicht nur für HeimatRadar. '
+    + 'Teilt sich die Instanz mit anderen Anwendungen, lieber config.js anpassen.')
+  for (const [key, soll] of a.korrekturen) {
+    if (!(await confirm(`${key} auf der Instanz jetzt auf ${soll} setzen?`, false))) continue
+    const r = await setzeEinstellung(url, token, key, soll)
+    if (r.ok) ok(`${key} = ${soll} gesetzt (wirkt sofort, kein Neustart nötig)`)
+    else failLine(`${key} setzen fehlgeschlagen: ${r.why}`)
+  }
+}
+
 async function checkGeocoding(key, address) {
   const u = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${encodeURIComponent(key)}`
   const r = await req(u, {}, 10000)
@@ -267,7 +294,10 @@ async function main() {
     if (missing.length) {
       failLine(`Collections fehlen: ${missing.join(', ')} — das ist keine Instanz mit Ajna-Schema.`)
       hint('PocketBase einmal starten — der Schema-Abzug in pb_migrations/ läuft beim ersten Start (tools/snapshot-ajna-schema.mjs).')
-    } else ok('Ajna-Schema vorhanden (objects, object_permissions, users)')
+    } else {
+      ok('Ajna-Schema vorhanden (objects, object_permissions, users)')
+      await checkSignup(pbUrl, token, cfgText)
+    }
   }
 
   // ── 3/6 Admin-Token ───────────────────────────────────────────────────

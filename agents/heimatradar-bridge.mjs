@@ -29,6 +29,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
+import { leseHeimatRadarSchalter, leseSignupEinstellungen, signupAbgleich } from './signup-abgleich.mjs'
 
 if (typeof globalThis.EventSource !== 'function') globalThis.EventSource = EventSource
 
@@ -416,11 +417,34 @@ async function bootSweep() {
   }
 }
 
+// ── Anmelde-Schalter abgleichen (config.js ↔ Ajna settings) ─────────────────
+// Was das Formular anbietet (config.js) und was der Server annimmt (Ajnas
+// settings signup.*) sind zwei Stellen. Eine Abweichung fiele sonst erst auf,
+// wenn eine Person das Formular vergeblich ausgefüllt hat — deshalb beim
+// Start melden. Nur melden: Die Einstellung gehört der Instanz, nicht uns
+// (setzen kann sie `npm run setup` auf Nachfrage). Siehe signup-abgleich.mjs.
+async function meldeSignupAbgleich() {
+  const cfgPath = resolve(__dirname, '..', 'pocketbase', 'pb_hooks', 'config.js')
+  if (!existsSync(cfgPath)) { log('[cfg] pb_hooks/config.js nicht gefunden — Abgleich der Anmelde-Schalter übersprungen'); return }
+  try {
+    const hrCfg = leseHeimatRadarSchalter(readFileSync(cfgPath, 'utf8'))
+    const einst = await leseSignupEinstellungen(cfg.pbUrl, ajna.pb.authStore.token)
+    const a = signupAbgleich(hrCfg, einst)
+    log(`[cfg] ${a.zusammenfassung}`)
+    for (const h of a.hinweise) log(`[cfg] ${h}`)
+    for (const w of a.warnungen) console.warn(`⚠ ${w}`)
+  } catch (err) {
+    log(`[cfg] Abgleich der Anmelde-Schalter nicht möglich: ${err?.message || err}`)
+  }
+}
+
 // ── Start ───────────────────────────────────────────────────────────────────
 async function main() {
   await ajna.pb.collection('_superusers').authWithPassword(cfg.suEmail, cfg.suPass)
   log(`[pb] eingeloggt als Superuser ${cfg.suEmail} @ ${cfg.pbUrl}`)
   log(`[cfg] geocoding=${cfg.gmapsKey ? 'an' : 'AUS'}  smtp=${cfg.smtp.host ? 'an' : 'DRY-RUN'}  adminMail=${cfg.adminEmail || '—'}`)
+
+  await meldeSignupAbgleich()
 
   await ajna.refreshObjects()   // lädt Objekte + aktiviert das Realtime-Abo (Ajna)
   await bootSweep()

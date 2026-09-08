@@ -140,7 +140,9 @@
 
     // Anmeldung ohne Login abgeschaltet (config.allowAnonymousEntries)? Dann
     // bleibt das Formular für Nicht-Eingeloggte zu. Serverseitig setzt Ajna
-    // dasselbe künftig über die Instanz-Einstellung `signup.guests` durch.
+    // dasselbe über die Instanz-Einstellung `signup.guests` durch (403
+    // guest_signup_disabled) — beides muss zusammenpassen, der Agent meldet
+    // Abweichungen beim Start (agents/signup-abgleich.mjs).
     if (!config.allowAnonymousEntries && !client.isLoggedIn()) {
       for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
       fail('Anmeldungen ohne Login sind derzeit nicht möglich.')

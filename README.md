@@ -67,6 +67,15 @@ Wichtige Werte in `config.js`:
 
 > Nach Änderungen an `config.js` PocketBase einmal neu starten.
 
+Die ersten beiden Schalter bestimmen nur, was das **Formular** anbietet. Was der
+**Server** annimmt, entscheidet die Ajna-Instanz in ihrer Collection `settings`
+(Schlüssel `signup.guests` und `signup.require_email`, Vorgabe jeweils `true`).
+Wer die Adresse optional machen will, braucht also beides: `require_email: false`
+in `config.js` **und** auf der Instanz einen `settings`-Datensatz mit
+`key = signup.require_email`, `value = false` (Verwaltung → Collections →
+settings). Der Agent meldet beim Start, wenn beides nicht zusammenpasst;
+`npm run setup` bietet an, die Instanz-Einstellung zu setzen.
+
 ### 4. Agent einrichten (Geocodierung + Mails)
 Der Agent ist ein kleiner Dienst, der neue Einträge geocodiert, die Organisator:innen
 benachrichtigt und freigegebene Stände öffentlich schaltet.
