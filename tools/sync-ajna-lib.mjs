@@ -102,7 +102,12 @@ function localImports(text) {
 /** Schreibt nur, wenn sich etwas ändert. @returns {boolean} geändert? */
 function put(dest, content) {
   const old = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null
-  if (old === content) return false
+  // Zeilenenden egal: Git (autocrlf) checkt je nach Rechner CRLF aus, erzeugt wird LF.
+  if (old !== null && old.replace(/
+/g, "
+") === content.replace(/
+/g, "
+")) return false
   if (!CHECK) {
     fs.mkdirSync(path.dirname(dest), { recursive: true })
     fs.writeFileSync(dest, content)

@@ -179,7 +179,12 @@ const cfg = readHookConfig()
 const changed = []
 const put = (dest, content) => {
   const old = existsSync(dest) ? readFileSync(dest, 'utf8') : null
-  if (old === content) return false
+  // Zeilenenden egal: Git (autocrlf) checkt je nach Rechner CRLF aus, erzeugt wird LF.
+  if (old !== null && old.replace(/
+/g, "
+") === content.replace(/
+/g, "
+")) return false
   if (!CHECK) { mkdirSync(dirname(dest), { recursive: true }); writeFileSync(dest, content) }
   return true
 }
