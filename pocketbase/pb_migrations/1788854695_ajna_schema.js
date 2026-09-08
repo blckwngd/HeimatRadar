@@ -234,7 +234,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_users_username` ON `users` (`username` COLLATE NOCASE) WHERE `username` != ''"
       ],
       "created": "2026-02-18 10:51:21.513Z",
-      "updated": "2026-09-08 06:48:17.316Z",
+      "updated": "2026-09-08 07:03:22.622Z",
       "system": false,
       "authRule": "",
       "manageRule": null,
@@ -1556,6 +1556,30 @@ migrate((app) => {
       "system": false
     }
   ]
+
+  // BESTEHENDE INSTALLATION: Indizes vorhandener Collections BEHALTEN und nur
+  // ergänzen. PocketBase weigert sich, einen vorhandenen Unique-Index auf einem
+  // Systemfeld zu entfernen — Datenbanken der HeimatRadar-Vorgängerversion
+  // tragen z. B. einen auf `users.id`. Ein Abzug, der die Liste ersetzt, ließe
+  // die Migration scheitern, und PocketBase startete nicht mehr (gemessen).
+  // Gleicher Name → neue Definition gewinnt; alles andere bleibt stehen.
+  const indexName = (sql) => (String(sql).match(/INDEX\s+`?([^`\s]+)`?/i) || [])[1] || String(sql)
+  for (let k = 0; k < collections.length; k++) {
+    const c = collections[k]
+    let vorhanden = null
+    try { vorhanden = app.findCollectionByNameOrId(c.id) } catch (err) {
+      try { vorhanden = app.findCollectionByNameOrId(c.name) } catch (e2) { vorhanden = null }
+    }
+    if (!vorhanden) continue
+    const neu = c.indexes || []
+    const neuNamen = {}
+    for (let i = 0; i < neu.length; i++) neuNamen[indexName(neu[i])] = true
+    const behalten = []
+    const alt = vorhanden.indexes || []
+    for (let i = 0; i < alt.length; i++) if (!neuNamen[indexName(alt[i])]) behalten.push(alt[i])
+    c.indexes = behalten.concat(neu)
+  }
+
   app.importCollections(collections, false)
 }, (app) => {
   // kein automatisches Down — ein Schema-Drop wäre destruktiv.
