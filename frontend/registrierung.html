@@ -27,9 +27,10 @@
 
     <fieldset>
       <label for="email" data-i18n>Email</label>
-      <!-- Pflicht oder nicht entscheidet config.require_email (boot: Vorgabe
-           Pflicht). Ein Gast ohne Adresse kann seinen Eintrag nur auf diesem
-           Gerät bearbeiten und bekommt keine Mail — siehe registriert.html. -->
+      <!-- Pflicht oder nicht entscheidet die Ajna-Instanz (Einstellung
+           signup.require_email, gelesen über public_settings; Vorgabe Pflicht).
+           Ein Gast ohne Adresse kann seinen Eintrag nur auf diesem Gerät
+           bearbeiten und bekommt keine Mail — siehe registriert.html. -->
       <input type="email" id="email" autocomplete="email" maxlength="50" required
              aria-describedby="hint-email" onchange="checkInputValidity(this)">
       <small id="hint-email" data-i18n>(wird nicht veröffentlicht) An diese Adresse senden wir die Bestätigung und eine Mail, mit der du ein Passwort für spätere Änderungen vergibst.</small>
@@ -138,21 +139,26 @@
       err.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
 
-    // Anmeldung ohne Login abgeschaltet (config.allowAnonymousEntries)? Dann
-    // bleibt das Formular für Nicht-Eingeloggte zu. Serverseitig setzt Ajna
-    // dasselbe über die Instanz-Einstellung `signup.guests` durch (403
-    // guest_signup_disabled) — beides muss zusammenpassen, der Agent meldet
-    // Abweichungen beim Start (agents/signup-abgleich.mjs).
-    if (!config.allowAnonymousEntries && !client.isLoggedIn()) {
-      for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
-      fail('Anmeldungen ohne Login sind derzeit nicht möglich.')
-    }
-    // E-Mail optional? Nur sinnvoll, wenn die Ajna-Instanz Gäste ohne Adresse
-    // zulässt (settings signup.require_email = false) — sonst lehnt sie ab.
-    if (config.require_email === false) {
-      document.getElementById('email').required = false
-      document.getElementById('hint-email-optional').hidden = false
-    }
+    // Anmelderegel der Instanz — EINE Stelle: Ajnas Einstellungen signup.guests
+    // und signup.require_email, öffentlich lesbar über die View public_settings
+    // (HeimatRadar hält keine eigene Kopie mehr in config.js). Nimmt die
+    // Instanz keine Gäste an, bleibt das Formular für Nicht-Eingeloggte zu;
+    // die Adresse ist Pflicht oder optional, wie die Instanz es verlangt.
+    // Bis die Auskunft da ist (oder wenn sie ausfällt), gilt das strengere
+    // Ende: Adresse Pflicht — der Server sagt im Zweifel ohnehin 403.
+    ;(async () => {
+      let regel = { guests: true, requireEmail: true }
+      try { regel = await client.ajna.signupPolicy() }
+      catch (e) { console.warn('[registrierung] Anmelderegel der Instanz nicht lesbar: ' + (e && e.message || e)) }
+      if (!regel.guests && !client.isLoggedIn()) {
+        for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
+        fail('Anmeldungen ohne Login sind derzeit nicht möglich.')
+      }
+      if (!regel.requireEmail) {
+        document.getElementById('email').required = false
+        document.getElementById('hint-email-optional').hidden = false
+      }
+    })()
 
     // Der Name der Person liegt in app_data.heimatradar.name — users.name ist
     // bei Ajna eindeutig und trägt nur einen erzeugten Handle (gast-…).

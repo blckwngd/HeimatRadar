@@ -1,14 +1,14 @@
 /// <reference path="../pb_data/types.d.ts" />
 //
 // ERZEUGT von tools/snapshot-ajna-schema.mjs — NICHT von Hand ändern.
-// Quelle: Ajna-Instanz http://127.0.0.1:8099, Abzug vom 2026-09-08, Ajna-Repo @ d8d107c
+// Quelle: Ajna-Instanz http://127.0.0.1:8097, Abzug vom 2026-09-08, Ajna-Repo @ 517f205
 //
 // Ajnas Schema in einem Schritt, für den Eigenbetrieb von HeimatRadar. Macht
 // eine FRISCHE Instanz aus dem Leeren lauffähig; auf einer bestehenden ergänzt
 // es fehlende Collections und Felder (importCollections mit
 // deleteMissing = false — Datensätze bleiben unberührt).
 //
-// Collections: agent_manifests, agent_settings, effective_permissions, groups, object_permissions, objects, players, quest_confirmations, quest_proofs, settings, users
+// Collections: agent_manifests, agent_settings, effective_permissions, groups, object_permissions, objects, players, public_settings, quest_confirmations, quest_proofs, settings, users
 //
 // Neu abziehen, wenn Ajna sein Schema ändert: node tools/snapshot-ajna-schema.mjs
 
@@ -234,7 +234,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_users_username` ON `users` (`username` COLLATE NOCASE) WHERE `username` != ''"
       ],
       "created": "2026-02-18 10:51:21.513Z",
-      "updated": "2026-09-08 07:03:22.622Z",
+      "updated": "2026-09-08 12:25:26.891Z",
       "system": false,
       "authRule": "",
       "manageRule": null,
@@ -1326,13 +1326,22 @@ migrate((app) => {
           "presentable": false,
           "system": false,
           "type": "autodate"
+        },
+        {
+          "hidden": false,
+          "id": "bool_settings_public",
+          "name": "public",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "bool"
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX `idx_settings_key` ON `settings` (`key`)"
       ],
       "created": "2026-08-26 07:37:44.503Z",
-      "updated": "2026-08-26 07:37:44.503Z",
+      "updated": "2026-09-08 14:59:24.658Z",
       "system": false
     },
     {
@@ -1554,6 +1563,71 @@ migrate((app) => {
       "created": "2026-09-01 18:56:43.099Z",
       "updated": "2026-09-01 18:56:43.099Z",
       "system": false
+    },
+    {
+      "id": "pbc_2460282052",
+      "listRule": "",
+      "viewRule": "",
+      "createRule": null,
+      "updateRule": null,
+      "deleteRule": null,
+      "name": "public_settings",
+      "type": "view",
+      "fields": [
+        {
+          "autogeneratePattern": "",
+          "hidden": false,
+          "id": "text3208210256",
+          "max": 0,
+          "min": 0,
+          "name": "id",
+          "pattern": "^[a-z0-9]+$",
+          "presentable": false,
+          "primaryKey": true,
+          "required": true,
+          "system": true,
+          "type": "text"
+        },
+        {
+          "autogeneratePattern": "",
+          "hidden": false,
+          "id": "_clone_92CW",
+          "max": 120,
+          "min": 0,
+          "name": "key",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "presentable": false,
+          "primaryKey": false,
+          "required": true,
+          "system": false,
+          "type": "text"
+        },
+        {
+          "hidden": false,
+          "id": "_clone_3CLK",
+          "maxSize": 20000,
+          "name": "value",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "json"
+        },
+        {
+          "hidden": false,
+          "id": "_clone_jmcK",
+          "name": "updated",
+          "onCreate": true,
+          "onUpdate": true,
+          "presentable": false,
+          "system": false,
+          "type": "autodate"
+        }
+      ],
+      "indexes": [],
+      "created": "2026-09-08 14:59:24.672Z",
+      "updated": "2026-09-08 14:59:24.672Z",
+      "system": false,
+      "viewQuery": "SELECT id, key, value, updated FROM settings WHERE public = 1"
     }
   ]
 

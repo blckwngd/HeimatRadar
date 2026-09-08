@@ -59,22 +59,23 @@ copy config.example.js config.js      # Linux/macOS:  cp config.example.js confi
 Wichtige Werte in `config.js`:
 - `event_plz`, `event_ort`, `event_land` – Ort der Veranstaltung
 - `initial_coords`, `initial_zoom` – Startausschnitt der Karte
-- `allowAnonymousEntries` – dürfen Stände ohne Login angemeldet werden? (`true`/`false`)
-- `require_email` – ist die E-Mail-Adresse bei der Anmeldung Pflicht? (`true`/`false`; ohne
-  Adresse ist ein Eintrag nur auf dem Gerät der Anmeldung bearbeitbar)
 - `requireEntryValidation` – müssen Einträge erst freigegeben werden, bevor sie
   öffentlich erscheinen? (`true`/`false`)
 
 > Nach Änderungen an `config.js` PocketBase einmal neu starten.
 
-Die ersten beiden Schalter bestimmen nur, was das **Formular** anbietet. Was der
-**Server** annimmt, entscheidet die Ajna-Instanz in ihrer Collection `settings`
-(Schlüssel `signup.guests` und `signup.require_email`, Vorgabe jeweils `true`).
-Wer die Adresse optional machen will, braucht also beides: `require_email: false`
-in `config.js` **und** auf der Instanz einen `settings`-Datensatz mit
-`key = signup.require_email`, `value = false` (Verwaltung → Collections →
-settings). Der Agent meldet beim Start, wenn beides nicht zusammenpasst;
-`npm run setup` bietet an, die Instanz-Einstellung zu setzen.
+**Anmeldung ohne Login und E-Mail-Pflicht** stehen nicht in `config.js`, sondern
+an einer Stelle: in den Einstellungen der Ajna-Instanz (Verwaltung → Collections
+→ `settings`). Zwei Datensätze, beide öffentlich lesbar (`public` angehakt), das
+Formular liest sie beim Aufruf:
+
+| Schlüssel | Vorgabe | Wirkung |
+|---|---|---|
+| `signup.guests` | `true` | Stände dürfen ohne Login angemeldet werden |
+| `signup.require_email` | `true` | E-Mail-Adresse ist Pflicht; bei `false` optional (ohne Adresse ist ein Eintrag nur auf dem Gerät der Anmeldung bearbeitbar) |
+
+Die Datensätze legt die Migration an; fehlen sie, gelten die Vorgaben. Der
+Agent zeigt die geltende Regel beim Start, `npm run setup` in Schritt 2.
 
 ### 4. Agent einrichten (Geocodierung + Mails)
 Der Agent ist ein kleiner Dienst, der neue Einträge geocodiert, die Organisator:innen
@@ -152,8 +153,9 @@ Der alte Stand bleibt als Tag `legacy-ssr-2026-06` erreichbar.
    bleiben unangetastet, es geht nichts verloren.
 4. Agent einrichten und starten (Schritt 4 oben). Google-Key, Empfänger der
    Benachrichtigung und SMTP gehören jetzt in `agents/.env`; die alten
-   `config.js`-Schlüssel `google_maps_api_key`, `admin_token` und `mail_*`
-   werden nicht mehr gelesen.
+   `config.js`-Schlüssel `google_maps_api_key`, `admin_token`, `mail_*`,
+   `allowAnonymousEntries` und `require_email` werden nicht mehr gelesen (die
+   letzten beiden sind jetzt Einstellungen der Instanz, siehe „Konfiguration").
 5. Alte Stände übernehmen:
    ```bash
    node tools/migrate-legacy.mjs            # Probelauf: zeigt, was passieren würde

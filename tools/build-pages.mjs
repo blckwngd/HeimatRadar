@@ -46,7 +46,7 @@ const die = (msg) => { console.error(`\x1b[31m✗ ${msg}\x1b[0m`); process.exit(
 const PUBLIC_CONFIG_KEYS = [
   'pocketbase_uri', 'languages', 'initial_page', 'initial_coords', 'initial_zoom',
   'event_plz', 'event_ort', 'event_land', 'enable_entry_edit', 'enable_clustering',
-  'cluster_radius', 'cluster_max_zoom', 'allowAnonymousEntries', 'requireEntryValidation', 'require_email',
+  'cluster_radius', 'cluster_max_zoom', 'requireEntryValidation',
 ]
 
 /**

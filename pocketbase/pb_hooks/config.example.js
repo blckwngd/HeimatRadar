@@ -8,26 +8,12 @@
 // in späteren Phasen dazu (Geocoding/Mail laufen über den Agent).
 
 module.exports = {
-  /**
-   * Dürfen nicht-eingeloggte Besucher Stände anmelden?
-   * Bestimmt, was das Formular anbietet. Ob der SERVER Konten ohne Login
-   * annimmt, entscheidet die Ajna-Instanz (Collection `settings`, Schlüssel
-   * `signup.guests`, Vorgabe true). Agent und `npm run setup` melden, wenn
-   * beides nicht zusammenpasst.
-   */
-  allowAnonymousEntries: true,
-
-  /**
-   * Muss bei der Anmeldung eine E-Mail-Adresse angegeben werden?
-   *   true  → Pflichtfeld (Bestätigungsmail, Passwort-Mail, Bearbeiten-Link)
-   *   false → optional; ohne Adresse ist der Eintrag nur auf dem Gerät der
-   *           Anmeldung bearbeitbar. Wirkt nur, wenn auch die Ajna-Instanz
-   *           Gäste ohne Adresse zulässt: `settings`-Datensatz mit
-   *           key = signup.require_email, value = false (Vorgabe true) —
-   *           sonst weist der Server ab (403 guest_email_required).
-   *           `npm run setup` prüft das und bietet an, es zu setzen.
-   */
-  require_email: true,
+  // Ob Stände ohne Login angemeldet werden dürfen und ob dabei eine E-Mail-
+  // Adresse Pflicht ist, steht NICHT hier, sondern an EINER Stelle: in den
+  // Einstellungen der Ajna-Instanz (Collection `settings`, Schlüssel
+  // `signup.guests` und `signup.require_email`, beide öffentlich lesbar).
+  // Das Formular liest sie beim Aufruf. Ändern: Verwaltung → Collections →
+  // settings. Siehe README, Abschnitt „Konfiguration".
 
   /**
    * Müssen neue Einträge erst durch eine:n Admin verifiziert werden,

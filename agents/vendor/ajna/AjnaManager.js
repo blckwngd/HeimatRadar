@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaManager.js @ d8d107c
+// Quelle: Ajna client/core/AjnaManager.js @ 517f205
 //
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
@@ -910,6 +910,20 @@ export class AjnaManager {
 
   async listIncomingInvitations() { return this.defaultClient.listIncomingInvitations() }
   async listOutgoingInvitations() { return this.defaultClient.listOutgoingInvitations() }
+
+  // ===================================================================
+  //  Öffentliche Einstellungen — Default-Client (oder ein bestimmter Server)
+  // ===================================================================
+
+  async publicSettings({ serverId } = {}) {
+    const c = serverId ? this.clients.get(serverId) : this.defaultClient
+    return c ? c.publicSettings() : {}
+  }
+
+  async signupPolicy({ serverId } = {}) {
+    const c = serverId ? this.clients.get(serverId) : this.defaultClient
+    return c ? c.signupPolicy() : { guests: true, requireEmail: true }
+  }
 
   // ===================================================================
   //  Users / Defaults — Default-Client

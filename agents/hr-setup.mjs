@@ -30,7 +30,6 @@ import { execFileSync } from 'node:child_process'
 import readline from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import nodemailer from 'nodemailer'
-import { leseHeimatRadarSchalter, leseSignupEinstellungen, setzeEinstellung, signupAbgleich } from './signup-abgleich.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ENV_PATH = resolve(__dirname, '.env')
@@ -186,29 +185,23 @@ async function checkSchema(url, token) {
 }
 
 /**
- * Anmelde-Schalter abgleichen: Was das Formular anbietet (config.js), muss der
- * Server annehmen (Ajna settings signup.*), sonst füllen Leute vergeblich aus.
- * Bei Abweichung zeigt das Setup den Weg — und bietet an, die Instanz-
- * Einstellung zu setzen. Die gilt für die GANZE Instanz (alle Anwendungen
- * darauf), deshalb nur auf Nachfrage und mit Vorgabe „nein".
+ * Anmelderegel der Instanz zeigen. Sie steht NUR dort (settings signup.*,
+ * öffentlich über die View public_settings) — das Formular liest sie selbst,
+ * HeimatRadar hält keine Kopie. Hier nur, damit die Betreiber:in sieht, womit
+ * die Seite arbeitet, und wo sie es ändert.
  */
-async function checkSignup(url, token, cfgText) {
-  let einst
-  try { einst = await leseSignupEinstellungen(url, token) }
-  catch (err) { warnLine(`Ajna-Einstellungen signup.* nicht lesbar: ${err?.message || err}`); return }
-  const a = signupAbgleich(cfgText ? leseHeimatRadarSchalter(cfgText) : {}, einst)
-  infoLine(a.zusammenfassung)
-  for (const h of a.hinweise) hint(h)
-  if (!a.warnungen.length) { ok('Anmelde-Schalter von config.js und Ajna passen zusammen'); return }
-  for (const w of a.warnungen) warnLine(w)
-  hint('Die Einstellung gilt für die ganze Ajna-Instanz, nicht nur für HeimatRadar. '
-    + 'Teilt sich die Instanz mit anderen Anwendungen, lieber config.js anpassen.')
-  for (const [key, soll] of a.korrekturen) {
-    if (!(await confirm(`${key} auf der Instanz jetzt auf ${soll} setzen?`, false))) continue
-    const r = await setzeEinstellung(url, token, key, soll)
-    if (r.ok) ok(`${key} = ${soll} gesetzt (wirkt sofort, kein Neustart nötig)`)
-    else failLine(`${key} setzen fehlgeschlagen: ${r.why}`)
+async function showSignupPolicy(url) {
+  const r = await req(`${url.replace(/\/$/, '')}/api/collections/public_settings/records?perPage=50`)
+  if (r.status !== 200) {
+    warnLine('public_settings nicht lesbar — fehlt der Instanz die Migration 1788200000 (settings.public)? '
+      + 'Das Formular nimmt dann Ajnas Vorgaben an: Anmeldung ohne Login an, E-Mail Pflicht.')
+    return
   }
+  const s = Object.fromEntries((r.body?.items || []).map(x => [x.key, x.value]))
+  const guests = s['signup.guests'] !== false, email = s['signup.require_email'] !== false
+  infoLine(`Anmeldung ohne Login: ${guests ? 'an' : 'AUS'} · E-Mail: ${email ? 'Pflicht' : 'optional'} (Instanz-Einstellung signup.*)`)
+  hint('Ändern: Verwaltung → Collections → settings → signup.guests / signup.require_email '
+    + '(public angehakt lassen, sonst sieht das Formular den Wert nicht).')
 }
 
 async function checkGeocoding(key, address) {
@@ -296,7 +289,7 @@ async function main() {
       hint('PocketBase einmal starten — der Schema-Abzug in pb_migrations/ läuft beim ersten Start (tools/snapshot-ajna-schema.mjs).')
     } else {
       ok('Ajna-Schema vorhanden (objects, object_permissions, users)')
-      await checkSignup(pbUrl, token, cfgText)
+      await showSignupPolicy(pbUrl)
     }
   }
 
