@@ -113,4 +113,11 @@ export const texte = {
   // ── Anmeldung ohne Server-Route ──
   "Anmeldungen ohne Login sind derzeit nicht möglich.": "Registrations without login are currently not possible.",
   "Zu viele Anmeldungen von diesem Anschluss. Bitte versuche es in einer Stunde noch einmal.": "Too many registrations from this connection. Please try again in an hour.",
+
+  // ── Gastkonten (E-Mail optional, Passwort-Mail) ──
+  "(wird nicht veröffentlicht) An diese Adresse senden wir die Bestätigung und eine Mail, mit der du ein Passwort für spätere Änderungen vergibst.": "(will not be published) We send the confirmation to this address, plus an e-mail that lets you set a password for later changes.",
+  "Ohne Adresse kannst du deinen Eintrag nur auf diesem Gerät bearbeiten und bekommst keine Bestätigung.": "Without an address you can only edit your entry on this device and will not receive a confirmation.",
+  "Bitte gib eine E-Mail-Adresse an.": "Please enter an e-mail address.",
+  "Falls die Adresse stimmt, bekommst du außerdem eine Mail, mit der du ein eigenes Passwort vergibst. Danach meldest du dich mit E-Mail und Passwort an; bis dahin gilt dieser Link.": "If the address is correct, you will also receive an e-mail that lets you set your own password. After that, sign in with e-mail and password; until then this link works.",
+  "Ohne E-Mail-Adresse gibt es keinen zweiten Schlüssel: Dieser Link ist der einzige Zugang zu deinem Eintrag. Speichere ihn dir — geht er verloren, kannst du den Eintrag nur noch über die Organisator:innen ändern.": "Without an e-mail address there is no second key: this link is the only way to your entry. Save it — if it is lost, only the organisers can change the entry for you.",
 }

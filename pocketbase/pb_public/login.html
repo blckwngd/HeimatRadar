@@ -107,12 +107,13 @@
         .catch(() => fail('Login fehlgeschlagen.'))
     })
 
-    // Magic-Link aus der Bestätigungsmail: ?email=…&key=…
+    // Magic-Link von registriert.html: ?email=…&key=… — oder ?user=…&key=…
+    // für Gäste ohne Adresse (Login-Kennung ist dann der Handle gast-…).
     const p = new URLSearchParams(window.location.search)
-    const email = p.get('email'), key = p.get('key')
-    if (email && key) {
+    const kennung = p.get('email') || p.get('user'), key = p.get('key')
+    if (kennung && key) {
       btn.ariaBusy = true
-      doLogin(email, key).catch(() => fail('Login fehlgeschlagen.'))
+      doLogin(kennung, key).catch(() => fail('Login fehlgeschlagen.'))
     }
   })
 </script>

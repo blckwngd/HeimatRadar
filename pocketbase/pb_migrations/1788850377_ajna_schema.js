@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 //
 // ERZEUGT von tools/snapshot-ajna-schema.mjs — NICHT von Hand ändern.
-// Quelle: Ajna-Instanz http://127.0.0.1:8099, Abzug vom 2026-09-04, Ajna-Repo @ e1765af
+// Quelle: Ajna-Instanz http://127.0.0.1:8099, Abzug vom 2026-09-08, Ajna-Repo @ d8d107c
 //
 // Ajnas Schema in einem Schritt, für den Eigenbetrieb von HeimatRadar. Macht
 // eine FRISCHE Instanz aus dem Leeren lauffähig; auf einer bestehenden ergänzt
@@ -72,7 +72,7 @@ migrate((app) => {
           "name": "email",
           "onlyDomains": null,
           "presentable": false,
-          "required": true,
+          "required": false,
           "system": true,
           "type": "email"
         },
@@ -216,6 +216,15 @@ migrate((app) => {
           "required": false,
           "system": false,
           "type": "number"
+        },
+        {
+          "hidden": false,
+          "id": "bool_users_guest",
+          "name": "guest",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "bool"
         }
       ],
       "indexes": [
@@ -225,7 +234,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_users_username` ON `users` (`username` COLLATE NOCASE) WHERE `username` != ''"
       ],
       "created": "2026-02-18 10:51:21.513Z",
-      "updated": "2026-08-21 18:03:21.042Z",
+      "updated": "2026-09-08 06:48:17.316Z",
       "system": false,
       "authRule": "",
       "manageRule": null,

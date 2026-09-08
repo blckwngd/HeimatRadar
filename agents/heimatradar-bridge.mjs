@@ -286,7 +286,8 @@ async function onFreigabe(evt) {
       const rest = await ajna.pb.collection('objects').getList(1, 1, { filter: `owner = "${ownerId}"` })
       if (rest.totalItems === 0) {
         const owner = await ajna.pb.collection('users').getOne(ownerId)
-        if (owner?.app_data?.heimatradar?.angelegt_von_hr === true) {
+        // Ajnas Gastkonten-Flag (users.guest) oder HeimatRadars ältere Markierung.
+        if (owner?.guest === true || owner?.app_data?.heimatradar?.angelegt_von_hr === true) {
           await ajna.pb.collection('users').delete(ownerId)
           log(`[freigabe] Wegwerf-Konto ${ownerId} gelöscht`)
         }

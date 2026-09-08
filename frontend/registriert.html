@@ -20,6 +20,11 @@
         <a id="editLink" href="#"></a></mark>
       <br>
       <small data-i18n>ACHTUNG: gib diesen Link aus Sicherheitsgründen niemals weiter!</small>
+      <!-- Genau einer der beiden Hinweise wird eingeblendet: mit Adresse kommt
+           die Konten-Mail von PocketBase (Passwort vergeben), ohne Adresse ist
+           der Link der einzige Schlüssel. -->
+      <p id="hintMail" hidden data-i18n>Falls die Adresse stimmt, bekommst du außerdem eine Mail, mit der du ein eigenes Passwort vergibst. Danach meldest du dich mit E-Mail und Passwort an; bis dahin gilt dieser Link.</p>
+      <p id="hintDevice" hidden data-i18n>Ohne E-Mail-Adresse gibt es keinen zweiten Schlüssel: Dieser Link ist der einzige Zugang zu deinem Eintrag. Speichere ihn dir — geht er verloren, kannst du den Eintrag nur noch über die Organisator:innen ändern.</p>
     </section>
   </article>
 
@@ -30,15 +35,17 @@
   HR.ready.then(({ config }) => {
     if (!config.enable_entry_edit) return
     const p = new URLSearchParams(window.location.search)
-    const key = p.get('key'), email = p.get('email')
-    if (!key || !email) return
+    const key = p.get('key'), email = p.get('email'), user = p.get('user')
+    if (!key || !(email || user)) return
     const url = new URL('login.html', window.location.href)
-    url.searchParams.set('email', email)
+    if (email) url.searchParams.set('email', email)
+    else url.searchParams.set('user', user)
     url.searchParams.set('key', key)
     const a = document.getElementById('editLink')
     a.href = url.href
     a.textContent = url.href
     document.getElementById('editLinkSection').hidden = false
+    document.getElementById(email ? 'hintMail' : 'hintDevice').hidden = false
   })
 </script>
 

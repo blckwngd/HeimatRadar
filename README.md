@@ -59,6 +59,8 @@ Wichtige Werte in `config.js`:
 - `event_plz`, `event_ort`, `event_land` – Ort der Veranstaltung
 - `initial_coords`, `initial_zoom` – Startausschnitt der Karte
 - `allowAnonymousEntries` – dürfen Stände ohne Login angemeldet werden? (`true`/`false`)
+- `require_email` – ist die E-Mail-Adresse bei der Anmeldung Pflicht? (`true`/`false`; ohne
+  Adresse ist ein Eintrag nur auf dem Gerät der Anmeldung bearbeitbar)
 - `requireEntryValidation` – müssen Einträge erst freigegeben werden, bevor sie
   öffentlich erscheinen? (`true`/`false`)
 
@@ -109,12 +111,15 @@ weiter — bereits gedruckte Flyer und QR-Codes funktionieren also weiter.
 
 ## So läuft ein Eintrag durch
 
-1. Teilnehmende füllen das **Anmeldeformular** aus.
+1. Teilnehmende füllen das **Anmeldeformular** aus. Dabei entsteht ein
+   Gastkonto bei Ajna; die Seite zeigt einen Link zum **späteren Bearbeiten**.
+   Mit E-Mail-Adresse verschickt PocketBase außerdem sofort eine Mail, mit der
+   die Person ein eigenes Passwort vergibt (dafür braucht die Instanz SMTP).
 2. Der **Agent** geocodiert die Adresse und schickt den Organisator:innen eine
    Mail mit **Annehmen** / **Ablehnen**.
 3. Bei **Annehmen** erscheint der Stand auf der Karte; die teilnehmende Person
-   erhält eine Bestätigungsmail mit einem Link zum **späteren Bearbeiten**.
-4. Bei **Ablehnen** wird der Eintrag gelöscht.
+   erhält eine Bestätigungsmail.
+4. Bei **Ablehnen** wird der Eintrag samt Gastkonto gelöscht.
 
 ---
 

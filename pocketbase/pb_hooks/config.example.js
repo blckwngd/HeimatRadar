@@ -12,6 +12,15 @@ module.exports = {
   allowAnonymousEntries: true,
 
   /**
+   * Muss bei der Anmeldung eine E-Mail-Adresse angegeben werden?
+   *   true  → Pflichtfeld (Bestätigungsmail, Passwort-Mail, Bearbeiten-Link)
+   *   false → optional; ohne Adresse ist der Eintrag nur auf dem Gerät der
+   *           Anmeldung bearbeitbar. Nur sinnvoll, wenn die Ajna-Instanz
+   *           Gäste ohne Adresse zulässt (settings: signup.require_email).
+   */
+  require_email: true,
+
+  /**
    * Müssen neue Einträge erst durch eine:n Admin verifiziert werden,
    * bevor sie öffentlich auf der Karte erscheinen?
    *   true  → Eintrag bleibt privat bis zur Verifizierung (keine everyone-ACE)

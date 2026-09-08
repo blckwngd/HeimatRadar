@@ -73,9 +73,13 @@
 
     <fieldset>
       <label for="email" data-i18n>Email</label>
+      <!-- Pflicht oder nicht entscheidet config.require_email (boot: Vorgabe
+           Pflicht). Ein Gast ohne Adresse kann seinen Eintrag nur auf diesem
+           Gerät bearbeiten und bekommt keine Mail — siehe registriert.html. -->
       <input type="email" id="email" autocomplete="email" maxlength="50" required
              aria-describedby="hint-email" onchange="checkInputValidity(this)">
-      <small id="hint-email" data-i18n>(Pflichtfeld, wird nicht veröffentlicht) an diese Adresse senden wir Informationen zum Markt und den Link zum Bearbeiten deines Eintrags.</small>
+      <small id="hint-email" data-i18n>(wird nicht veröffentlicht) An diese Adresse senden wir die Bestätigung und eine Mail, mit der du ein Passwort für spätere Änderungen vergibst.</small>
+      <small id="hint-email-optional" hidden data-i18n>Ohne Adresse kannst du deinen Eintrag nur auf diesem Gerät bearbeiten und bekommst keine Bestätigung.</small>
     </fieldset>
 
     <fieldset>
@@ -195,6 +199,12 @@
       for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
       fail('Anmeldungen ohne Login sind derzeit nicht möglich.')
     }
+    // E-Mail optional? Nur sinnvoll, wenn die Ajna-Instanz Gäste ohne Adresse
+    // zulässt (settings signup.require_email = false) — sonst lehnt sie ab.
+    if (config.require_email === false) {
+      document.getElementById('email').required = false
+      document.getElementById('hint-email-optional').hidden = false
+    }
 
     // Der Name der Person liegt in app_data.heimatradar.name — users.name ist
     // bei Ajna eindeutig und trägt nur einen erzeugten Handle (gast-…).
@@ -272,23 +282,27 @@
       const pb = client.pb
       const key = zufall(24)
       const daten = {
-        email: f.email, password: key, passwordConfirm: key, emailVisibility: false,
+        password: key, passwordConfirm: key, emailVisibility: false,
         telefon: f.telefon,
         app_data: { heimatradar: { name: f.name, kommentar: f.kommentar, angelegt_von_hr: true } },
       }
+      if (f.email) daten.email = f.email
       // users.name ist bei Ajna eindeutig → erzeugter Handle nach Ajnas
-      // Gastkonten-Konvention; bei einer Kollision neu würfeln.
+      // Gastkonten-Konvention (Ajna übernimmt ihn auch als username = Login-
+      // Kennung für Gäste ohne Adresse); bei einer Kollision neu würfeln.
       let user = null
       for (let versuch = 0; versuch < 3 && !user; versuch++) {
         try {
           user = await pb.collection('users').create(Object.assign({ name: 'gast-' + zufall(6) }, daten))
         } catch (e) {
           const d = (e && e.response && e.response.data) || {}
-          if (d.name && d.name.code === 'validation_not_unique') continue
+          if ((d.name && d.name.code === 'validation_not_unique') || (d.username && d.username.code === 'validation_not_unique')) continue
           if (d.email && d.email.code === 'validation_not_unique') {
             return fail('Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.')
           }
           if (e.status === 429) return fail('Zu viele Anmeldungen von diesem Anschluss. Bitte versuche es in einer Stunde noch einmal.')
+          // Ajnas Gastkonten-Regeln (settings signup.*) antworten 403 mit Code.
+          if (e.status === 403 && d.signup && d.signup.code === 'guest_email_required') return fail('Bitte gib eine E-Mail-Adresse an.')
           if (e.status === 403) return fail('Anmeldungen sind derzeit nicht möglich.')
           if (e.status === 400) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
           throw e
@@ -296,7 +310,10 @@
       }
       if (!user) return fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
 
-      await client.ajna.login(f.email, key)
+      // Login-Kennung: die Adresse — oder bei Gästen ohne Adresse der Handle,
+      // den Ajna als username gesetzt hat.
+      const kennung = f.email || user.username || user.name
+      await client.ajna.login(kennung, key)
       try {
         await client.ajna.createObject(standDaten(f))
       } catch (e) {
@@ -306,9 +323,15 @@
         client.ajna.logout()
         throw e
       }
+      // Mit Adresse: Konten-Mail von PocketBase, mit der die Person ein eigenes
+      // Passwort vergibt — damit wird aus dem Gast ein echtes Konto. Antwortet
+      // 204 auch ohne Mailversand; registriert.html sagt deshalb „falls".
+      if (f.email) { try { await pb.collection('users').requestPasswordReset(f.email) } catch (_) { /* nur Vermutung, s. o. */ } }
+
       const u = new URL('registriert.html', window.location.href)
       u.searchParams.set('key', key)
-      u.searchParams.set('email', f.email)
+      if (f.email) u.searchParams.set('email', f.email)
+      else u.searchParams.set('user', kennung)
       window.location.href = u.href
     }
 

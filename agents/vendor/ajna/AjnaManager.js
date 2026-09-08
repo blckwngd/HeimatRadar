@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaManager.js @ e1765af
+// Quelle: Ajna client/core/AjnaManager.js @ d8d107c
 //
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
