@@ -1,0 +1,135 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/freigabe.html — NICHT hier ändern.
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <title data-i18n>Eintrag freigeben</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n>Einloggen</a>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <article>
+    <h2 data-i18n>Eintrag freigeben</h2>
+    <p id="status" aria-live="polite" data-i18n>Einen Moment …</p>
+    <p><a href="karte.html" role="button" class="secondary" data-i18n>Zur Karte aller Stände</a></p>
+  </article>
+
+  <footer class="hr-footer">
+  <small data-i18n><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  // Der Link aus der Admin-Mail: ?id=…&aktion=annehmen|ablehnen&token=…
+  //
+  // Diese Seite schickt das Kommando ANONYM über Ajnas generische Route
+  // (/api/agents/heimatradar/command) an den HeimatRadar-Agenten. Der Server
+  // prüft nichts und kennt kein Geheimnis — er reicht durch. Der Agent prüft
+  // das Token, das er selbst signiert hat, und antwortet über ein Chat-Topic,
+  // auf das diese Seite hört. So braucht Ajna keine HeimatRadar-Routen.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
+    const status = document.getElementById('status')
+    const sag = (text, art) => { status.textContent = text; status.className = art ? 'hr-' + art : '' }
+
+    const p = new URLSearchParams(location.search)
+    const id = p.get('id') || '', aktion = p.get('aktion') || '', token = p.get('token') || ''
+    if (!/^[a-z0-9]{15}$/.test(id) || !['annehmen', 'ablehnen'].includes(aktion) || !token) {
+      return sag(t('Dieser Link ist unvollständig.'), 'error')
+    }
+
+    // Antwortadresse: zufällig je Aufruf, damit niemand fremde Antworten liest.
+    const antwort = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '')
+    let fertig = false
+    try {
+      await client.pb.realtime.subscribe('chat:' + antwort, (msg) => {
+        const m = typeof msg === 'string' ? JSON.parse(msg) : msg
+        fertig = true
+        sag(t(m.text || ''), m.meta && m.meta.ok ? 'ok' : 'error')
+      })
+    } catch (err) { console.warn('[freigabe] kein Rückkanal:', err.message) }
+
+    // Das Token selbst verlässt die Seite NICHT: Realtime-Topics sind für jedes
+    // angemeldete Konto mitlesbar. Gesendet wird ein Nachweis, gebunden an
+    // Aktion, Objekt, Antwortadresse und Zeit — für Mitleser wertlos, weil die
+    // Antwortadresse nur einmal gilt (siehe nachweisGueltig im Agenten).
+    if (!(window.crypto && crypto.subtle && crypto.subtle.importKey)) {
+      return sag(t('Diese Seite braucht eine sichere Verbindung (https).'), 'error')
+    }
+    const nachweis = async (schluessel, text) => {
+      const enc = new TextEncoder()
+      const key = await crypto.subtle.importKey('raw', enc.encode(schluessel), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(text)))
+      return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    }
+    const ts = Date.now()
+    const proof = await nachweis(token, `${aktion}:${id}:${antwort}:${ts}`)
+
+    sag(t(aktion === 'annehmen' ? 'Eintrag wird angenommen …' : 'Eintrag wird abgelehnt …'))
+    let res
+    try { res = await client.ajna.sendAgentCommand('heimatradar', aktion, { id, ts, antwort, proof }) }
+    catch (err) {
+      console.warn('[freigabe]', err)
+      return sag(t('Der Aufruf ist fehlgeschlagen. Bitte später erneut versuchen.'), 'error')
+    }
+    // delivered = 0: niemand hört zu — der Agent läuft gerade nicht.
+    if (!res || !res.delivered) {
+      return sag(t('Der HeimatRadar-Dienst läuft gerade nicht. Bitte später erneut versuchen — der Link bleibt gültig.'), 'error')
+    }
+    setTimeout(() => {
+      if (!fertig) sag(t('Keine Rückmeldung erhalten. Prüfe auf der Karte, ob der Stand erschienen ist.'), 'error')
+    }, 15000)
+  })
+</script>
+
+</body>
+</html>

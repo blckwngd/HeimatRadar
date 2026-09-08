@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Du bist registriert!</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <article>
+    <!-- Drei Anlässe, eine Seite: erste Anmeldung (Vorgabe), ein weiterer
+         Stand einer eingeloggten Person (?was=neu), gespeicherte Änderung
+         (?was=geaendert). Ohne JavaScript steht die Vorgabe. -->
+    <div id="wasRegistriert">
+      <h2 data-i18n>Du bist registriert!</h2>
+      <p data-i18n>Vielen Dank für deine Teilnahme am Hof- und Gartenflohmarkt! Bitte beachte, dass dein Eintrag erst auf der Karte erscheint, wenn er von uns verifiziert wurde. Wenn du eine Mailadresse hinterlegt hast erhältst du dann eine Information.</p>
+    </div>
+    <div id="wasNeu" hidden>
+      <h2 data-i18n>Dein weiterer Stand ist eingetragen.</h2>
+      <p data-i18n>Er erscheint auf der Karte, sobald wir ihn freigegeben haben. Alle deine Stände findest du unter „Konto“.</p>
+    </div>
+    <div id="wasGeaendert" hidden>
+      <h2 data-i18n>Änderungen gespeichert.</h2>
+      <p data-i18n>Dein Stand ist aktualisiert. Alle deine Stände findest du unter „Konto“.</p>
+    </div>
+
+    <p><a href="karte.html" role="button" data-i18n>Zur Karte aller Stände</a>
+       <a id="linkKonto" href="konto.html" role="button" class="secondary" hidden data-i18n>Zu meinen Ständen</a></p>
+
+    <section id="editLinkSection" hidden>
+      <mark><span data-i18n>Du kannst deinen Eintrag nachträglich bearbeiten, indem du folgenden Link benutzt:</span>
+        <a id="editLink" href="#"></a></mark>
+      <br>
+      <small data-i18n>ACHTUNG: gib diesen Link aus Sicherheitsgründen niemals weiter!</small>
+      <!-- Genau einer der beiden Hinweise wird eingeblendet: mit Adresse kommt
+           die Konten-Mail von PocketBase (Passwort vergeben), ohne Adresse ist
+           der Link der einzige Schlüssel. -->
+      <p id="hintMail" hidden data-i18n>Falls die Adresse stimmt, bekommst du außerdem eine Mail, mit der du ein eigenes Passwort vergibst. Danach meldest du dich mit E-Mail und Passwort an; bis dahin gilt dieser Link.</p>
+      <p id="hintDevice" hidden data-i18n>Ohne E-Mail-Adresse gibt es keinen zweiten Schlüssel: Dieser Link ist der einzige Zugang zu deinem Eintrag. Speichere ihn dir — geht er verloren, kannst du den Eintrag nur noch über die Organisator:innen ändern.</p>
+    </section>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  HR.ready.then(({ config }) => {
+    const p = new URLSearchParams(window.location.search)
+    const was = p.get('was')
+    if (was === 'neu' || was === 'geaendert') {
+      document.getElementById('wasRegistriert').hidden = true
+      document.getElementById(was === 'neu' ? 'wasNeu' : 'wasGeaendert').hidden = false
+      document.getElementById('linkKonto').hidden = false
+      return
+    }
+    if (!config.enable_entry_edit) return
+    const key = p.get('key'), email = p.get('email'), user = p.get('user')
+    if (!key || !(email || user)) return
+    const url = new URL('login.html', window.location.href)
+    if (email) url.searchParams.set('email', email)
+    else url.searchParams.set('user', user)
+    url.searchParams.set('key', key)
+    const a = document.getElementById('editLink')
+    a.href = url.href
+    a.textContent = url.href
+    document.getElementById('editLinkSection').hidden = false
+    document.getElementById(email ? 'hintMail' : 'hintDevice').hidden = false
+  })
+</script>
+
+</body>
+</html>

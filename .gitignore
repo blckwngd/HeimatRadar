@@ -6,3 +6,14 @@
 
 # ignore config.*
 **/config.*
+
+# ignore the PocketBase binaries (install per platform, not version-controlled)
+pocketbase/pocketbase.exe
+pocketbase/pocketbase
+
+# Node (HeimatRadar agent)
+node_modules/
+.env
+
+# je Installation: deutsche Umformulierungen (Vorlage: lang/de.example.js)
+pocketbase/pb_public/inc/heimatradar/lang/de.js

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Mein Konto</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <article>
+    <h2 data-i18n>Mein Konto</h2>
+    <p id="hinweisGeloescht" class="hr-note" hidden data-i18n>Der Stand wurde gelöscht.</p>
+
+    <!-- Anzeige, vorerst kein Ändern: E-Mail ist die Login-Kennung. -->
+    <dl>
+      <dt data-i18n>Name</dt><dd id="kontoName">–</dd>
+      <dt data-i18n>E-Mail</dt><dd id="kontoEmail">–</dd>
+      <dt data-i18n>Kennung</dt><dd id="kontoKennung">–</dd>
+    </dl>
+    <section id="kontoGast" hidden>
+      <p data-i18n>Gastkonto: Du hast noch kein eigenes Passwort. Solange gilt dein Bearbeiten-Link. Mit E-Mail-Adresse kannst du dir eine Mail schicken lassen, um ein Passwort zu vergeben; danach meldest du dich mit E-Mail und Passwort an.</p>
+      <button type="button" id="btnPasswortMail" class="secondary outline" hidden data-i18n>Passwort-Mail anfordern</button>
+      <p id="passwortMailInfo" hidden data-i18n>Falls die Adresse stimmt, kommt in Kürze eine Mail.</p>
+    </section>
+  </article>
+
+  <article>
+    <h3 data-i18n>Meine Stände</h3>
+    <p id="kontoLeer" hidden><span data-i18n>Du hast noch keinen Stand eingetragen.</span>
+      <a href="registrierung.html" data-i18n>Stand anmelden</a></p>
+    <div id="kontoTabelle" class="hr-table-wrap" hidden>
+      <table class="hr-table">
+        <thead><tr>
+          <th data-i18n>Straße</th>
+          <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>
+          <th data-i18n>Status</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="kontoStaende"></tbody>
+      </table>
+    </div>
+    <p><a href="registrierung.html" role="button" class="secondary" data-i18n>Weiteren Stand anmelden</a></p>
+  </article>
+
+  <article>
+    <h3 data-i18n>Konto löschen</h3>
+    <p data-i18n>Damit werden auch alle von dir eingetragenen Stände gelöscht. Das lässt sich nicht rückgängig machen.</p>
+    <p id="kontoError" class="hr-error" role="alert" hidden></p>
+    <button type="button" id="btnKontoLoeschen" class="secondary outline" data-i18n>Konto und alle Stände löschen</button>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  // Konto-Seite: eigene Stände samt Freigabe-Stand, Sprung ins Bearbeiten,
+  // Konto löschen. Alles über Standard-Ajna — eigene Objekte und das eigene
+  // Konto darf man lesen, ändern und löschen.
+  HR.ready.then(async ({ client, config }) => {
+    const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
+    if (!client.isLoggedIn()) { window.location.href = 'login.html'; return }
+    const me = client.ajna.currentUser()
+    const hr = (me.app_data && me.app_data.heimatradar) || {}
+
+    document.getElementById('kontoName').textContent = hr.name || '–'
+    document.getElementById('kontoEmail').textContent = me.email || t('keine E-Mail-Adresse hinterlegt')
+    document.getElementById('kontoKennung').textContent = me.username || me.name || '–'
+    if (me.guest) {
+      document.getElementById('kontoGast').hidden = false
+      if (me.email) document.getElementById('btnPasswortMail').hidden = false
+    }
+    if (new URLSearchParams(location.search).get('was') === 'geloescht') {
+      document.getElementById('hinweisGeloescht').hidden = false
+    }
+
+    // Passwort-Mail: PocketBase antwortet 204 auch ohne Mailversand — deshalb „falls".
+    document.getElementById('btnPasswortMail').addEventListener('click', async (ev) => {
+      ev.target.disabled = true
+      try { await client.pb.collection('users').requestPasswordReset(me.email) } catch (_) { /* s. o. */ }
+      document.getElementById('passwortMailInfo').hidden = false
+    })
+
+    // Eigene Stände
+    let staende = []
+    try { staende = await client.getOwnEntries() } catch (e) { console.warn('Stände laden fehlgeschlagen:', e) }
+    const body = document.getElementById('kontoStaende')
+    for (const o of staende) {
+      const st = o.state || {}
+      const raw = String(o.id).replace(/^[^:]+:/, '')
+      const tr = document.createElement('tr')
+      const addr = document.createElement('td')
+      addr.textContent = `${st.strasse || ''} ${st.hausnummer || ''}`.trim() || '–'
+      tr.appendChild(addr)
+      const anzahl = document.createElement('td')
+      anzahl.className = 'hr-col-anzahl'
+      anzahl.textContent = st.anzahl || '–'
+      anzahl.dataset.label = t('Stände')
+      tr.appendChild(anzahl)
+      const status = document.createElement('td')
+      status.className = st.verifiziert ? 'hr-status-ok' : 'hr-status-wartet'
+      status.textContent = st.verifiziert ? t('freigegeben') : t('wartet auf Freigabe')
+      tr.appendChild(status)
+      const aktion = document.createElement('td')
+      if (config.enable_entry_edit) {
+        const a = document.createElement('a')
+        a.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
+        a.textContent = t('bearbeiten')
+        aktion.appendChild(a)
+      }
+      tr.appendChild(aktion)
+      body.appendChild(tr)
+    }
+    document.getElementById('kontoLeer').hidden = staende.length > 0
+    document.getElementById('kontoTabelle').hidden = staende.length === 0
+
+    // Konto löschen: erst die eigenen Stände (Ajna löscht sie nicht mit),
+    // dann das Konto, dann abmelden.
+    document.getElementById('btnKontoLoeschen').addEventListener('click', async (ev) => {
+      if (!confirm(t('Konto und alle Stände wirklich löschen? Das lässt sich nicht rückgängig machen.'))) return
+      ev.target.disabled = true
+      const err = document.getElementById('kontoError')
+      try {
+        for (const o of staende) await client.ajna.deleteObject(o.id)
+        await client.pb.collection('users').delete(me.id)
+        client.ajna.logout()
+        window.location.href = 'karte.html'
+      } catch (e) {
+        console.error('Konto löschen fehlgeschlagen:', e)
+        err.textContent = t('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
+        err.hidden = false
+        ev.target.disabled = false
+      }
+    })
+  })
+</script>
+
+</body>
+</html>

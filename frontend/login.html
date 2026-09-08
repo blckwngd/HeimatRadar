@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Zum Bearbeiten anmelden</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n>Zum Bearbeiten anmelden</h2>
+
+  <form action="#" id="loginForm" novalidate method="POST" class="hr-form">
+    <fieldset>
+      <label for="username" data-i18n>E-Mail</label>
+      <input type="email" id="username" autocomplete="email" maxlength="60" required
+             placeholder="deine@email.de"
+             data-i18n-attr="placeholder">
+    </fieldset>
+
+    <fieldset>
+      <label for="password" data-i18n>Passwort</label>
+      <input type="password" id="password" autocomplete="current-password" maxlength="60" required
+             placeholder="*******"
+             data-i18n-attr="placeholder">
+    </fieldset>
+
+    <p id="loginError" class="hr-error" role="alert" hidden></p>
+
+    <button type="submit" id="btnSubmit" data-i18n>Einloggen</button>
+  </form>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  HR.ready.then(({ client }) => {
+    const form = document.getElementById('loginForm')
+    const btn = document.getElementById('btnSubmit')
+    const err = document.getElementById('loginError')
+
+    const fail = (text) => {
+      err.textContent = HR_I18N.t(text)
+      err.hidden = false
+      btn.ariaBusy = false
+    }
+
+    const doLogin = (email, password) =>
+      client.ajna.login(email, password).then(() => { window.location.href = 'registrierung.html' })
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      err.hidden = true
+      if (!form.checkValidity()) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
+      btn.ariaBusy = true
+      doLogin(document.getElementById('username').value, document.getElementById('password').value)
+        .catch(() => fail('Login fehlgeschlagen.'))
+    })
+
+    // Magic-Link von registriert.html: ?email=…&key=… — oder ?user=…&key=…
+    // für Gäste ohne Adresse (Login-Kennung ist dann der Handle gast-…).
+    const p = new URLSearchParams(window.location.search)
+    const kennung = p.get('email') || p.get('user'), key = p.get('key')
+    if (kennung && key) {
+      btn.ariaBusy = true
+      doLogin(kennung, key).catch(() => fail('Login fehlgeschlagen.'))
+    }
+  })
+</script>
+
+</body>
+</html>

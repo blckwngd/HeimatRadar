@@ -1,347 +1,657 @@
-var map;
-var gpsControl;
+// heimatradar.js — Karte, Liste und der HeimatRadar-Client.
+//
+// Zwei Betriebsarten aus EINER Codebasis (`config.mode`):
+//   'screen' — interaktive Karte: Clustering, Gesten, GPS, Live-Aktualisierung.
+//   'print'  — Aushang: feste Blattmaße, nummerierte Marker, kein Bedienzeug.
+// Früher war das ein `isPrintView`-Flag, das quer durch die Funktionen
+// gereicht wurde; die Druckansicht war die Bildschirmseite mit ausgeblendeten
+// Teilen. Getrennte Modi machen sichtbar, was auf Papier anders sein MUSS.
+//
+// MARKER: eigene SVG-Nadeln (L.divIcon) statt Leaflet.ExtraMarkers +
+// FontAwesome. Das spart nicht nur ~1,5 MB CDN-Last, sondern erlaubt vor allem
+// NUMMERN auf den Nadeln — auf einem gedruckten Plan sind zwanzig gleiche
+// grüne Punkte sonst nicht der Liste zuzuordnen.
 
-async function highlightStand() {
-  var standId = this.originalId;
-  map.closePopup();
-  map.eachLayer(function(layer){
-        if (typeof layer.dbId != "undefined" && layer.dbId == standId) {
-          layer.openPopup();
-        }
-    });
+var map
+var markerLayer
+var markersById = {}
+var gpsCentered = false
+var hrStands = []          // zuletzt gerenderte Stände, in Anzeigereihenfolge
+
+// Übersetzen — der deutsche Satz ist der Schlüssel (siehe i18n.js, lang/en.js).
+// Ohne das Modul (sehr alter Browser) bleibt es bei Deutsch; nur die
+// Platzhalter werden noch eingesetzt.
+const t = (text, werte) => (window.HR_I18N
+  ? HR_I18N.t(text, werte)
+  : String(text).replace(/\{(\w+)\}/g, (m, k) => (werte && k in werte) ? String(werte[k]) : m))
+
+// ─── Darstellung der Stände ────────────────────────────────────────────────
+
+// Symbol je Standtyp. Emoji statt Icon-Font: keine Abhängigkeit, überall da.
+const STAND_SYMBOL = {
+  cart: '🛒', food: '🍽', coffee: '☕', info: 'ℹ',
+  parking: 'P', toilet: '🚻', store: '🛍',
 }
 
-async function verify(id) {
-  var el = document.getElementById("stand"+id);
-  var btns = el.getElementsByTagName("button");
-  var action = "verify";
-  if (btns[0].classList.contains("btn-warning")) {
-    if (!confirm("take down for maintenance?")) {
-      return;
+/**
+ * Nadel als Inline-SVG. `label` steht im Kopf der Nadel — im Druck die
+ * laufende Nummer aus der Liste, am Bildschirm das Symbol des Standtyps.
+ * `count > 1` setzt zusätzlich ein Abzeichen: so viele Stände teilen sich
+ * diese Nadel (siehe groupNearby).
+ *
+ * Der viewBox-Ursprung liegt bei -4/-2, damit rechts oben Platz fürs
+ * Abzeichen ist, OHNE dass die Nadelspitze aus der Mitte rutscht: die Spitze
+ * sitzt bei x=15, das ist in einer 38 breiten Box ab -4 exakt die Hälfte.
+ */
+function markerIcon(label, opts = {}) {
+  const size = opts.print ? [30, 35] : [34, 40]
+  const fs = opts.print ? 12 : 13
+  const badge = opts.count > 1 ? `
+      <circle cx="27" cy="4" r="7.5" fill="#1d4d06" stroke="#ffffff" stroke-width="1.8"/>
+      <text x="27" y="4" text-anchor="middle" dominant-baseline="central"
+            font-family="system-ui, sans-serif" font-size="9" font-weight="700"
+            fill="#ffffff">${opts.count}</text>` : ''
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 38 44" width="${size[0]}" height="${size[1]}">
+      <path d="M15 39C15 39 28 23.5 28 14A13 13 0 1 0 2 14C2 23.5 15 39 15 39Z"
+            fill="#3f8f10" stroke="#ffffff" stroke-width="2"/>
+      <circle cx="15" cy="14" r="9" fill="#ffffff"/>
+      <text x="15" y="14" text-anchor="middle" dominant-baseline="central"
+            font-family="system-ui, sans-serif" font-size="${fs}" font-weight="700"
+            fill="#1d4d06">${label}</text>${badge}
+    </svg>`
+  return L.divIcon({
+    html: svg,
+    className: 'hr-pin',
+    iconSize: size,
+    iconAnchor: [size[0] / 2, size[1] * 0.932],   // Spitze bei y=39 von -2..42
+    popupAnchor: [0, -size[1] + 6],
+  })
+}
+
+// Abstand in BILDSCHIRMPUNKTEN, ab dem zwei Nadeln als „dieselbe Stelle"
+// gelten. Bewusst in Pixeln und nicht in Metern: ob zwei Nadeln einander
+// verdecken, hängt am Maßstab des Ausdrucks, nicht an der Geografie.
+const GROUP_PX = 26
+
+/**
+ * Eng beieinanderliegende Stände zu einer Nadel zusammenfassen.
+ *
+ * Auf einem gedruckten Plan verdecken sich Nachbarn sonst gegenseitig — man
+ * sieht drei Nadeln, findet aber nur zwei Nummern. Gruppen bekommen EINE
+ * Nummer, die sich mehrere Tabellenzeilen teilen; das Abzeichen an der Nadel
+ * sagt, wie viele Stände dort sind.
+ *
+ * Die Reihenfolge ist die der (nach Straße sortierten) Liste, und eine Gruppe
+ * bekommt ihre Nummer, wenn ihr ERSTES Mitglied auftaucht. Dadurch laufen die
+ * Nummern in der Liste weiter aufwärts; nur wenn eine Gruppe über Straßen
+ * hinweggeht (Eckhaus), wiederholt sich eine Nummer weiter unten.
+ *
+ * Muss NACH dem Festlegen des Ausschnitts laufen — vorher steht der Maßstab
+ * nicht fest, den die Pixelrechnung braucht.
+ *
+ * @returns {Array<{lat:number, lon:number, members:Array}>}
+ */
+function groupNearby(staende, thresholdPx = GROUP_PX) {
+  const groups = []
+  for (const s of staende) {
+    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue
+    const p = map.latLngToContainerPoint([s.lat, s.lon])
+    let hit = null
+    for (const g of groups) {
+      const q = map.latLngToContainerPoint([g.lat, g.lon])
+      if (Math.hypot(p.x - q.x, p.y - q.y) <= thresholdPx) { hit = g; break }
     }
-    action = "unverify";
-  }
-  let Response = await fetch('/staende.php', {
-    method: 'PATCH',
-    headers: {
-    'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ id: id, action: action }),
-  });
-  let result = await Response.json();
-  if (result.status == "OK") {
-    alert(result.message);
-    window.location.reload();
-  } else {
-    alert("ERROR");
-  }
-}
-
-async function updateTable(staende, config) {
-  let isLoggedIn = config.isLoggedIn || false
-  var el = document.getElementById("tableContent")
-  var numStaende = 0
-  // if (typeof staende[0] != "object") // nur ein Element, kein Array
-  if (!Array.isArray(staende)) // nur ein Element, kein Array
-    staende = [staende]
-  if (staende.length == 0) {
-    return
-  }
-  for (var i in staende) {
-    var stand = staende[i];
-    numStaende += parseInt(stand.anzahl) || 0;
-    var link = config.isPrintView ? '' : `<br/>(<a href="bingmaps:?cp=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>)`;
-    var found = false;
-    var elStand = document.getElementById("stand" + stand.id);
-    if (elStand) {
-      // update table element
-      var els = elStand.getElementsByTagName("td");
-      var addr = stand.strasse + ", ${config.eventPlz} ${config.eventCity}";
-      if (isLoggedIn) {
-        els[0].innerHTML = (stand.name || '-') + (stand.wannValidiert ? " ✔" : " ❓");
-        els[1].innerHTML = stand.email || '-';
-        els[2].innerHTML = stand.telefon || '-';
-        els[3].innerHTML = `${stand.strasse} ${stand.hausnummer}${link}`;
-        els[4].innerHTML = stand.anzahl || '-';
-        els[5].innerHTML = stand.angebot || '-';
-      } else {
-        els[0].innerHTML = `${stand.strasse}${link}`;
-        els[1].innerHTML = stand.anzahl || '-';
-        els[2].innerHTML = stand.angebot || '-';
-      }
+    if (hit) {
+      hit.members.push(s)
+      // Nadel in den Schwerpunkt setzen: bei einem Abstand unter der Schwelle
+      // sind das wenige Meter, dafür steht sie nicht zufällig auf einem der
+      // Grundstücke und suggeriert eine Genauigkeit, die es nicht gibt.
+      hit.lat = hit.members.reduce((a, m) => a + m.lat, 0) / hit.members.length
+      hit.lon = hit.members.reduce((a, m) => a + m.lon, 0) / hit.members.length
     } else {
-      // create new table element
-      var elStand = document.createElement("tr");
-      elStand.id = "stand" + stand.id;
-
-      if (isLoggedIn && !config.isPrintView) {
-        var eName = document.createElement("td");
-        eName.innerHTML = `${stand.name}` || '-';
-        eName.innerHTML += (stand.wannValidiert ? " ✔" : " ❓");
-        elStand.appendChild(eName);
-        
-        var eEmail = document.createElement("td");
-        eEmail.innerHTML = `${stand.email}` || '-';
-        elStand.appendChild(eEmail);
-        
-        var eTelefon = document.createElement("td");
-        eTelefon.innerHTML = `${stand.telefon}` || '-';
-        elStand.appendChild(eTelefon);
-      }
-
-      var eAdresse = document.createElement("td");
-      eAdresse.innerHTML = `${stand.strasse} ${stand.hausnummer}${link}`;
-      elStand.appendChild(eAdresse);
-      
-      var eAnzahl = document.createElement("td");
-      eAnzahl.innerHTML = `${stand.anzahl}`;
-      eAnzahl.style.textAlign = 'center'
-      elStand.appendChild(eAnzahl);
-      
-      var eAngebot = document.createElement("td");
-      eAngebot.innerHTML = stand.angebot || '-';
-      elStand.appendChild(eAngebot);
-
-      if (isLoggedIn && !config.isPrintView) {
-        var eKommentar = document.createElement("td");
-        eKommentar.innerHTML = stand.kommentar || '-';
-        elStand.appendChild(eKommentar);
-
-        
-        var eAktionen = document.createElement("td");
-        var verificationClass = (stand.wannValidiert ? "btn-warning" : "btn-success");
-        eAktionen.innerHTML  = `<button type="button" class="btn ${verificationClass}" onClick="verify(${stand.id})" title="change verification state" data-i18n="karte.inputVerify_label">verify</button>`;
-        eAktionen.innerHTML += `<button type="button" class="btn btn-danger" onClick="delete(${stand.id})" title="delete" data-i18n="karte.inputDelete_label">delete</button>`;
-        elStand.appendChild(eAktionen);
-        
-      }
-
-      elStand.originalId = stand.id;
-      if (!config.isPrintView) {
-        elStand.addEventListener("mouseover", highlightStand);
-      }
-      el.appendChild(elStand);
+      groups.push({ lat: s.lat, lon: s.lon, members: [s] })
     }
   }
-  var elSum = document.getElementById("summary");
-  let summary = config.isPrintView ? config.i18n.karte.zusammenfassung_druckansicht : config.i18n.karte.zusammenfassung
-  summary = summary.replace("%1", `${numStaende}`)
-  summary = summary.replace("%2", `${staende.length}`)
-  summary = summary.replace("%3", `?print`)
-  elSum.innerHTML = summary
-  /*
-  if (config.isPrintView) {
-    elSum.innerHTML = `Es nehmen <b>${numStaende}</b> Stände an <b>${staende.length}</b> Standorten teil.<br/>Interaktive Karte unter <b>www.rethink-ev.de</b>`
-  } else {
-    elSum.innerHTML = `Es sind bereits <b>${numStaende}</b> Stände an <b>${staende.length}</b> Standorten registriert! (<a href="?l=${config.selectedLanguage}&print">Druckversion</a>) (<a href="#" onclick="toggleFullscreen()">Vollbild</a>)`
-  }*/
-  
+  return groups
 }
 
-async function updateMap(map, staende, config) {
-  if (typeof staende[0] != "object") // nur ein Element, kein Array
-    staende = [staende];
-  if (staende.length == 0) {
-    return
+// Plattformabhängiger Maps-Link: Apple-Geräte in Apple Maps, sonst Google.
+function mapsUrl(strasse, hausnummer, config) {
+  const q = encodeURIComponent(`${strasse} ${hausnummer}, ${config.eventPlz || ''} ${config.eventCity || ''}`.trim())
+  return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || '')
+    ? `https://maps.apple.com/?q=${q}`
+    : `https://www.google.com/maps/search/?api=1&query=${q}`
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+function popupHtml(stand, config) {
+  const einheit = stand.anzahl == 1 ? t('Stand') : t('Stände')
+  const link = config.mode === 'print' ? ''
+    : `<br><a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">${t('In Maps öffnen')}</a>`
+  return `<b>${esc(stand.nr)}. ${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`
+    + `<br>${esc(stand.anzahl)} ${esc(einheit)}`
+    + (stand.angebot ? `<br>${esc(stand.angebot)}` : '')
+    + link
+}
+
+// ─── Liste ─────────────────────────────────────────────────────────────────
+
+function updateTable(staende, config) {
+  const body = document.getElementById('tableContent')
+  if (!body) return
+  body.innerHTML = ''
+
+  let prevNr = null
+  for (const stand of staende) {
+    const tr = document.createElement('tr')
+    tr.id = 'stand-' + stand.id
+    tr.dataset.standId = stand.id
+    // Suchtext vorberechnen — der Filter läuft bei jedem Tastendruck.
+    tr.dataset.search = `${stand.strasse} ${stand.hausnummer} ${stand.angebot}`.toLowerCase()
+
+    // Nummern gibt es NUR im Ausdruck. Am Bildschirm tragen die Nadeln das
+    // Symbol des Standtyps (man sieht auf einen Blick, wo es Kaffee gibt) und
+    // die Verbindung zur Liste stellt der Fingertipp her — eine Nummernspalte
+    // verspräche dort eine Zuordnung, die die Karte gar nicht anbietet.
+    if (config.mode === 'print') {
+      const nr = document.createElement('td')
+      nr.className = 'hr-col-nr'
+      nr.textContent = stand.nr
+      // Teilen sich zwei aufeinanderfolgende Zeilen eine Nummer (zusammen-
+      // gefasste Nadel), gehören sie zusammen — Trennlinie weg, damit man das
+      // sieht, statt die Wiederholung für einen Fehler zu halten.
+      if (stand.nr === prevNr) tr.classList.add('hr-row-same-nr')
+      prevNr = stand.nr
+      tr.appendChild(nr)
+    }
+
+    const addr = document.createElement('td')
+    addr.className = 'hr-addr'
+    if (config.mode === 'print') {
+      addr.textContent = `${stand.strasse} ${stand.hausnummer}`
+    } else {
+      const a = document.createElement('a')
+      a.href = mapsUrl(stand.strasse, stand.hausnummer, config)
+      a.target = '_blank'; a.rel = 'noopener'
+      a.textContent = `${stand.strasse} ${stand.hausnummer}`
+      addr.appendChild(a)
+    }
+    tr.appendChild(addr)
+
+    const anzahl = document.createElement('td')
+    anzahl.className = 'hr-col-anzahl'
+    anzahl.textContent = stand.anzahl || '–'
+    // Beschriftung für die gestapelte Darstellung auf schmalen Geräten: dort
+    // entfällt die Kopfzeile und die nackte Zahl wäre nicht deutbar.
+    anzahl.dataset.label = t('Stände')
+    tr.appendChild(anzahl)
+
+    const angebot = document.createElement('td')
+    angebot.className = 'hr-col-angebot'
+    angebot.textContent = stand.angebot || '–'
+    tr.appendChild(angebot)
+
+    // Eigene Stände: markieren, Freigabe-Stand zeigen, direkt zum Bearbeiten.
+    if (stand.mine && config.mode !== 'print') {
+      tr.classList.add('hr-mine')
+      const mine = document.createElement('div')
+      mine.className = 'hr-mine-badges'
+      const b = document.createElement('span')
+      b.className = 'hr-badge'
+      b.textContent = t('Mein Stand')
+      mine.appendChild(b)
+      if (!stand.verifiziert) {
+        const w = document.createElement('span')
+        w.className = 'hr-badge hr-badge-wartet'
+        w.textContent = t('wartet auf Freigabe')
+        mine.appendChild(w)
+      }
+      if (config.enableEntryEdit) {
+        const e = document.createElement('a')
+        e.href = 'registrierung.html?stand=' + encodeURIComponent(String(stand.id).replace(/^[^:]+:/, ''))
+        e.textContent = t('bearbeiten')
+        mine.appendChild(e)
+      }
+      addr.appendChild(mine)
+    }
+
+    if (config.mode !== 'print') {
+      tr.classList.add('hr-row-linked')
+      tr.addEventListener('mouseenter', () => focusStand(stand.id))
+      tr.addEventListener('click', (e) => {
+        // Auf die Adresse getippt heißt „in Maps öffnen" — dann NICHT zusätzlich
+        // die Karte bewegen (sonst passiert beides auf einen Fingertipp).
+        if (e.target.closest('a')) return
+        focusStand(stand.id, true)
+      })
+    }
+    body.appendChild(tr)
   }
-  for (var i in staende) {
-    var stand = staende[i];
-    var found = false;
-    var link = config.isPrintView ? '' : `<a href="bingmaps:?cp=${stand.strasse}, ${config.eventPlz} ${config.eventCity}" target="_blank"><a href="https://maps.apple.com/maps?q=${stand.strasse} ${stand.hausnummer}, ${config.eventPlz} ${config.eventCity}" target="_blank">In Maps öffnen</a></a>`;
-    var numberHint = (stand.anzahl == 1) ? `1 ${config.i18n.standSingular}` : `${stand.anzahl} ${config.i18n.standPlural}`
 
-    map.eachLayer(function(layer){
-        if (typeof layer.dbId != "undefined" && layer.dbId == stand.id) {
-          found = true;
-          if (layer.dbStrasse !== stand.strasse) {
-            layer.dbStrasse = stand.strasse;
-            layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
-          }
-          if (layer.dbAngebot !== stand.angebot) {
-            layer.dbAngebot = stand.angebot;
-            layer.options.title = layer._icon.title = `${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`;
-            layer.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
-          }
-        }
-    });
-    if (!found) {
-      var markerOptions = {
-        markerColor: 'green',
-        iconColor: 'white',
-        prefix: 'fa',
-        extraClasses: 'big',
-        svg: true
-      }
+  const empty = document.getElementById('tableEmpty')
+  if (empty) empty.hidden = staende.length > 0
 
-      switch(stand.icon) {
-        case 'store': markerOptions.icon='fa-store'; break;
-        case 'cart': markerOptions.icon='fa-shopping-cart'; break;
-        case 'food': markerOptions.icon='fa-utensils'; break;
-        case 'coffee': markerOptions.icon='fa-coffee'; break;
-        case 'info': markerOptions.icon='fa-info-circle'; break;
-        case 'parking': markerOptions.icon='fa-car'; break;
-        case 'toilet': markerOptions.icon='fa-restroom'; break;
-        default: markerOptions.icon='fa-store';
-      }
+  updateSummary(staende, config)
+}
 
-      if (config.isPrintView) { markerOptions.shadowSize = [0, 0] }
+/** Marker zum Listeneintrag hervorheben (und auf Klick anspringen). */
+function focusStand(id, pan) {
+  const m = markersById[id]
+  if (!m) return
+  map.closePopup()
+  m.openPopup()
+  if (!pan) return
+  map.panTo(m.getLatLng())
+  // Auf dem Handy liegt die Karte beim Lesen der Liste weit oben außerhalb des
+  // Bildes — ein Sprung dorthin ohne Scrollen bliebe unsichtbar.
+  const mapEl = document.getElementById('map')
+  const r = mapEl.getBoundingClientRect()
+  if (r.bottom < 80 || r.top > window.innerHeight - 80) {
+    mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+}
 
-      var myMarker = L.ExtraMarkers.icon(markerOptions);
-      if (stand.koordinaten) {
-        var marker = L.marker(stand.koordinaten.coordinates.reverse(), {icon:myMarker, title:`${stand.strasse} ${stand.hausnummer}: ${stand.angebot}`});
-        marker.dbId = stand.id;
-        marker.dbStrasse = stand.strasse;
-        marker.dbAngebot = stand.angebot;
-        marker.addTo(map);
-        marker.bindPopup(`<b>${stand.strasse} ${stand.hausnummer} (${numberHint})</b><br>${stand.angebot}<br/>${link}`);
-      } else {
-        console.log(`coordinates for entry at ${stand.strasse} ${stand.hausnummer} were not set.`)
-      }
+function updateSummary(staende, config) {
+  const el = document.getElementById('summary')
+  if (!el) return
+  const gesamt = staende.reduce((n, s) => n + (parseInt(s.anzahl, 10) || 0), 0)
+  el.innerHTML = t(config.mode === 'print'
+    ? '{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.'
+    : 'Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.',
+    { staende: gesamt, orte: staende.length })
+}
+
+/**
+ * Schwebender Rückweg zur Karte. Sichtbar nur, solange die Karte NICHT im
+ * Bild ist — beim Lesen der Liste ist sie hunderte Pixel entfernt, über der
+ * Karte selbst wäre der Knopf bloß im Weg.
+ *
+ * IntersectionObserver statt scroll-Listener: kein Rechnen pro Scroll-Frame,
+ * und das ist auf einem Mittelklasse-Telefon ein spürbarer Unterschied.
+ */
+function setupBackToMap() {
+  const btn = document.getElementById('backToMap')
+  const mapEl = document.getElementById('map')
+  if (!btn || !mapEl) return
+  btn.addEventListener('click', () => {
+    mapEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+  if (!('IntersectionObserver' in window)) return   // ohne Beobachter bleibt er aus
+  new IntersectionObserver(
+    ([entry]) => { btn.hidden = entry.isIntersecting },
+    { rootMargin: '-80px 0px 0px 0px' }   // erst zeigen, wenn wirklich weg
+  ).observe(mapEl)
+}
+
+/** Freitextfilter über der Liste (nur Bildschirm). */
+function setupTableFilter() {
+  const input = document.getElementById('tableFilter')
+  if (!input) return
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase()
+    for (const tr of document.querySelectorAll('#tableContent tr')) {
+      tr.hidden = q && !tr.dataset.search.includes(q)
+    }
+  })
+}
+
+// ─── Karte ─────────────────────────────────────────────────────────────────
+
+function updateMap(staende, config) {
+  if (!markerLayer) return
+  const seen = {}
+  for (const stand of staende) {
+    if (!stand.lat || !stand.lon) {
+      console.warn(`[karte] ohne Koordinaten: ${stand.strasse} ${stand.hausnummer}`)
+      continue
+    }
+    seen[stand.id] = true
+    const latlng = [stand.lat, stand.lon]
+    const label = config.mode === 'print' ? stand.nr : (STAND_SYMBOL[stand.icon] || STAND_SYMBOL.store)
+    const title = `${stand.nr}. ${stand.strasse} ${stand.hausnummer}`
+    let m = markersById[stand.id]
+    if (m) {
+      m.setLatLng(latlng)
+      m.setIcon(markerIcon(label, { print: config.mode === 'print' }))
+      m.setPopupContent(popupHtml(stand, config))
+    } else {
+      m = L.marker(latlng, { icon: markerIcon(label, { print: config.mode === 'print' }), title })
+      m.bindPopup(popupHtml(stand, config))
+      markersById[stand.id] = m
+      markerLayer.addLayer(m)
     }
   }
-  
-  if (config.isPrintView) { fitView(); }
-  
-}
-
-async function updateData(map, isPrintView) {
-  let Response = await fetch('/staende.php/');
-  let staende = await Response.json();
-  updateMap(map, staende, isPrintView);
-  updateTable(staende, isPrintView);
-  staende0 = staende;
+  for (const id in markersById) {
+    if (!seen[id]) { markerLayer.removeLayer(markersById[id]); delete markersById[id] }
+  }
 }
 
 function compareStreetAddress(a, b) {
-  // prüfe Straßennamen auf Gleichheit (Case-insensitiv)
-  let result = a.strasse.localeCompare(b.strasse, "de", { ignorePunctuation: true })
-  if (result != 0) {
-    // Straßennamen unterscheiden sich
-    return result
-  }
-  // Straße identisch; prüfe numerischen Wert der Hausnummer
-  result = a.hausnummer.localeCompare(b.hausnummer, "de", { numeric: true })
-  
-  return result
+  const s = a.strasse.localeCompare(b.strasse, 'de', { ignorePunctuation: true })
+  return s !== 0 ? s : a.hausnummer.localeCompare(b.hausnummer, 'de', { numeric: true })
 }
 
-
-  var d=null
-  
-function initHeimatRadar(hr, config) {
-
-  map = L.map('map', {zoomSnap: 0.25, fullscreenControl: true}).setView(config.initialCoords, config.initialZoom);
-
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap',
-      tileSize: 512,
-      zoomOffset: -1
-  }).addTo(map);
-  if (config.isPrintView) {
-    map.removeControl(map.zoomControl)
-    map.removeControl(map.attributionControl)
-    window.setTimeout(fitView, 1000)
-  }
-  
-  // fetch a paginated records list
-  const resultList = hr.pb.collection('staende').getFullList({sort: "+strasse,+hausnummer"}).then((e) => {
-    d = e
-    e.sort(compareStreetAddress)
-    updateMap(map, e, config)
-    updateTable(e, config)
-  });
-
-  if (!config.isPrintView) {
-    //window.setInterval(function(){updateData(map, isPrintView)}, 5000)
-    gpsControl = new L.Control.Gps({
-        autoActive: true,
-        title: 'Karte auf Standort zentrieren',
-        style: {radius:8,color:'#c20',fillColor:'#f23'},
-        callErr: (e) => { /** don't spam the browser */ gpsControl.activate()},
-        textErr: 'location error'
-    })
-    map.addControl(gpsControl)
-    gpsControl._button.innerHTML='🎯'
-  } else {
-//    alert(config.i18n.karte.hinweis_druckansicht)
-  }
-  
-}
-
-function fitView() {
-  var el = document.getElementById("map")
-  el.style.width="200mm"
-  el.style.height="200mm"
-  el.style.marginLeft="5mm"
+/**
+ * Alle Stände ins Bild holen. Rechnet aus den Koordinaten, nicht aus den
+ * Markern — im Druck muss der Ausschnitt VOR dem Setzen der Nadeln stehen,
+ * weil die Gruppierung den Maßstab braucht. Ohne Nachzoomen: das schob früher
+ * Randstände wieder aus dem Bild.
+ */
+function fitToStands(staende, padding) {
+  const pts = (staende || []).filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon))
+    .map(s => [s.lat, s.lon])
+  if (!pts.length) return
   map.invalidateSize()
-  var markers = []
-  map.eachLayer(function (layer) { 
-    if (typeof layer.dbId != "undefined") {
-      markers.push(layer)
-    }
-  });
-  var group = new L.featureGroup(markers)
-  map.fitBounds(group.getBounds())
-  map.zoomIn(0.5)
+  map.fitBounds(L.latLngBounds(pts), { padding: padding || [24, 24], maxZoom: 18 })
+}
 
+/**
+ * Druckansicht: Ausschnitt festlegen → gruppieren → nummerieren → zeichnen.
+ * @returns {Array} die Stände in ANZEIGEREIHENFOLGE (nach Gruppe)
+ */
+function layoutPrint(staende, config) {
+  fitToStands(staende, [22, 22])
+  const groups = groupNearby(staende)
+  groups.forEach((g, i) => {
+    g.nr = i + 1
+    g.members.sort(compareStreetAddress)
+    for (const m of g.members) m.nr = g.nr
+  })
+  // Nadeln neu setzen: eine je Gruppe.
+  for (const id in markersById) { markerLayer.removeLayer(markersById[id]); delete markersById[id] }
+  for (const g of groups) {
+    const m = L.marker([g.lat, g.lon], {
+      icon: markerIcon(g.nr, { print: true, count: g.members.length }),
+      title: g.members.map(s => `${s.strasse} ${s.hausnummer}`).join(' · '),
+      interactive: false,
+    })
+    markersById['g' + g.nr] = m
+    markerLayer.addLayer(m)
+  }
+  // Liste NACH GRUPPEN ausgeben, nicht rein alphabetisch. Sonst taucht eine
+  // Nummer weiter unten noch einmal auf (ein Stand, den die Gruppierung zu
+  // früheren Nachbarn gezogen hat) und sieht wie ein Fehler aus. So laufen die
+  // Nummern lückenlos aufwärts und jede steht als ein Block zusammen — und
+  // weil die Gruppen in Straßenreihenfolge nummeriert sind, bleibt die Liste
+  // praktisch alphabetisch. Zusammengehörige Adressen stehen ohnehin da, wo
+  // Besucher sie suchen: beieinander.
+  return groups.flatMap(g => g.members)
+}
+
+// Der UMD-Build von leaflet-gesture-handling (1.2.x) registriert seinen
+// Handler NICHT selbst. Ohne diesen Hook ist `gestureHandling: true` unten
+// wirkungslos — und dann zieht auf dem Handy ein Wisch mit EINEM Finger die
+// Karte, statt die Seite zu scrollen: Man kommt an der Karte vorbei nicht mehr
+// zur Liste. Muss vor dem ersten L.map() laufen.
+let gestureHookInstalled = false
+function installGestureHandling() {
+  if (gestureHookInstalled) return false
+  const GH = window.leafletGestureHandling && window.leafletGestureHandling.GestureHandling
+  if (!GH) return false
+  L.Map.addInitHook('addHandler', 'gestureHandling', GH)
+  gestureHookInstalled = true
+  return true
+}
+
+/**
+ * Marker-Ebene aufbauen: gruppierend oder nicht.
+ *
+ * Die Stärke der Gruppierung ist Geschmackssache und hängt an der Dichte des
+ * Ortes — deshalb einstellbar über `cluster_radius` in config.js UND, fürs
+ * Ausprobieren ohne Neubau, über `?cluster=<Punkte>` an der Adresse
+ * (`?cluster=off` schaltet sie ab). Der Parameter gewinnt.
+ */
+function buildMarkerLayer(config) {
+  const param = new URLSearchParams(location.search).get('cluster')
+  let on = !!config.clustering
+  let radius = Number.isFinite(config.clusterRadius) ? config.clusterRadius : 45
+
+  if (param !== null) {
+    if (/^(off|aus|0|false|nein)$/i.test(param)) on = false
+    else if (Number.isFinite(+param) && +param > 0) { on = true; radius = +param }
+  }
+  if (!on || !L.markerClusterGroup) {
+    if (on) console.warn('[karte] Clustering gewünscht, aber die Bibliothek fehlt.')
+    return L.featureGroup()
+  }
+  const maxZoom = Number(config.clusterMaxZoom)
+  console.log(`[karte] Gruppierung an · Radius ${radius} px`
+    + (maxZoom > 0 ? ` · ab Zoom ${maxZoom} einzeln` : '')
+    + (param !== null ? ' (aus der Adresse)' : ''))
+  return L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: radius,
+    ...(maxZoom > 0 ? { disableClusteringAtZoom: maxZoom } : {}),
+  })
+}
+
+function initHeimatRadar(client, config) {
+  const isPrint = config.mode === 'print'
+  const gestures = !isPrint && installGestureHandling()
+  if (!isPrint && !gestures) {
+    console.warn('[karte] Gestensteuerung nicht verfügbar — die Karte fängt Wischgesten ab.')
+  }
+
+  map = L.map('map', {
+    zoomSnap: isPrint ? 0 : 0.25,      // Druck: beliebiger Zoom = bessere Einpassung
+    maxZoom: 20,                        // von maplibre-gl-leaflet gefordert
+    minZoom: 3,
+    zoomControl: !isPrint,
+    attributionControl: !isPrint,
+    fullscreenControl: !isPrint && !!L.Control.Fullscreen,
+    dragging: !isPrint,
+    scrollWheelZoom: !isPrint,
+    doubleClickZoom: !isPrint,
+    keyboard: !isPrint,
+    gestureHandling: gestures,
+    gestureHandlingOptions: {
+      text: {
+        touch: 'Zum Bewegen zwei Finger benutzen',
+        scroll: 'Zum Zoomen Strg + Scrollen',
+        scrollMac: 'Zum Zoomen ⌘ + Scrollen',
+      },
+    },
+  }).setView(config.initialCoords, config.initialZoom)
+
+  // Vektor-Basemap: Beschriftungen werden live gerendert, sind also auf jeder
+  // Zoomstufe scharf — der Grund, warum der gedruckte Plan Straßennamen zeigt.
+  // preserveDrawingBuffer, damit der WebGL-Canvas im Ausdruck erscheint.
+  if (L.maplibreGL) {
+    L.maplibreGL({
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
+      preserveDrawingBuffer: true,
+    }).addTo(map)
+  } else {
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
+      subdomains: 'abcd', maxZoom: 20, tileSize: 512, zoomOffset: -1,
+      attribution: '© OpenStreetMap, © CARTO',
+    }).addTo(map)
+  }
+
+  markerLayer = buildMarkerLayer(config)
+  markerLayer.addTo(map)
+
+  // Objekte → Stände. Felder liegen in state.*, Koordinaten in lat/lon;
+  // die anonyme listRule liefert ohnehin nur freigeschaltete Einträge.
+  // Eigene Stände erkennt die Liste am Besitzer — angemeldet sieht man auch
+  // die noch nicht freigegebenen (Ajnas listRule: owner = @request.auth.id).
+  const me = client.ajna.currentUser()
+  const toStand = (o) => ({
+    id: o.id,
+    owner: o.owner,
+    mine: !!(me && o.owner === me.id),
+    verifiziert: !!(o.state && o.state.verifiziert),
+    strasse: (o.state && o.state.strasse) || '',
+    hausnummer: (o.state && o.state.hausnummer) || '',
+    angebot: (o.state && o.state.angebot) || '',
+    anzahl: (o.state && o.state.anzahl) || 1,
+    icon: (o.state && o.state.icon) || 'store',
+    lat: o.lat, lon: o.lon,
+  })
+
+  let initialFitDone = false
+  const render = (objects) => {
+    const staende = objects.filter(o => o.type === 'hofflohmarkt-stand').map(toStand)
+    staende.sort(compareStreetAddress)
+    hrStands = staende
+
+    if (isPrint) {
+      // Nummern kommen aus der Gruppierung — mehrere Stände an derselben
+      // Stelle teilen sich eine, und die Liste folgt dieser Reihenfolge.
+      hrStands = layoutPrint(staende, config)
+    } else {
+      // Nummern NACH dem Sortieren vergeben: Nadel und Listenzeile tragen
+      // dieselbe Zahl, und die Liste läuft die Straßen entlang.
+      staende.forEach((s, i) => { s.nr = i + 1 })
+      updateMap(staende, config)
+      if (!initialFitDone && staende.length && !gpsCentered) {
+        initialFitDone = true
+        fitToStands(staende, [30, 30])
+      }
+    }
+    updateTable(hrStands, config)
+  }
+
+  client.ajna.onObjectsChanged(render)
+  client.ajna.connect()
+
+  // Sprachwechsel: Zusammenfassung und Popups sind JS-gebaut, die erreicht
+  // der [data-i18n]-Durchlauf nicht.
+  window.addEventListener('hr:languagechange', () => {
+    if (!hrStands.length) return
+    updateSummary(hrStands, config)
+    updateMap(hrStands, config)
+    updateTable(hrStands, config)   // Spaltenbeschriftung der Stapelansicht
+  })
+
+  if (!isPrint) {
+    setupTableFilter()
+    setupBackToMap()
+    setupGps(config)
+    // Frisch freigeschaltete Stände lösen kein objects-Event aus (es ändert
+    // sich nur die Freigabe) → zusätzlich periodisch nachladen.
+    setInterval(() => client.ajna.refreshObjects().catch(() => {}), 30000)
+  } else {
+    // Vor dem Drucken neu aufbauen: Ändert der Druckdialog den Maßstab (anderes
+    // Papierformat, Skalierung), stimmt die Gruppierung sonst nicht mehr — sie
+    // hängt an Bildschirmpunkten. Danach passen Nadeln UND Nummern wieder.
+    const relayout = () => {
+      if (!hrStands.length) return
+      hrStands = layoutPrint(hrStands, config)
+      updateTable(hrStands, config)
+    }
+    window.addEventListener('beforeprint', relayout)
+    setTimeout(relayout, 1500)   // Netz, falls Daten spät eintrudeln
+  }
+}
+
+// Standort: Live-Punkt + Genauigkeitskreis, EINMALIGES Auto-Zentrieren,
+// Button zum manuellen Re-Zentrieren. Fehler still (kein Retry-Loop).
+function setupGps(config) {
+  let posMarker = null, posCircle = null, lastPos = null
+
+  map.on('locationfound', (e) => {
+    lastPos = e.latlng
+    if (!posMarker) {
+      posMarker = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map)
+      posCircle = L.circle(e.latlng, { radius: e.accuracy, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.12 }).addTo(map)
+    } else {
+      posMarker.setLatLng(e.latlng)
+      posCircle.setLatLng(e.latlng).setRadius(e.accuracy)
+    }
+    // Einmalig auf die eigene Position zentrieren — ABER nur, wenn man auch in
+    // der Nähe des Marktes ist. Wer die Karte von zu Hause aus öffnet und 20 km
+    // entfernt wohnt, bekäme sonst einen Ausschnitt ohne einen einzigen Stand
+    // zu sehen und hielte die Seite für leer. Weiter weg bleibt die Übersicht
+    // stehen; der Standortknopf zentriert weiterhin auf Wunsch.
+    if (!gpsCentered) {
+      gpsCentered = true
+      const bounds = markerLayer.getLayers().length ? markerLayer.getBounds().pad(0.6) : null
+      if (!bounds || bounds.contains(e.latlng)) {
+        map.setView(e.latlng, Math.max(map.getZoom(), 16))
+      } else {
+        console.log('[karte] Standort liegt außerhalb des Marktgebiets — Übersicht bleibt stehen')
+      }
+    }
+  })
+  map.on('locationerror', () => { /* still */ })
+
+  const Locate = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd() {
+      const b = L.DomUtil.create('a', 'leaflet-bar leaflet-control hr-locate')
+      b.href = '#'
+      b.title = t('Mein Standort')
+      // Der Knopf wird nur einmal gebaut — beim Sprachwechsel nachziehen.
+      window.addEventListener('hr:languagechange', () => { b.title = t('Mein Standort') })
+      b.innerHTML = '📍'
+      L.DomEvent.on(b, 'click', (ev) => {
+        L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev)
+        if (lastPos) map.setView(lastPos, Math.max(map.getZoom(), 16))
+        else map.locate({ setView: false, enableHighAccuracy: true })
+      })
+      return b
+    },
+  })
+  map.addControl(new Locate())
+  map.locate({ watch: true, enableHighAccuracy: true, maximumAge: 10000 })
 }
 
 function toggleFullscreen() {
-  map.toggleFullscreen()
+  if (map && map.toggleFullscreen) map.toggleFullscreen()
 }
 
-function setLanguage(selectEl) {
-  const queryString = window.location.search
-  const urlParams = new URLSearchParams(queryString)
-  // get current page
-  var pathParts = window.location.pathname.split("/")
-  while (pathParts[pathParts.length - 1].length == 0) {
-    pathParts.pop()
-  }
-  var page = pathParts[pathParts.length - 1]
-  //var url = `?l=${selectEl.value}`
-  var url =`/${selectEl.value}/${page}`
-  if (urlParams.has('key')) {
-    var key = urlParams.get("key")
-    url += `?key=${key}`
-  }
-  location.href=url
-}
-
+// ─── Client ────────────────────────────────────────────────────────────────
+// HeimatRadar-Fassade über den Ajna-Client (Browser-Port). Objekt-, Realtime-
+// und Auth-Operationen laufen über this.ajna; this.pb bleibt Escape-Hatch für
+// das, was die Bibliothek nicht abdeckt (Nutzerprofil).
 class HeimatRadarClient {
 
   constructor(config) {
     this.config = config
-    this.pb = new PocketBase(config.pocketbase_uri)
+    this.ajna = new AjnaClient({ id: 'hr', url: config.pocketbase_uri })
+    this.pb = this.ajna.pb
   }
 
-  getOwnEntry() {
-    return this.pb.collection('dorfflohmarkt').getFullList().then((e) => {
-      return e[0]
-    })
+  /** Alle eigenen Stände, nach Straße sortiert — für Konto und Bearbeitung. */
+  async getOwnEntries() {
+    const me = this.ajna.currentUser()
+    if (!me) return []
+    await this.ajna.refreshObjects()
+    const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
+    return this.ajna.getObjects()
+      .filter(o => o.type === 'hofflohmarkt-stand' && o.owner === me.id)
+      .sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
   }
 
-  isLoggedIn() {
-    return this.pb.authStore.isValid
+  /** Einen eigenen Stand nach roher ID (ohne Server-Präfix); ohne ID der erste. null = fremd oder weg. */
+  async getOwnEntry(rawId) {
+    const eigene = await this.getOwnEntries()
+    if (!rawId) return eigene[0] || null
+    return eigene.find(o => String(o.id).replace(/^[^:]+:/, '') === rawId) || null
   }
 
+  isLoggedIn() { return this.ajna.isLoggedIn() }
+
+  /** Elemente mit .isLoggedIn / .isNotLoggedIn passend ein-/ausblenden. */
   checkLoginState() {
-    let els1 = document.getElementsByClassName("isLoggedIn")
-    let els2 = document.getElementsByClassName("isNotLoggedIn")
-
-    for (var i=0; i<els1.length; i++) {
-      els1[i].style.display = this.pb.authStore.isValid ? 'block' : 'none'
-    }
-    for (var i=0; i<els2.length; i++) {
-      els2[i].style.display = this.pb.authStore.isValid ? 'none' : 'block'
-    }
+    const valid = this.ajna.isLoggedIn()
+    for (const el of document.getElementsByClassName('isLoggedIn')) el.style.display = valid ? '' : 'none'
+    for (const el of document.getElementsByClassName('isNotLoggedIn')) el.style.display = valid ? 'none' : ''
   }
 
   logout() {
-    this.pb.authStore.clear()
+    this.ajna.logout()
     window.location.reload()
   }
-
 }
+
+// Aktiven Navigationspunkt markieren (rein kosmetisch, daher clientseitig).
+document.addEventListener('DOMContentLoaded', () => {
+  const page = (location.pathname.split('/').pop() || 'karte.html').replace(/\.html$/, '')
+  for (const a of document.querySelectorAll('nav [data-page]')) {
+    if (a.dataset.page === page) a.setAttribute('aria-current', 'page')
+  }
+})

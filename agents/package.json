@@ -1,0 +1,21 @@
+{
+  "name": "heimatradar-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HeimatRadar agent: docks onto the HeimatRadar PocketBase (Ajna schema) as superuser; geocodes new stalls, notifies admins, releases verified stalls publicly (everyone:view ACE) and mails participants.",
+  "scripts": {
+    "prestart": "node ../tools/build-pages.mjs",
+    "start": "node heimatradar-bridge.mjs",
+    "setup": "node hr-setup.mjs",
+    "build": "node ../tools/build-pages.mjs",
+    "build:check": "node ../tools/build-pages.mjs --check",
+    "sync-ajna": "node ../tools/sync-ajna-lib.mjs",
+    "sync-ajna:check": "node ../tools/sync-ajna-lib.mjs --check"
+  },
+  "dependencies": {
+    "eventsource": "^4.1.0",
+    "nodemailer": "^8.0.11",
+    "pocketbase": "^0.27.0"
+  }
+}

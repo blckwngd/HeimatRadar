@@ -1,0 +1,123 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/login.html — NICHT hier ändern.
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <title data-i18n>Zum Bearbeiten anmelden</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n>Einloggen</a>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <h2 data-i18n>Zum Bearbeiten anmelden</h2>
+
+  <form action="#" id="loginForm" novalidate method="POST" class="hr-form">
+    <fieldset>
+      <label for="username" data-i18n>E-Mail</label>
+      <input type="email" id="username" autocomplete="email" maxlength="60" required
+             placeholder="deine@email.de"
+             data-i18n-attr="placeholder">
+    </fieldset>
+
+    <fieldset>
+      <label for="password" data-i18n>Passwort</label>
+      <input type="password" id="password" autocomplete="current-password" maxlength="60" required
+             placeholder="*******"
+             data-i18n-attr="placeholder">
+    </fieldset>
+
+    <p id="loginError" class="hr-error" role="alert" hidden></p>
+
+    <button type="submit" id="btnSubmit" data-i18n>Einloggen</button>
+  </form>
+
+  <footer class="hr-footer">
+  <small data-i18n><a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  HR.ready.then(({ client }) => {
+    const form = document.getElementById('loginForm')
+    const btn = document.getElementById('btnSubmit')
+    const err = document.getElementById('loginError')
+
+    const fail = (text) => {
+      err.textContent = HR_I18N.t(text)
+      err.hidden = false
+      btn.ariaBusy = false
+    }
+
+    const doLogin = (email, password) =>
+      client.ajna.login(email, password).then(() => { window.location.href = 'registrierung.html' })
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      err.hidden = true
+      if (!form.checkValidity()) return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
+      btn.ariaBusy = true
+      doLogin(document.getElementById('username').value, document.getElementById('password').value)
+        .catch(() => fail('Login fehlgeschlagen.'))
+    })
+
+    // Magic-Link von registriert.html: ?email=…&key=… — oder ?user=…&key=…
+    // für Gäste ohne Adresse (Login-Kennung ist dann der Handle gast-…).
+    const p = new URLSearchParams(window.location.search)
+    const kennung = p.get('email') || p.get('user'), key = p.get('key')
+    if (kennung && key) {
+      btn.ariaBusy = true
+      doLogin(kennung, key).catch(() => fail('Login fehlgeschlagen.'))
+    }
+  })
+</script>
+
+</body>
+</html>

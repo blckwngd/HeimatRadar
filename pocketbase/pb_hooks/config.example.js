@@ -1,45 +1,80 @@
-// pb_hooks/config.js
+// pb_hooks/config.example.js
+//
+// Vorlage für die lokale HeimatRadar-Konfiguration.
+// Kopiere diese Datei nach `config.js` und passe die Werte an.
+// (config.js ist via .gitignore lokal und wird NICHT versioniert.)
+//
+// Weitere Felder (Event-Ort, Google-Maps-Key, Mail-Einstellungen) kommen
+// in späteren Phasen dazu (Geocoding/Mail laufen über den Agent).
+
 module.exports = {
-    /** Google Maps API Key (für Geocoding) */
-    google_maps_api_key: "DEIN_KEY_HIER",
+  /** Dürfen nicht-eingeloggte Besucher Stände anmelden? */
+  allowAnonymousEntries: true,
 
-    /** Token für die Admin-Interaktionen per Direktlink (z.B. Validierung) */
-    admin_token: "DEIN_TOKEN_HIER",
-    
-    /** Liste der verfügbaren Sprachen */
-    languages: {
-        de: "Deutsch",
-        en: "Englisch"
-    },
-    
-    /** Basis-URL der Pocketbase-Instanz für HeimatRadar */
-    pocketbase_uri: "http://127.0.0.1:8090",
+  /**
+   * Muss bei der Anmeldung eine E-Mail-Adresse angegeben werden?
+   *   true  → Pflichtfeld (Bestätigungsmail, Passwort-Mail, Bearbeiten-Link)
+   *   false → optional; ohne Adresse ist der Eintrag nur auf dem Gerät der
+   *           Anmeldung bearbeitbar. Nur sinnvoll, wenn die Ajna-Instanz
+   *           Gäste ohne Adresse zulässt (settings: signup.require_email).
+   */
+  require_email: true,
 
-    /** Postleitzahl der Veranstaltung */
-    event_plz: "12345",
+  /**
+   * Müssen neue Einträge erst durch eine:n Admin verifiziert werden,
+   * bevor sie öffentlich auf der Karte erscheinen?
+   *   true  → Eintrag bleibt privat bis zur Verifizierung (keine everyone-ACE)
+   *   false → Eintrag ist sofort öffentlich (everyone:view-ACE bei Anlage)
+   */
+  requireEntryValidation: true,
 
-    /** Ort der Veranstaltung */
-    event_ort: "Musterstadt",
+  // Ein Admin-Token gibt es hier nicht mehr: Die Annehmen/Ablehnen-Links
+  // signiert und prüft der Agent selbst (ADMIN_TOKEN in agents/.env).
 
-    /** Land der Veranstaltung */
-    event_land: "Deutschland",
+  // --- Website ---
+  /**
+   * Basis-URL der PocketBase-Instanz, die der Browser anspricht.
+   *
+   * LEER LASSEN, wenn PocketBase die Website selbst ausliefert (Normalfall) —
+   * dann nimmt sie automatisch dieselbe Adresse, unter der sie geöffnet wurde.
+   * Ein fest eingetragenes "http://127.0.0.1:8090" wäre unter einer echten
+   * Domain der Rechner des BESUCHERS und die Karte bliebe leer.
+   *
+   * Nur ausfüllen, wenn die Website getrennt gehostet wird (eigener Webspace,
+   * CDN) — dann hier die öffentliche Adresse der PocketBase eintragen.
+   */
+  pocketbase_uri: "",
+  /** Verfügbare Sprachen (erste = Default). */
+  languages: { de: "Deutsch", en: "English" },
+  /** Startseite, auf die "/" weiterleitet ("karte" oder "registrierung"). */
+  initial_page: "karte",
+  /** Start-Kartenausschnitt. */
+  initial_coords: [50.45, 7.543],
+  initial_zoom: 15,
+  /** Veranstaltungsort (für Adress-Hinweis + Karten-Links). */
+  event_plz: "12345",
+  event_ort: "Musterstadt",
+  event_land: "Deutschland",
+  /** Bearbeiten eigener Einträge per Login aktivieren? */
+  enable_entry_edit: true,
 
-    /** Start-Ausschnitt der Karte */
-    initial_coords: [50.45, 7.543],
-    initial_zoom: 15,
-
-    /** Zielder Startseite (z.B. "karte" oder "reservierung") */
-    initial_page: "registrierung",
-
-    /** Daten zur Infomail, die nach Eintragung eines neuen Stands an den Admin geht */
-    mail_recipient: "your@mail.com",
-    mail_new_entry_subject: "Neuer Eintrag",
-    mail_new_entry_body_template: "Email-NeuerEintrag.html",
-    
-    /** Daten zu Bestätigungsmail, die Teilnehmer*innen nach Verifizierung durch den Admin erhalten */
-    confirmation_subject: "Teilnahme bestätigt",
-    confirmation_body_template: `Email-Teilnahmebestaetigung.html`,
-
-    /** Möglichkeiten für späteres Bearbeiten von Einträgen aktivieren oder deaktivieren */
-    enable_entry_edit: false
+  /** Marker bei dichten Lagen auf der Karte gruppieren (Clustering)? */
+  enable_clustering: false,
+  /**
+   * Wie stark wird gruppiert? Radius in BILDSCHIRMPUNKTEN — Nadeln, die enger
+   * beieinander liegen, wandern in eine Gruppe. Klein = viele Einzelnadeln
+   * (in dichten Straßen unübersichtlich), groß = wenige dicke Gruppen (man
+   * muss weit hineinzoomen). Leaflets Vorgabe ist 80; für ein Dorf sind 40–60
+   * meist angenehm.
+   *
+   * Zum Ausprobieren OHNE Neubau: `?cluster=30` an die Karten-Adresse hängen,
+   * `?cluster=off` schaltet das Gruppieren ganz ab.
+   */
+  cluster_radius: 45,
+  /**
+   * Ab dieser Zoomstufe wird nicht mehr gruppiert, egal wie eng es ist —
+   * beim Heranzoomen auf eine Straße erscheint dann jeder Stand einzeln.
+   * 0 = immer gruppieren.
+   */
+  cluster_max_zoom: 18,
 }
