@@ -236,3 +236,14 @@ body {
 input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 
 .hr-footer { text-align: center; padding: 2rem 0 1rem; }
+
+/* Eigene Stände in der Liste (nur angemeldet, nie im Druck): Zeile abgesetzt,
+   Abzeichen unter der Adresse, daneben der Sprung ins Bearbeiten. */
+.hr-mine { background: rgba(80, 170, 17, 0.07); }
+.hr-mine-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.25rem; font-size: 0.8em; }
+.hr-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 1rem; background: #3f8f10; color: #fff; font-weight: 600; }
+.hr-badge-wartet { background: #b8860b; }
+
+/* Konto-Seite: Statusfarben in der Standliste */
+.hr-status-ok { color: #3f8f10; font-weight: 600; }
+.hr-status-wartet { color: #b8860b; font-weight: 600; }

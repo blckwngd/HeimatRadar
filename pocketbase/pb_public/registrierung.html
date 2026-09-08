@@ -43,7 +43,8 @@
   </label>
   <div class="hr-navlinks">
     <a href="karte.html" data-page="karte" data-i18n>Karte</a>
-    <a href="registrierung.html" data-page="registrierung" data-i18n>Teilnehmen</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
     <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
@@ -60,7 +61,8 @@
 
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
-  <p class="isLoggedIn hr-note" style="display:none" data-i18n>Du bearbeitest deinen bestehenden Eintrag. Über „weiteren Stand anlegen“ kannst du stattdessen einen zusätzlichen Stand eintragen.</p>
+  <p id="noteEdit" class="hr-note" hidden data-i18n>Du bearbeitest einen bestehenden Stand. Unten kannst du ihn auch zurückziehen; weitere Stände legst du über „Stand anmelden“ an.</p>
+  <p id="noteNew" class="hr-note" hidden data-i18n>Du legst einen weiteren Stand an. Deine bestehenden Stände findest du unter „Konto“.</p>
 
   <form action="#" method="post" id="registrationForm" class="hr-form">
 
@@ -149,15 +151,17 @@
 
     <section>
       <h6 data-i18n>HINWEISE ZUM DATENSCHUTZ</h6>
-      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse kann online und auf Flyern und Plakaten veröffentlicht werden, um Besuchern das Auffinden des jeweiligen Verkaufsstandes zu ermöglichen. Wenn du dich für eine Erinnerung entscheidest, werden deine Daten bis zu 5 Jahre gespeichert. Andernfalls werden sie innerhalb von 7 Tagen nach der Veranstaltung von unseren Systemen gelöscht. Eine Löschung kann auch zu jedem früheren Zeitpunkt beantragt werden. Die Rechtsgrundlage der Verarbeitung ist deine Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, welche du jederzeit widerrufen kannst. Verantwortlich für die Datenverarbeitung ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe der Daten an Dritte zu anderen als den oben genannten Zwecken ist ausgeschlossen. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
+      <!-- Sachstand September 2026: Geocoding über Google, Konto auf dem Server,
+           Passwort-Mail, Selbstlöschung über die Konto-Seite. Juristische
+           Prüfung liegt beim Verein. -->
+      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und ggf. auf Flyern und Plakaten veröffentlicht, damit Besucher:innen den Stand finden; für die Anzeige auf der Karte wird die Adresse einmalig an den Geocoding-Dienst von Google übermittelt. Name, E-Mail-Adresse, Telefonnummer und Kommentar werden nicht veröffentlicht. Für deinen Eintrag entsteht ein Konto auf unserem Server; mit E-Mail-Adresse erhältst du daraus eine Mail zur Vergabe eines Passworts. Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von 7 Tagen nach der Veranstaltung. Du kannst deine Stände und dein Konto jederzeit selbst löschen (Seite „Konto“) oder die Löschung bei uns beantragen. Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du jederzeit widerrufen kannst. Verantwortlich ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe an Dritte zu anderen Zwecken findet nicht statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
     </section>
 
     <p id="regError" class="hr-error" role="alert" hidden></p>
 
     <section class="hr-actions">
       <button type="submit" id="btnSubmit" data-i18n>JETZT TEILNEHMEN</button>
-      <button type="button" class="isLoggedIn secondary outline" style="display:none"
-              onclick="neuerStand()" data-i18n>weiteren Stand anlegen</button>
+      <button type="button" id="btnDelete" class="secondary outline" hidden data-i18n>Teilnahme zurückziehen</button>
     </section>
   </form>
 
@@ -170,14 +174,6 @@
   let editId = null            // id des bearbeiteten Stands (null = neuer Stand)
 
   function checkInputValidity(el) { el.ariaInvalid = !el.checkValidity() }
-
-  function neuerStand() {
-    editId = null
-    for (const id of ['strasse', 'hausnummer', 'angebot']) document.getElementById(id).value = ''
-    document.getElementById('anzahl').selectedIndex = 0
-    document.getElementById('strasse').focus()
-    document.querySelector('.hr-note')?.setAttribute('hidden', '')
-  }
 
   HR.ready.then(({ client, config }) => {
     const form = document.getElementById('registrationForm')
@@ -210,30 +206,58 @@
     // bei Ajna eindeutig und trägt nur einen erzeugten Handle (gast-…).
     const personName = (me) => (me.app_data && me.app_data.heimatradar && me.app_data.heimatradar.name) || me.name || ''
 
-    // Eingeloggt: Kontaktdaten und bestehenden Stand vorbefüllen.
+    // Eingeloggt: Kontaktdaten vorbefüllen; mit ?stand=<id> den EIGENEN Stand
+    // zum Bearbeiten laden, sonst einen weiteren anlegen. Die Schalter
+    // übernehmen den gespeicherten Stand: Teilnahme und Datenschutz wurden bei
+    // der Anmeldung zugesagt, die Erinnerung steht in app_data.
+    const standParam = new URLSearchParams(location.search).get('stand')
     ;(async () => {
       if (!client.isLoggedIn()) return
       const me = client.ajna.currentUser()
+      const hr = (me && me.app_data && me.app_data.heimatradar) || {}
       if (me) {
         document.getElementById('name').value = personName(me)
         const emailEl = document.getElementById('email')
         emailEl.value = me.email || ''
-        emailEl.readOnly = true         // E-Mail = Login-Identität
+        emailEl.readOnly = true         // E-Mail = Login-Identität; Ändern kommt später
         document.getElementById('phone').value = me.telefon || ''
-        document.getElementById('kommentar').value =
-          (me.app_data && me.app_data.heimatradar && me.app_data.heimatradar.kommentar) || ''
+        document.getElementById('kommentar').value = hr.kommentar || ''
+        document.getElementById('inputTeilnahme').checked = true
+        document.getElementById('inputDatenschutz').checked = true
+        document.getElementById('inputErinnerung').checked = hr.erinnerung === true
+      }
+      if (!standParam) {
+        document.getElementById('noteNew').hidden = false
+        btn.textContent = HR_I18N.t('STAND ANMELDEN')
+        return
       }
       try {
-        const entry = await client.getOwnEntry()
-        if (!entry) return
+        const entry = await client.getOwnEntry(standParam)
+        if (!entry) return fail('Diesen Stand gibt es nicht (mehr) oder er gehört dir nicht.')
         editId = entry.id
         const st = entry.state || {}
         document.getElementById('strasse').value = st.strasse || ''
         document.getElementById('hausnummer').value = st.hausnummer || ''
         document.getElementById('angebot').value = st.angebot || ''
         if (st.anzahl) document.getElementById('anzahl').value = String(st.anzahl)
+        document.getElementById('noteEdit').hidden = false
+        document.getElementById('btnDelete').hidden = false
+        btn.textContent = HR_I18N.t('ÄNDERUNGEN SPEICHERN')
       } catch (e) { console.warn('Vorbefüllen fehlgeschlagen:', e) }
     })()
+
+    // Teilnahme zurückziehen: den eigenen Stand löschen (Besitzer:in darf das).
+    document.getElementById('btnDelete').addEventListener('click', async () => {
+      if (!editId) return
+      if (!confirm(HR_I18N.t('Diesen Stand wirklich löschen? Das lässt sich nicht rückgängig machen.'))) return
+      try {
+        await client.ajna.deleteObject(editId)
+        window.location.href = 'konto.html?was=geloescht'
+      } catch (e) {
+        console.error('Löschen fehlgeschlagen:', e)
+        fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
+      }
+    })
 
     const standDaten = (f) => ({
       type: 'hofflohmarkt-stand',
@@ -249,7 +273,7 @@
       // die users-Collection über alle Ajna-Anwendungen hinweg dieselbe.
       // users.name bleibt unangetastet (bei Ajna eindeutig, siehe oben).
       const appData = me.app_data || {}
-      appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name, kommentar: f.kommentar })
+      appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name, kommentar: f.kommentar, erinnerung: f.erinnerung })
       await client.ajna.updateCurrentUser({ telefon: f.telefon, app_data: appData })
 
       if (editId) {
@@ -260,7 +284,7 @@
       } else {
         await client.ajna.createObject(standDaten(f))
       }
-      window.location.href = 'registriert.html'
+      window.location.href = editId ? 'registriert.html?was=geaendert' : 'registriert.html?was=neu'
     }
 
     /** Zufallszeichen aus dem Browser-Zufallsgenerator (Schlüssel, Handle). */
@@ -284,7 +308,10 @@
       const daten = {
         password: key, passwordConfirm: key, emailVisibility: false,
         telefon: f.telefon,
-        app_data: { heimatradar: { name: f.name, kommentar: f.kommentar, angelegt_von_hr: true } },
+        // erinnerung = Wunsch nach der Erinnerungsmail im nächsten Jahr;
+        // einwilligung = wann Teilnahme und Datenschutzhinweis zugesagt wurden.
+        app_data: { heimatradar: { name: f.name, kommentar: f.kommentar, erinnerung: f.erinnerung,
+                                   einwilligung: new Date().toISOString(), angelegt_von_hr: true } },
       }
       if (f.email) daten.email = f.email
       // users.name ist bei Ajna eindeutig → erzeugter Handle nach Ajnas
@@ -347,6 +374,7 @@
         name: val('name'), email: val('email'), telefon: val('phone'),
         strasse: val('strasse'), hausnummer: val('hausnummer'),
         anzahl: parseInt(val('anzahl'), 10), angebot: val('angebot'), kommentar: val('kommentar'),
+        erinnerung: document.getElementById('inputErinnerung').checked,
       }
       try {
         if (client.isLoggedIn()) await saveLoggedIn(f)

@@ -14,7 +14,8 @@ und Besucher:innen finden alle Stände auf einer interaktiven Karte.
   eine Mail mit einem *Annehmen*- und einem *Ablehnen*-Link
 - **Automatische Kartenpins** durch Geocodierung der Adressen
 - **Mehrsprachig** (Deutsch/Englisch), **Druckansicht** mit QR-Code
-- Teilnehmende können ihren Eintrag später **selbst bearbeiten** (Login)
+- Teilnehmende sehen ihre Stände unter **Konto**, können sie **selbst bearbeiten**,
+  zurückziehen und das Konto samt Ständen löschen
 
 ---
 
@@ -102,6 +103,7 @@ npm start
 - **Karte:** `http://127.0.0.1:8090/karte.html`
 - **Aushang zum Ausdrucken:** `http://127.0.0.1:8090/druck.html`
 - **Anmeldung:** `http://127.0.0.1:8090/registrierung.html`
+- **Konto** (eigene Stände, Löschen): `http://127.0.0.1:8090/konto.html`
 - **Administration:** `http://127.0.0.1:8090/_/`
 
 Die alten Adressen ohne `.html` (auch `/de/karte` und `/karte?print`) leiten

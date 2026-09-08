@@ -192,6 +192,30 @@ function updateTable(staende, config) {
     angebot.textContent = stand.angebot || '–'
     tr.appendChild(angebot)
 
+    // Eigene Stände: markieren, Freigabe-Stand zeigen, direkt zum Bearbeiten.
+    if (stand.mine && config.mode !== 'print') {
+      tr.classList.add('hr-mine')
+      const mine = document.createElement('div')
+      mine.className = 'hr-mine-badges'
+      const b = document.createElement('span')
+      b.className = 'hr-badge'
+      b.textContent = t('Mein Stand')
+      mine.appendChild(b)
+      if (!stand.verifiziert) {
+        const w = document.createElement('span')
+        w.className = 'hr-badge hr-badge-wartet'
+        w.textContent = t('wartet auf Freigabe')
+        mine.appendChild(w)
+      }
+      if (config.enableEntryEdit) {
+        const e = document.createElement('a')
+        e.href = 'registrierung.html?stand=' + encodeURIComponent(String(stand.id).replace(/^[^:]+:/, ''))
+        e.textContent = t('bearbeiten')
+        mine.appendChild(e)
+      }
+      addr.appendChild(mine)
+    }
+
     if (config.mode !== 'print') {
       tr.classList.add('hr-row-linked')
       tr.addEventListener('mouseenter', () => focusStand(stand.id))
@@ -451,8 +475,14 @@ function initHeimatRadar(client, config) {
 
   // Objekte → Stände. Felder liegen in state.*, Koordinaten in lat/lon;
   // die anonyme listRule liefert ohnehin nur freigeschaltete Einträge.
+  // Eigene Stände erkennt die Liste am Besitzer — angemeldet sieht man auch
+  // die noch nicht freigegebenen (Ajnas listRule: owner = @request.auth.id).
+  const me = client.ajna.currentUser()
   const toStand = (o) => ({
     id: o.id,
+    owner: o.owner,
+    mine: !!(me && o.owner === me.id),
+    verifiziert: !!(o.state && o.state.verifiziert),
     strasse: (o.state && o.state.strasse) || '',
     hausnummer: (o.state && o.state.hausnummer) || '',
     angebot: (o.state && o.state.angebot) || '',
@@ -585,12 +615,22 @@ class HeimatRadarClient {
     this.pb = this.ajna.pb
   }
 
-  /** Eigenen (ersten) Stand laden — fürs Vorbefüllen der Bearbeitung. */
-  async getOwnEntry() {
+  /** Alle eigenen Stände, nach Straße sortiert — für Konto und Bearbeitung. */
+  async getOwnEntries() {
     const me = this.ajna.currentUser()
-    if (!me) return null
+    if (!me) return []
     await this.ajna.refreshObjects()
-    return this.ajna.getObjects().find(o => o.type === 'hofflohmarkt-stand' && o.owner === me.id) || null
+    const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
+    return this.ajna.getObjects()
+      .filter(o => o.type === 'hofflohmarkt-stand' && o.owner === me.id)
+      .sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
+  }
+
+  /** Einen eigenen Stand nach roher ID (ohne Server-Präfix); ohne ID der erste. null = fremd oder weg. */
+  async getOwnEntry(rawId) {
+    const eigene = await this.getOwnEntries()
+    if (!rawId) return eigene[0] || null
+    return eigene.find(o => String(o.id).replace(/^[^:]+:/, '') === rawId) || null
   }
 
   isLoggedIn() { return this.ajna.isLoggedIn() }

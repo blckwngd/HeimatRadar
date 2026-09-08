@@ -43,7 +43,8 @@
   </label>
   <div class="hr-navlinks">
     <a href="karte.html" data-page="karte" data-i18n>Karte</a>
-    <a href="registrierung.html" data-page="registrierung" data-i18n>Teilnehmen</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
     <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
@@ -57,10 +58,24 @@
 </nav>
 
   <article>
-    <h2 data-i18n>Du bist registriert!</h2>
-    <p data-i18n>Vielen Dank für deine Teilnahme am Hof- und Gartenflohmarkt! Bitte beachte, dass dein Eintrag erst auf der Karte erscheint, wenn er von uns verifiziert wurde. Wenn du eine Mailadresse hinterlegt hast erhältst du dann eine Information.</p>
+    <!-- Drei Anlässe, eine Seite: erste Anmeldung (Vorgabe), ein weiterer
+         Stand einer eingeloggten Person (?was=neu), gespeicherte Änderung
+         (?was=geaendert). Ohne JavaScript steht die Vorgabe. -->
+    <div id="wasRegistriert">
+      <h2 data-i18n>Du bist registriert!</h2>
+      <p data-i18n>Vielen Dank für deine Teilnahme am Hof- und Gartenflohmarkt! Bitte beachte, dass dein Eintrag erst auf der Karte erscheint, wenn er von uns verifiziert wurde. Wenn du eine Mailadresse hinterlegt hast erhältst du dann eine Information.</p>
+    </div>
+    <div id="wasNeu" hidden>
+      <h2 data-i18n>Dein weiterer Stand ist eingetragen.</h2>
+      <p data-i18n>Er erscheint auf der Karte, sobald wir ihn freigegeben haben. Alle deine Stände findest du unter „Konto“.</p>
+    </div>
+    <div id="wasGeaendert" hidden>
+      <h2 data-i18n>Änderungen gespeichert.</h2>
+      <p data-i18n>Dein Stand ist aktualisiert. Alle deine Stände findest du unter „Konto“.</p>
+    </div>
 
-    <p><a href="karte.html" role="button" data-i18n>Zur Karte aller Stände</a></p>
+    <p><a href="karte.html" role="button" data-i18n>Zur Karte aller Stände</a>
+       <a id="linkKonto" href="konto.html" role="button" class="secondary" hidden data-i18n>Zu meinen Ständen</a></p>
 
     <section id="editLinkSection" hidden>
       <mark><span data-i18n>Du kannst deinen Eintrag nachträglich bearbeiten, indem du folgenden Link benutzt:</span>
@@ -82,8 +97,15 @@
 
 <script>
   HR.ready.then(({ config }) => {
-    if (!config.enable_entry_edit) return
     const p = new URLSearchParams(window.location.search)
+    const was = p.get('was')
+    if (was === 'neu' || was === 'geaendert') {
+      document.getElementById('wasRegistriert').hidden = true
+      document.getElementById(was === 'neu' ? 'wasNeu' : 'wasGeaendert').hidden = false
+      document.getElementById('linkKonto').hidden = false
+      return
+    }
+    if (!config.enable_entry_edit) return
     const key = p.get('key'), email = p.get('email'), user = p.get('user')
     if (!key || !(email || user)) return
     const url = new URL('login.html', window.location.href)
