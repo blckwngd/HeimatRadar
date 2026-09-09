@@ -17,3 +17,7 @@ node_modules/
 
 # je Installation: deutsche Umformulierungen (Vorlage: lang/de.example.js)
 pocketbase/pb_public/inc/heimatradar/lang/de.js
+
+# Server-Installation (install.sh / tools/installer.mjs)
+/ajna/
+/.installer.json

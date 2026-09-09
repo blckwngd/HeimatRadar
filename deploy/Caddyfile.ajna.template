@@ -1,0 +1,27 @@
+
+# ── Ajna-Web-Client (Verwaltung) ────────────────────────────────────────
+{{AJNA_SITE}} {
+    import pocketbase
+    import sicherheit
+    encode gzip
+
+    handle /ajnaapi/* {
+        import ajna_zugang
+        reverse_proxy 127.0.0.1:3000
+    }
+
+    # Anmeldeseite — VOR der Sperre, sonst käme niemand hinein.
+    handle /zugang.html {
+        root * {{AJNA_CLIENT}}
+        file_server
+    }
+
+    handle {
+        import ajna_zugang
+        # Bundles haben feste Namen → vor Nutzung revalidieren (billiges 304).
+        @assets path *.js *.css
+        header @assets Cache-Control "no-cache"
+        root * {{AJNA_CLIENT}}
+        file_server
+    }
+}

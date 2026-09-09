@@ -1,0 +1,25 @@
+# HeimatRadar — Ajna-Backend (/ajnaapi/*) für den Ajna-Web-Client. Erzeugt von tools/installer.mjs.
+# Nur nötig, wenn der Ajna-Client mit installiert wurde (Verwaltung → ajna.<Domain>).
+[Unit]
+Description=HeimatRadar Ajna-API (Express)
+After=heimatradar-pocketbase.service network-online.target
+Wants=heimatradar-pocketbase.service
+
+[Service]
+Type=simple
+User=heimatradar
+Group=heimatradar
+WorkingDirectory={{ROOT}}/ajna
+ExecStart={{NODE}} {{ROOT}}/ajna/server/index.js
+Environment=PORT=3000
+Environment=AJNA_PB_URL=http://127.0.0.1:8090
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=5
+ProtectSystem=full
+ReadWritePaths={{ROOT}}/ajna
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,54 @@
+# /etc/caddy/Caddyfile — erzeugt von HeimatRadars Installer (tools/installer.mjs).
+# Von Hand änderbar; `heimatradar setup` schreibt die Datei neu.
+#
+# Aufteilung:
+#   {{HR_SITE}}          HeimatRadar (Karte, Anmeldung, Konto) — PocketBase liefert die Seiten
+#   /_/*, /api/*         PocketBase-Verwaltung und -API (auf beiden Adressen)
+#   {{AJNA_SITE}}        Ajnas Web-Client, nur für wen die Instanz-Einstellung
+#                        client.access es erlaubt (Vorgabe hier: Superuser)
+{
+    email {{ACME_EMAIL}}
+{{GLOBAL_EXTRA}}}
+
+# Zugang zum Ajna-Client: Caddy fragt vor jeder Auslieferung bei PocketBase
+# nach (pb_hooks/clientzugang.js). 204 = ausliefern, 302 = zur Anmeldeseite.
+(ajna_zugang) {
+    forward_auth 127.0.0.1:8090 {
+        uri /api/client-access
+        copy_headers X-Ajna-Konto
+    }
+}
+
+# PocketBase-Verwaltung und -API, für beide Adressen gleich.
+# flush_interval -1 + langes Read-Timeout: Pflicht für Realtime (SSE).
+(pocketbase) {
+    handle /_/* {
+        reverse_proxy 127.0.0.1:8090
+    }
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8090 {
+            flush_interval -1
+            transport http {
+                read_timeout 24h
+            }
+        }
+    }
+}
+
+(sicherheit) {
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+{{HSTS}}    }
+}
+
+# ── HeimatRadar ─────────────────────────────────────────────────────────
+{{HR_SITE}} {
+    import pocketbase
+    import sicherheit
+    encode gzip
+    handle {
+        reverse_proxy 127.0.0.1:8090
+    }
+}
+{{AJNA_BLOCK}}

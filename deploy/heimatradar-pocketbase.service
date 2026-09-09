@@ -1,0 +1,24 @@
+# HeimatRadar — PocketBase (Datenbank, API, Website). Erzeugt von tools/installer.mjs.
+# Bindet nur an 127.0.0.1 — nach außen spricht ausschließlich Caddy (HTTPS).
+[Unit]
+Description=HeimatRadar PocketBase
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=heimatradar
+Group=heimatradar
+WorkingDirectory={{ROOT}}/pocketbase
+ExecStart={{ROOT}}/pocketbase/pocketbase serve --http=127.0.0.1:8090 --dir {{ROOT}}/pocketbase/pb_data --hooksDir {{ROOT}}/pocketbase/pb_hooks --migrationsDir {{ROOT}}/pocketbase/pb_migrations --publicDir {{ROOT}}/pocketbase/pb_public
+Restart=always
+RestartSec=3
+LimitNOFILE=8192
+# Sicherheitsnetz: PocketBase darf nur in seine Daten schreiben.
+ProtectSystem=full
+ReadWritePaths={{ROOT}}/pocketbase/pb_data {{ROOT}}/pocketbase/pb_migrations
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

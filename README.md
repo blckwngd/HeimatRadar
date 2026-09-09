@@ -34,7 +34,59 @@ und Besucher:innen finden alle Stände auf einer interaktiven Karte.
 
 ---
 
-## Installation – Schritt für Schritt
+## Installation auf einem eigenen Server (empfohlen)
+
+Für einen Linux-Server (Debian oder Ubuntu, z. B. ein kleiner VPS) gibt es einen
+Installer, der alles in einem Durchgang einrichtet. Auf dem Server als root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/blckwngd/HeimatRadar/main/install.sh | sudo bash
+```
+
+Der Installer besorgt Node.js, Caddy (Webserver mit automatischem HTTPS) und
+PocketBase, legt den Code unter `/opt/heimatradar` ab und startet dann einen
+**Einrichtungsassistenten** mit fünf Fragen: Domain, E-Mail-Adresse der
+Verwaltung, Veranstaltungsort, Google-Maps-Schlüssel (optional), Mailversand
+(optional). Jeder Schritt erklärt, wozu die Angabe dient und was ohne sie
+fehlt. Danach laufen PocketBase, der Agent und Caddy als Dienste, die beim
+Neustart des Servers von selbst wieder starten.
+
+Was du vorher brauchst:
+
+- eine **Domain**, die auf den Server zeigt (A-Eintrag beim Domain-Anbieter);
+  Ports 80 und 443 müssen erreichbar sein. Ohne Domain läuft alles nur über
+  die IP-Adresse und ohne HTTPS — zum Ausprobieren in Ordnung, für den Betrieb
+  nicht (die Freigabe-Links funktionieren im Browser nur über HTTPS).
+- optional eine zweite Subdomain (Vorgabe `ajna.<deine Domain>`) für **Ajnas
+  eigenen Web-Client**. Er ist nur für die Verwaltung gedacht und deshalb
+  standardmäßig nur nach Anmeldung als Superuser erreichbar (Instanz-
+  Einstellung `client.access`, siehe Ajnas `docs/betrieb.md`).
+
+Am Ende zeigt der Assistent die **Zugangsdaten** für die Verwaltung
+(`https://<Domain>/_/`): Anmeldename ist deine E-Mail-Adresse, das Passwort
+wird zufällig erzeugt und liegt zusätzlich in `/root/heimatradar-zugangsdaten.txt`.
+Du kannst es in der Verwaltung ändern; trage es dann auch in `agents/.env` ein.
+
+Danach gibt es den Befehl `heimatradar`:
+
+| Befehl | Wirkung |
+|---|---|
+| `heimatradar status` | Dienste, Erreichbarkeit, Adressen |
+| `heimatradar logs [pocketbase\|agent\|ajna-api\|caddy]` | Protokoll live |
+| `heimatradar update` | neue Version holen, bauen, Dienste neu starten |
+| `heimatradar setup` | Einrichtung erneut durchlaufen (z. B. SMTP nachtragen) |
+| `heimatradar neustart` | alle Dienste neu starten |
+| `heimatradar zugangsdaten` | Superuser-Zugang anzeigen |
+
+Der Installer lässt sich gefahrlos wiederholen: Vorhandenes wird aktualisiert,
+die bisherigen Antworten stehen als Vorgabe. Für Tests und automatisierte
+Installationen nimmt er Antworten aus einer Datei (`HR_ANTWORTEN=antworten.json`,
+Schlüssel siehe Kopf von `tools/installer.mjs`) und den Code aus einem
+lokalen Pfad (`HR_QUELLE`, `AJNA_QUELLE`).
+
+---
+
+## Installation von Hand – Schritt für Schritt
 
 ### 1. PocketBase besorgen
 Lade die passende PocketBase-Datei herunter und lege sie in den Ordner `pocketbase/`:

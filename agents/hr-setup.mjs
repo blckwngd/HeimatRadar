@@ -22,7 +22,7 @@
 //
 // Aufruf:  npm run setup        (oder: node hr-setup.mjs)
 
-import { readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
@@ -91,52 +91,9 @@ async function confirm(question, def = true) {
 }
 
 // ─── .env lesen/schreiben ──────────────────────────────────────────────────
-export function readEnv(path = ENV_PATH) {
-  const out = {}
-  if (!existsSync(path)) return out
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const s = line.replace(/^\s*#.*$/, '').trim()
-    if (!s) continue
-    const m = s.match(/^([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/i)
-    if (!m) continue
-    let v = m[2].trim()
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1)
-    out[m[1]] = v
-  }
-  return out
-}
-
-export const ENV_LAYOUT = [
-  ['PocketBase / Superuser-Anbindung', ['HR_PB_URL', 'HR_SU_EMAIL', 'HR_SU_PASSWORD']],
-  ['Geocoding (Google Maps Geocoding API)', ['GOOGLE_MAPS_API_KEY', 'EVENT_PLZ', 'EVENT_ORT', 'EVENT_LAND']],
-  ['Admin-Benachrichtigung + Direktlinks', ['ADMIN_EMAIL', 'ADMIN_TOKEN', 'PUBLIC_BASE_URL']],
-  ['SMTP (nodemailer) — ohne SMTP_HOST nur Dry-Run', ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']],
-]
-
-/** Werte quoten, wenn sie Leerzeichen oder Sonderzeichen enthalten. */
-const quote = (v) => (/^[A-Za-z0-9_.:\/@-]*$/.test(v) ? v : `"${String(v).replace(/"/g, '\\"')}"`)
-
-export function writeEnv(path, values, previous) {
-  const known = new Set(ENV_LAYOUT.flatMap(([, keys]) => keys))
-  const lines = [
-    '# HeimatRadar-Bridge — erzeugt von `npm run setup` (hr-setup.mjs).',
-    '# Von Hand änderbar; der Assistent übernimmt beim nächsten Lauf die Werte',
-    '# als Vorgabe. Diese Datei enthält Zugangsdaten und ist gitignored.',
-  ]
-  for (const [title, keys] of ENV_LAYOUT) {
-    lines.push('', `# --- ${title} ---`)
-    for (const k of keys) lines.push(`${k}=${quote(values[k] ?? '')}`)
-  }
-  // Alles, was der Assistent nicht kennt, bleibt erhalten — sonst verlöre ein
-  // Update des Agenten still die von Hand ergänzten Einstellungen.
-  const extra = Object.keys(previous).filter(k => !known.has(k))
-  if (extra.length) {
-    lines.push('', '# --- weitere Einstellungen (vom Assistenten unverändert übernommen) ---')
-    for (const k of extra) lines.push(`${k}=${quote(previous[k])}`)
-  }
-  writeFileSync(path, lines.join('\n') + '\n')
-  try { chmodSync(path, 0o600) } catch { /* Windows/FAT: nicht kritisch */ }
-}
+// Gemeinsam mit tools/installer.mjs (Server-Installer): agents/env-datei.mjs.
+import { readEnv, writeEnv, ENV_LAYOUT } from './env-datei.mjs'
+export { readEnv, writeEnv, ENV_LAYOUT }
 
 // ─── pb_hooks/config.js ────────────────────────────────────────────────────
 /** Einzelnen String-Wert aus config.js lesen (ohne die Datei auszuführen). */

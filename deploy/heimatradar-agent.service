@@ -1,0 +1,22 @@
+# HeimatRadar — Agent (Geocodierung, Benachrichtigungen, Freigaben). Erzeugt von tools/installer.mjs.
+# Konfiguration: {{ROOT}}/agents/.env (Zugangsdaten, nur für den Dienstnutzer lesbar).
+[Unit]
+Description=HeimatRadar Agent
+After=heimatradar-pocketbase.service network-online.target
+Wants=heimatradar-pocketbase.service
+
+[Service]
+Type=simple
+User=heimatradar
+Group=heimatradar
+WorkingDirectory={{ROOT}}/agents
+ExecStart={{NODE}} {{ROOT}}/agents/heimatradar-bridge.mjs
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+ProtectSystem=full
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
