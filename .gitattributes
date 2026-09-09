@@ -1,0 +1,14 @@
+# Textdateien immer mit LF auschecken — die Erzeuger (build-pages, sync-ajna-lib)
+# schreiben LF, und ein Windows-Checkout mit CRLF würde ihre Prüfungen sonst
+# als „veraltet“ melden. Binärdateien bleiben unangetastet.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.exe binary
+*.db binary
+*.zip binary
