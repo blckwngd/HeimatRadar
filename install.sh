@@ -69,6 +69,11 @@ if ! id heimatradar >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir "$ROOT" --shell /usr/sbin/nologin heimatradar
 fi
 mkdir -p "$ROOT"; chown heimatradar:heimatradar "$ROOT"; chmod 755 "$ROOT"
+# root fragt die Repos des Dienstnutzers ab (Versionsanzeige, heimatradar
+# update) — git verweigert das sonst („dubious ownership“).
+for repo in "$ROOT" "$ROOT/ajna"; do
+  git config --system --get-all safe.directory 2>/dev/null | grep -qx "$repo" || git config --system --add safe.directory "$repo"
+done
 # npm-Cache außerhalb des Repos, sonst läge ~/.npm mitten im Arbeitsverzeichnis.
 export npm_config_cache=/var/cache/heimatradar/npm
 mkdir -p "$npm_config_cache"; chown -R heimatradar:heimatradar /var/cache/heimatradar
