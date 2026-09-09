@@ -63,17 +63,23 @@ fi
 gruen "Caddy $(caddy version | cut -d' ' -f1)"
 
 titel "2/4 Nutzer und Code"
+# Kein --create-home: Das Home IST das Repo, und git clone will einen leeren
+# Ordner (die Skeleton-Dateien .bashrc/.profile hätten ihn schon gefüllt).
 if ! id heimatradar >/dev/null 2>&1; then
-  useradd --system --create-home --home-dir "$ROOT" --shell /usr/sbin/nologin heimatradar
+  useradd --system --no-create-home --home-dir "$ROOT" --shell /usr/sbin/nologin heimatradar
 fi
-mkdir -p "$ROOT"; chown heimatradar:heimatradar "$ROOT"
-# Der Klon aus einem lokalen Pfad (Tests) braucht Leserecht als heimatradar;
-# bei Bedarf als root klonen und danach übergeben.
+mkdir -p "$ROOT"; chown heimatradar:heimatradar "$ROOT"; chmod 755 "$ROOT"
+# npm-Cache außerhalb des Repos, sonst läge ~/.npm mitten im Arbeitsverzeichnis.
+export npm_config_cache=/var/cache/heimatradar/npm
+mkdir -p "$npm_config_cache"; chown -R heimatradar:heimatradar /var/cache/heimatradar
 klonen() {  # $1 = Quelle, $2 = Ziel, $3 = Branch (leer = Vorgabe des Repos)
   if [ -d "$2/.git" ]; then
     sudo -u heimatradar git -C "$2" fetch -q origin
     sudo -u heimatradar git -C "$2" checkout -q "${3:-$(git -C "$2" rev-parse --abbrev-ref HEAD)}"
     sudo -u heimatradar git -C "$2" pull -q --ff-only
+  elif [ -d "$2" ] && [ -n "$(ls -A "$2")" ]; then
+    rot "$2 ist nicht leer, enthält aber kein Git-Repo. Bitte leeren oder umbenennen, dann erneut starten."
+    exit 1
   else
     git clone -q ${3:+--branch "$3"} "$1" "$2"
     chown -R heimatradar:heimatradar "$2"
@@ -98,10 +104,11 @@ if [ ! -x "$PB" ] || ! "$PB" --version 2>/dev/null | grep -q "$POCKETBASE_VERSIO
   chown heimatradar:heimatradar "$PB"; chmod 755 "$PB"
 fi
 gruen "PocketBase $("$PB" --version | awk '{print $3}')"
-sudo -u heimatradar bash -c "cd '$ROOT/agents' && npm ci --omit=dev --no-audit --no-fund --loglevel=error"
+sudo -u heimatradar -H env npm_config_cache="$npm_config_cache" bash -c "cd '$ROOT/agents' && npm ci --omit=dev --no-audit --no-fund --loglevel=error"
 gruen "Agent-Abhängigkeiten"
 if [ -d "$ROOT/ajna/.git" ]; then
-  sudo -u heimatradar bash -c "cd '$ROOT/ajna' && npm ci --no-audit --no-fund --loglevel=error"
+  echo "  (Ajna-Abhängigkeiten — das dauert ein paar Minuten)"
+  sudo -u heimatradar -H env npm_config_cache="$npm_config_cache" bash -c "cd '$ROOT/ajna' && npm ci --no-audit --no-fund --loglevel=error"
   gruen "Ajna-Abhängigkeiten"
 fi
 

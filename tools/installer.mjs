@@ -120,7 +120,7 @@ function sh(cmd, argv, { cwd, still = false } = {}) {
   return r.stdout || ''
 }
 /** Als Dienstnutzer ausführen (Dateien gehören ihm; root soll nichts anlegen, was er nachher nicht lesen darf). */
-const alsNutzer = (cmd, argv, opts = {}) => sh('sudo', ['-u', NUTZER, '-H', 'env', `PATH=${process.env.PATH}`, cmd, ...argv], opts)
+const alsNutzer = (cmd, argv, opts = {}) => sh('sudo', ['-u', NUTZER, '-H', 'env', `PATH=${process.env.PATH}`, 'npm_config_cache=/var/cache/heimatradar/npm', cmd, ...argv], opts)
 const systemctl = (...a) => sh('systemctl', a, { still: true })
 const dienstAktiv = (name) => spawnSync('systemctl', ['is-active', '--quiet', name]).status === 0
 function chownR(pfad) { sh('chown', ['-R', `${NUTZER}:${NUTZER}`, pfad], { still: true }) }

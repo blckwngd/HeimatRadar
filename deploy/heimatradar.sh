@@ -11,6 +11,7 @@
 set -euo pipefail
 
 ROOT="${HR_ROOT:-/opt/heimatradar}"
+export npm_config_cache=/var/cache/heimatradar/npm
 DIENSTE=(heimatradar-pocketbase heimatradar-agent)
 [ -f /etc/systemd/system/heimatradar-ajna-api.service ] && DIENSTE+=(heimatradar-ajna-api)
 
