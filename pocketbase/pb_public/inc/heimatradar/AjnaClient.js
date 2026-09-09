@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaClient.js @ 517f205
+// Quelle: Ajna client/core/AjnaClient.js @ 6b06811
 // Browser-Port: globales PocketBase (pocketbase.umd.js) statt ESM-Import, kein Build.
 //
 // `PocketBase` kommt global aus pocketbase.umd.js (siehe Kopf oben).
