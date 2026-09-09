@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/karma.js @ 6b06811
+// Quelle: Ajna pocketbase/pb_hooks/karma.js @ 63d25c9
 //
 /// <reference path="../pb_data/types.d.ts" />
 
