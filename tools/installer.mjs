@@ -165,17 +165,41 @@ async function smtpPruefen(s) {
 
 // ─── Vorlagen füllen ───────────────────────────────────────────────────────
 const fuelle = (text, werte) => text.replace(/\{\{([A-Z_]+)\}\}/g, (_, k) => (werte[k] ?? ''))
-function configSchreiben(a) {
-  let t = readFileSync(existsSync(CONFIG_PATH) ? CONFIG_PATH : CONFIG_EXAMPLE, 'utf8')
+/** config.js aus einem Text erzeugen: Werte ersetzen, Kommentare und alles Übrige behalten. */
+function configText(vorlage, a) {
+  let t = vorlage
   const setze = (key, wert) => {
-    const re = new RegExp(`^(\\s*${key}\\s*:\\s*)[^,\\n]*(,?)`, 'm')
+    // Wert = Liste [..], Zeichenkette ".." oder ein einzelnes Token — nie über
+    // ein Komma in einer Liste hinaus (initial_coords hat zwei Zahlen).
+    const re = new RegExp(`^(\\s*${key}\\s*:\\s*)(\\[[^\\]]*\\]|"[^"]*"|[^,\\n]*)(,?)`, 'm')
     if (!re.test(t)) throw new Error(`config: Schlüssel ${key} nicht gefunden`)
-    t = t.replace(re, `$1${wert}$2`)
+    t = t.replace(re, `$1${wert}$3`)
   }
   setze('event_plz', JSON.stringify(a.plz)); setze('event_ort', JSON.stringify(a.ort)); setze('event_land', JSON.stringify(a.land))
   setze('initial_coords', `[${a.lat}, ${a.lon}]`); setze('initial_zoom', String(a.zoom || 15))
   setze('enable_entry_edit', 'true')
-  t = t.replace(/^\/\/ pb_hooks\/config\.example\.js.*$/m, '// pb_hooks/config.js — erzeugt von tools/installer.mjs (heimatradar setup); von Hand änderbar.')
+  return t.replace(/^\/\/ pb_hooks\/config\.example\.js.*$/m, '// pb_hooks/config.js — erzeugt von tools/installer.mjs (heimatradar setup); von Hand änderbar.')
+}
+/** Ist der Text gültiges config.js mit den erwarteten Werten? (Ausführen in einer Sandbox ohne Zugriff auf irgendwas.) */
+function configGueltig(text, a) {
+  try {
+    const module = { exports: {} }
+    new Function('module', 'exports', 'require', text)(module, module.exports, () => { throw new Error('require') })
+    const c = module.exports
+    return Array.isArray(c.initial_coords) && c.initial_coords.length === 2 && c.initial_coords.every(Number.isFinite)
+      && c.event_ort === a.ort && c.event_plz === a.plz
+  } catch { return false }
+}
+function configSchreiben(a) {
+  // Vorhandene config.js als Vorlage (Handänderungen bleiben) — aber nur, wenn
+  // das Ergebnis gültig ist; sonst frisch aus config.example.js.
+  let t = null
+  if (existsSync(CONFIG_PATH)) {
+    try { t = configText(readFileSync(CONFIG_PATH, 'utf8'), a) } catch { t = null }
+    if (t && !configGueltig(t, a)) { warn('Vorhandene config.js war nicht lesbar — wird aus config.example.js neu erzeugt.'); t = null }
+  }
+  if (!t) t = configText(readFileSync(CONFIG_EXAMPLE, 'utf8'), a)
+  if (!configGueltig(t, a)) throw new Error('config.js konnte nicht erzeugt werden (Vorlage geändert?)')
   writeFileSync(CONFIG_PATH, t)
   chownR(CONFIG_PATH)
 }

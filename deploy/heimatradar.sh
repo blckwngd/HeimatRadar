@@ -72,15 +72,24 @@ update() {
   echo "▶ Dienste neu starten (PocketBase spielt neue Migrationen beim Start ein) …"
   systemctl restart "${DIENSTE[@]}"
   systemctl reload caddy || systemctl restart caddy
+  warte_auf_pocketbase
   echo "✓ Update fertig."
   status
+}
+
+warte_auf_pocketbase() {
+  for _ in $(seq 1 30); do
+    curl -s -o /dev/null http://127.0.0.1:8090/api/health && return 0
+    sleep 0.5
+  done
+  return 1
 }
 
 case "${1:-status}" in
   status)       status ;;
   logs)         logs "${2:-}" ;;
   update)       update ;;
-  neustart)     als_root neustart; systemctl restart "${DIENSTE[@]}"; systemctl reload caddy; status ;;
+  neustart)     als_root neustart; systemctl restart "${DIENSTE[@]}"; systemctl reload caddy; warte_auf_pocketbase; status ;;
   setup)        als_root setup; exec node "$ROOT/tools/installer.mjs" --erneut < /dev/tty ;;
   zugangsdaten) als_root zugangsdaten; cat /root/heimatradar-zugangsdaten.txt ;;
   -h|--help|hilfe) sed -n '2,11p' "$0" ;;
