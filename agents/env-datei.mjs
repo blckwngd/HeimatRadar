@@ -30,6 +30,16 @@ export const ENV_LAYOUT = [
   ['PocketBase / Superuser-Anbindung', ['HR_PB_URL', 'HR_SU_EMAIL', 'HR_SU_PASSWORD']],
   ['Geocoding (Google Maps Geocoding API)', ['GOOGLE_MAPS_API_KEY', 'EVENT_PLZ', 'EVENT_ORT', 'EVENT_LAND']],
   ['Admin-Benachrichtigung + Direktlinks', ['ADMIN_EMAIL', 'ADMIN_TOKEN', 'PUBLIC_BASE_URL']],
+  // ORGA_GRUPPE ist der Name einer Ajna-GRUPPE (Verwaltung → Collections →
+  // groups). Wer dort Mitglied ist, sieht auf orga.html die Anmeldungen und
+  // kann sie freigeben. Leer = keine Orga-Sicht; dann bleibt es bei den
+  // Freigabe-Links in der Benachrichtigungsmail.
+  //
+  // Der Name steht NUR HIER. Der Agent sucht die Gruppe und veröffentlicht
+  // ihre Kennung als Instanz-Einstellung `heimatradar.orga_gruppe`; die Website
+  // liest sie von dort. Stünde er zusätzlich in config.js, könnten die beiden
+  // auseinanderlaufen — und der Fehler wäre still.
+  ['Orga-Sicht (orga.html)', ['ORGA_GRUPPE', 'ADR_MAX_KM']],
   ['SMTP (nodemailer) — ohne SMTP_HOST nur Dry-Run', ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']],
 ]
 

@@ -1,0 +1,379 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/orga.html — NICHT hier ändern.
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <title data-i18n>Anmeldungen</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <!-- Nur für Mitglieder der Orga-Gruppe. Eingeblendet von boot.js, sobald
+         die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
+         Link kann also nicht serverseitig entschieden werden. -->
+    <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n>Einloggen</a>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <article>
+    <h2 data-i18n>Anmeldungen</h2>
+
+    <p id="orgaKeinZugang" hidden>
+      <span data-i18n>Diese Seite ist für die Organisation. Dein Konto gehört nicht zur Orga-Gruppe.</span>
+      <a href="karte.html" data-i18n>zur Karte</a>
+    </p>
+
+    <div id="orgaInhalt" hidden>
+      <!-- Zählwerk: die Frage, die heute das Mailpostfach beantworten muss. -->
+      <div class="hr-zahlen">
+        <a href="#liste" class="hr-zahl hr-zahl-offen"><strong id="zahlOffen">0</strong>
+          <span data-i18n>offen</span></a>
+        <a href="#liste" class="hr-zahl hr-zahl-pruefen"><strong id="zahlPruefen">0</strong>
+          <span data-i18n>Adresse prüfen</span></a>
+        <span class="hr-zahl"><strong id="zahlFrei">0</strong>
+          <span data-i18n>freigegeben</span></span>
+      </div>
+
+      <p id="orgaFehler" class="hr-error" role="alert" hidden></p>
+      <p id="orgaMeldung" class="hr-note" hidden></p>
+
+      <div class="hr-orga-aktionen">
+        <button type="button" id="btnSammelFreigabe" class="secondary" disabled>
+          <span data-i18n>Ausgewählte freigeben</span> (<span id="zahlAuswahl">0</span>)</button>
+        <button type="button" id="btnAdressen" class="secondary outline" data-i18n>Adressen für Rundmail</button>
+      </div>
+
+      <div id="orgaTabelle" class="hr-table-wrap">
+        <table class="hr-table hr-orga-table">
+          <thead><tr>
+            <th class="hr-col-wahl"><input type="checkbox" id="wahlAlle" aria-label="Alle auswählen"></th>
+            <th data-i18n>Straße</th>
+            <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>
+            <th data-i18n>Angebot</th>
+            <th data-i18n>Status</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="orgaListe"></tbody>
+        </table>
+      </div>
+      <p id="orgaLeer" hidden data-i18n>Es liegen noch keine Anmeldungen vor.</p>
+
+      <p class="hr-hint" data-i18n>Name, E-Mail und Telefon stehen nicht hier: ein Standard-Ajna gibt fremde Kontaktdaten nicht an die Website heraus. Sie stehen in der Benachrichtigungsmail zur jeweiligen Anmeldung.</p>
+    </div>
+  </article>
+
+  <article id="orgaSchalter" hidden>
+    <h3 data-i18n>Anmeldung geöffnet?</h3>
+    <p data-i18n>Damit lässt sich die Anmeldung schließen und für Nachzügler wieder öffnen.</p>
+    <label>
+      <input type="checkbox" id="schalterAnmeldung" role="switch">
+      <span id="schalterText" data-i18n>Anmeldungen werden angenommen</span>
+    </label>
+    <p id="schalterInfo" class="hr-note" hidden></p>
+  </article>
+
+  <footer class="hr-footer">
+  <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  // Orga-Sicht: die vier Fragen, die heute das Mailpostfach beantworten muss —
+  // wie viele sind offen, welche Adresse ist unklar, Freigeben, Ablehnen.
+  //
+  // ALLES ÜBER STANDARD-AJNA. Es gibt keinen Sonderweg: Die Seite liest
+  // `objects` wie jede andere, und dass hier auch die NICHT freigegebenen
+  // Stände auftauchen, liegt allein an der ACE, die der Agent der Orga-Gruppe
+  // beim Anlegen einträgt (`view` + `edit`). Ajnas `listRule` entscheidet.
+  //
+  // UND DIE SEITE LÖST KEINE WIRKUNG AUS. Freigeben heisst hier: ein Flag im
+  // `state` setzen — mehr erlaubt `edit` nicht, und mehr soll ein Helferkonto
+  // auch nicht können. Die everyone-ACE, die Bestätigungsmail und das Löschen
+  // beim Ablehnen macht der Agent. Damit bleibt alles Nebenwirkende an einer
+  // Stelle, und zwar an der, die auch die Mail-Links bedient.
+  HR.ready.then(async ({ client, config }) => {
+    const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
+    const $ = (id) => document.getElementById(id)
+    if (!client.isLoggedIn()) { window.location.href = 'login.html?weiter=orga'; return }
+
+    if (!await client.istOrganisator()) { $('orgaKeinZugang').hidden = false; return }
+    $('orgaInhalt').hidden = false
+
+    const zeigeFehler = (text) => { const e = $('orgaFehler'); e.textContent = t(text); e.hidden = false }
+    const melde = (text) => {
+      const m = $('orgaMeldung'); m.textContent = t(text); m.hidden = false
+      setTimeout(() => { m.hidden = true }, 8000)
+    }
+
+    const rawOf = (o) => String(o.id).replace(/^[^:]+:/, '')
+    const stOf = (o) => (o.state && typeof o.state === 'object') ? o.state : {}
+    const istOffen = (st) => !st.verifiziert && st.abgelehnt !== true
+
+    let staende = []
+    const auswahl = new Set()
+
+    /** Flag setzen und auf das Realtime-Echo warten — der Agent handelt danach. */
+    async function setzeFlag(o, feld) {
+      const st = stOf(o)
+      const neu = Object.assign({}, st)
+      neu[feld] = true
+      await client.ajna.updateObject(o.id, { state: neu })
+    }
+
+    async function freigeben(ids) {
+      const liste = staende.filter(o => ids.includes(rawOf(o)) && istOffen(stOf(o)))
+      if (!liste.length) return
+      let fehler = 0
+      for (const o of liste) {
+        try { await setzeFlag(o, 'verifiziert') }
+        catch (e) { fehler++; console.error('Freigabe fehlgeschlagen:', rawOf(o), e) }
+      }
+      auswahl.clear()
+      if (fehler) zeigeFehler('Nicht alle Freigaben haben geklappt. Bitte die Liste neu laden.')
+      else melde('Freigegeben — die Stände erscheinen in Kürze auf der Karte.')
+      await laden()
+    }
+
+    async function ablehnen(o) {
+      const st = stOf(o)
+      const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
+      if (!confirm(t('„{wo}" ablehnen? Der Eintrag wird gelöscht.', { wo: wo || '?' }))) return
+      try {
+        await setzeFlag(o, 'abgelehnt')
+        melde('Abgelehnt — der Eintrag wird gelöscht.')
+        await laden()
+      } catch (e) {
+        console.error('Ablehnen fehlgeschlagen:', e)
+        zeigeFehler('Ablehnen hat nicht geklappt.')
+      }
+    }
+
+    function zeichneZahlen() {
+      const offen = staende.filter(o => istOffen(stOf(o)))
+      $('zahlOffen').textContent = offen.length
+      $('zahlFrei').textContent = staende.filter(o => stOf(o).verifiziert).length
+      $('zahlPruefen').textContent = staende.filter(o => stOf(o).adresse_unklar === true).length
+      $('zahlAuswahl').textContent = auswahl.size
+      $('btnSammelFreigabe').disabled = auswahl.size === 0
+      $('wahlAlle').checked = offen.length > 0 && auswahl.size === offen.length
+    }
+
+    function zeile(o) {
+      const st = stOf(o)
+      const raw = rawOf(o)
+      const tr = document.createElement('tr')
+      if (st.adresse_unklar === true) tr.classList.add('hr-row-pruefen')
+
+      // Auswahl — nur für Offene, alles andere wäre ein Haken ohne Wirkung.
+      const tdWahl = document.createElement('td')
+      tdWahl.className = 'hr-col-wahl'
+      if (istOffen(st)) {
+        const cb = document.createElement('input')
+        cb.type = 'checkbox'
+        cb.checked = auswahl.has(raw)
+        cb.setAttribute('aria-label', t('auswählen'))
+        cb.addEventListener('change', () => {
+          if (cb.checked) auswahl.add(raw); else auswahl.delete(raw)
+          zeichneZahlen()
+        })
+        tdWahl.appendChild(cb)
+      }
+      tr.appendChild(tdWahl)
+
+      const tdAdr = document.createElement('td')
+      tdAdr.textContent = `${st.strasse || ''} ${st.hausnummer || ''}`.trim() || '–'
+      if (st.adresse_unklar === true) {
+        const hint = document.createElement('small')
+        hint.className = 'hr-pruefen-hint'
+        // Was der Geocoder verstanden hat, ist die einzige Angabe, mit der sich
+        // ein Tippfehler beurteilen lässt.
+        hint.textContent = (st.adresse_hinweis ? st.adresse_hinweis + ' — ' : '')
+          + (st.geo_adresse || t('keine Rückmeldung vom Geocoder'))
+        tdAdr.appendChild(document.createElement('br'))
+        tdAdr.appendChild(hint)
+      }
+      tr.appendChild(tdAdr)
+
+      const tdAnzahl = document.createElement('td')
+      tdAnzahl.className = 'hr-col-anzahl'
+      tdAnzahl.dataset.label = t('Stände')
+      tdAnzahl.textContent = st.anzahl || '–'
+      tr.appendChild(tdAnzahl)
+
+      const tdAngebot = document.createElement('td')
+      tdAngebot.className = 'hr-col-angebot'
+      tdAngebot.dataset.label = t('Angebot')
+      tdAngebot.textContent = st.angebot || '–'
+      tr.appendChild(tdAngebot)
+
+      const tdStatus = document.createElement('td')
+      tdStatus.dataset.label = t('Status')
+      if (st.verifiziert) { tdStatus.className = 'hr-status-ok'; tdStatus.textContent = t('freigegeben') }
+      else if (st.abgelehnt === true) { tdStatus.className = 'hr-status-wartet'; tdStatus.textContent = t('wird gelöscht …') }
+      else { tdStatus.className = 'hr-status-wartet'; tdStatus.textContent = t('offen') }
+      tr.appendChild(tdStatus)
+
+      const tdAkt = document.createElement('td')
+      tdAkt.className = 'hr-col-aktion'
+      if (istOffen(st)) {
+        const ok = document.createElement('button')
+        ok.type = 'button'
+        ok.className = 'hr-mini'
+        ok.textContent = t('freigeben')
+        ok.addEventListener('click', () => freigeben([raw]))
+        tdAkt.appendChild(ok)
+      }
+      if (st.abgelehnt !== true) {
+        const nein = document.createElement('button')
+        nein.type = 'button'
+        nein.className = 'hr-mini secondary outline'
+        nein.textContent = t('ablehnen')
+        nein.addEventListener('click', () => ablehnen(o))
+        tdAkt.appendChild(nein)
+      }
+      tr.appendChild(tdAkt)
+      return tr
+    }
+
+    async function laden() {
+      try { staende = await client.getAllEntries() }
+      catch (e) { console.error('Laden fehlgeschlagen:', e); zeigeFehler('Die Anmeldungen ließen sich nicht laden.'); return }
+      // Offene zuerst, darin die unklaren Adressen nach oben — das ist die
+      // Reihenfolge, in der jemand sie abarbeitet.
+      const rang = (o) => {
+        const st = stOf(o)
+        if (istOffen(st)) return st.adresse_unklar === true ? 0 : 1
+        return st.abgelehnt === true ? 2 : 3
+      }
+      staende.sort((a, b) => rang(a) - rang(b))
+      for (const raw of [...auswahl]) {
+        if (!staende.some(o => rawOf(o) === raw && istOffen(stOf(o)))) auswahl.delete(raw)
+      }
+      const body = $('orgaListe')
+      body.textContent = ''
+      for (const o of staende) body.appendChild(zeile(o))
+      $('orgaLeer').hidden = staende.length > 0
+      $('orgaTabelle').hidden = staende.length === 0
+      zeichneZahlen()
+    }
+
+    $('wahlAlle').addEventListener('change', (ev) => {
+      auswahl.clear()
+      if (ev.target.checked) for (const o of staende) if (istOffen(stOf(o))) auswahl.add(rawOf(o))
+      laden()   // zeichnet die Haken mit
+    })
+
+    $('btnSammelFreigabe').addEventListener('click', () => freigeben([...auswahl]))
+
+    // Adressen für die Rundmail: Die Seite bekommt sie NICHT — fremde
+    // Kontaktdaten gibt ein Standard-Ajna nicht heraus (`users.viewRule` ist
+    // `id = @request.auth.id`), und der Rückkanal über ein Chat-Topic ist für
+    // jedes angemeldete Konto mitlesbar. Also sammelt der Agent sie und
+    // schickt sie an die hinterlegte Organisations-Adresse; von dort gehen sie
+    // ins BCC.
+    $('btnAdressen').addEventListener('click', async (ev) => {
+      ev.target.disabled = true
+      try {
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'adressen', {})
+        if (res && res.delivered === 0) zeigeFehler('Der Agent läuft gerade nicht — bitte später erneut.')
+        else melde('Die Adressliste geht per Mail an die Organisations-Adresse.')
+      } catch (e) {
+        console.error('Adressen anfordern fehlgeschlagen:', e)
+        zeigeFehler('Das hat nicht geklappt.')
+      }
+      ev.target.disabled = false
+    })
+
+    // ── Anmeldung öffnen und schließen ──────────────────────────────────
+    // Der Schalter IST Ajnas Einstellung `signup.guests`; die Seite darf sie
+    // lesen (settings.listRule), aber nicht schreiben (nur Superuser). Also
+    // bittet sie den Agenten darum — denselben Weg wie die Adressliste.
+    const schalter = $('schalterAnmeldung')
+    async function leseAnmeldung() {
+      try {
+        const regel = await client.ajna.signupPolicy()
+        schalter.checked = regel.guests === true
+        $('schalterText').textContent = regel.guests
+          ? t('Anmeldungen werden angenommen')
+          : t('Anmeldung geschlossen')
+        $('orgaSchalter').hidden = false
+      } catch (_) { /* ohne Auskunft bleibt der Abschnitt aus */ }
+    }
+    schalter.addEventListener('change', async () => {
+      const an = schalter.checked
+      schalter.disabled = true
+      try {
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'anmeldung', { an })
+        const info = $('schalterInfo')
+        if (res && res.delivered === 0) {
+          info.textContent = t('Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.')
+          schalter.checked = !an
+        } else {
+          info.textContent = an ? t('Anmeldung geöffnet.') : t('Anmeldung geschlossen.')
+        }
+        info.hidden = false
+      } catch (e) {
+        console.error('Umschalten fehlgeschlagen:', e)
+        schalter.checked = !an
+      }
+      schalter.disabled = false
+      setTimeout(leseAnmeldung, 1200)   // Wirkung vom Server bestätigen lassen
+    })
+
+    await laden()
+    await leseAnmeldung()
+
+    // Lebende Liste: eine neue Anmeldung erscheint, ohne dass jemand neu lädt —
+    // am Anmeldetag kommen sie im Minutentakt.
+    client.ajna.onObjectsChanged(() => { laden().catch(() => {}) })
+  })
+</script>
+
+</body>
+</html>

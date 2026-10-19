@@ -60,6 +60,9 @@ const cfg = {
   eventLand: process.env.EVENT_LAND || 'Deutschland',
   adminEmail:    process.env.ADMIN_EMAIL || '',
   adminToken:    process.env.ADMIN_TOKEN || '',
+  // Name einer Ajna-GRUPPE, deren Mitglieder die Anmeldungen sehen und
+  // freigeben dürfen (Seite orga.html). Leer = keine Orga-Sicht.
+  orgaGruppe:    process.env.ORGA_GRUPPE || '',
   publicBaseUrl: process.env.PUBLIC_BASE_URL || 'http://127.0.0.1:8090',
   smtp: {
     host:   process.env.SMTP_HOST || '',
@@ -116,12 +119,56 @@ async function geocode(strasse, hausnummer) {
   try {
     const data = await (await fetch(url)).json()
     if (data.status === 'OK' && data.results[0]) {
-      const loc = data.results[0].geometry.location
-      return { lat: loc.lat, lon: loc.lng }
+      const r = data.results[0]
+      const loc = r.geometry.location
+      // `partial_match` ist GOOGLES EIGENE Auskunft, dass es die Eingabe nicht
+      // genau getroffen hat — das genaueste Zeichen für einen Tippfehler in der
+      // Straße, das zu haben ist, und es kostet keine Konfiguration.
+      // `formatted_address` ist, was Google verstanden hat; nur damit kann ein
+      // Organisator entscheiden, ob es passt.
+      return {
+        lat: loc.lat, lon: loc.lng,
+        partial: r.partial_match === true,
+        formatted: String(r.formatted_address || ''),
+      }
     }
     log(`[geo] ${data.status}: ${data.error_message || ''}`)
     return null
   } catch (e) { log('[geo] Fehler: ' + (e?.message || e)); return null }
+}
+
+/** Entfernung in km (Haversine) — nur für die Plausibilitätsprüfung. */
+function distanzKm(lat1, lon1, lat2, lon2) {
+  const r = (d) => (d * Math.PI) / 180
+  const dLat = r(lat2 - lat1), dLon = r(lon2 - lon1)
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(dLon / 2) ** 2
+  return 6371 * 2 * Math.asin(Math.sqrt(a))
+}
+
+/**
+ * Mitte der Veranstaltung, aus dem BESTAND geschätzt — Median der vorhandenen
+ * Koordinaten.
+ *
+ * WARUM NICHT AUS DER KONFIGURATION: Verwalter sollen keine Geokoordinaten
+ * eintragen müssen. Der Median kalibriert sich selbst, braucht nichts, und ist
+ * gegen einzelne Ausreißer unempfindlich — anders als ein Mittelwert, den ein
+ * falsch gesetzter Stand mitzöge.
+ *
+ * Unter `MIN_FUER_MITTE` Ständen gibt es keine verlässliche Mitte; dann wird
+ * nicht geprüft, statt zu raten.
+ */
+const MIN_FUER_MITTE = 5
+const ADR_MAX_KM = parseFloat(process.env.ADR_MAX_KM || '15')
+
+function mitteAusBestand() {
+  const punkte = ajna.getObjects().filter(o => o.type === TYPE && hasCoords(o))
+  if (punkte.length < MIN_FUER_MITTE) return null
+  const median = (xs) => {
+    const s = [...xs].sort((a, b) => a - b)
+    const m = Math.floor(s.length / 2)
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+  }
+  return { lat: median(punkte.map(p => p.lat)), lon: median(punkte.map(p => p.lon)) }
 }
 
 // ── Helfer (Ajna-Routinen für die Operationen) ─────────────────────────────
@@ -142,10 +189,146 @@ async function hasEveryoneViewAce(objectId) {
 async function publish(objectId) {
   await ajna.addPermission(objectId, { subject_type: 'everyone', subject: '', rights: ['view'], interact_actions: [] })
 }
+
+// ── Die Orga-Gruppe ────────────────────────────────────────────────────────
+//
+// WARUM ES SIE GEBEN MUSS. Ein frisch angemeldeter Stand ist auf einem
+// Standard-Ajna für NIEMANDEN sichtbar ausser seinem Besitzer — so lauten
+// `objects.listRule` und `viewRule`. Ein Organisator, der die Anmeldungen
+// durchsehen will, sieht also nichts, solange ihm niemand ein Recht einträgt.
+// Bisher löste das die Mail: je Anmeldung eine Nachricht mit zwei signierten
+// Links. Für eine Übersicht reicht das nicht.
+//
+// DIE RECHTE SIND KNAPP GEWÄHLT, und das ist eine Entscheidung, nicht
+// Bequemlichkeit. Gemessen an Ajnas Regeln:
+//
+//   sehen (nicht freigegebener Stand)   braucht `view`
+//   ein Flag setzen (verifiziert)       braucht `edit`
+//   eine ACE anlegen (= freigeben)      braucht `owner`
+//
+// Die Gruppe bekommt `view` + `edit` — nicht `owner`. Freigeben heisst für das
+// Dashboard deshalb „Flag setzen", und die WIRKUNG (everyone-ACE,
+// Bestätigungsmail) macht weiterhin dieser Agent. Damit bleibt alles
+// Nebenwirkende an einer Stelle, und ein Helferkonto kann keine fremden
+// Rechte verteilen.
+let orgaGruppeId = null
+
+/** Gruppe nach Namen suchen. null, wenn keine konfiguriert oder keine da ist. */
+async function findeOrgaGruppe() {
+  if (!cfg.orgaGruppe) return null
+  try {
+    const liste = await ajna.pb.collection('groups').getList(1, 2, {
+      filter: `name = ${JSON.stringify(cfg.orgaGruppe)}`,
+    })
+    if (!liste.items.length) {
+      log(`[orga] Gruppe "${cfg.orgaGruppe}" gibt es nicht — die Orga-Sicht bleibt leer. `
+        + 'Anlegen: Verwaltung → Collections → groups (name, members).')
+      return null
+    }
+    if (liste.items.length > 1) {
+      log(`[orga] mehrere Gruppen heissen "${cfg.orgaGruppe}" — nehme die erste (${liste.items[0].id}).`)
+    }
+    return liste.items[0].id
+  } catch (err) {
+    log(`[orga] Gruppe nicht lesbar (${err?.message || err})`)
+    return null
+  }
+}
+
+/**
+ * Die Gruppenkennung für die Website hinterlegen — als öffentlich lesbare
+ * Instanz-Einstellung.
+ *
+ * WARUM NICHT IN config.js: Dann stünde der Gruppenname an ZWEI Stellen (dort
+ * und in dieser .env), und bei einem Tippfehler sähe der Organisator eine leere
+ * Seite, während der Agent Rechte an eine Gruppe verteilt, in der niemand ist —
+ * ein stiller Fehler. Es gilt dieselbe Regel wie bei der Anmelderegel: was der
+ * Client wissen muss, steht als `settings`-Datensatz mit `public = true` bei
+ * der Instanz, nicht in der App-Konfiguration.
+ *
+ * Geschrieben wird die KENNUNG, nicht der Name: damit muss die Seite keine
+ * Gruppen durchsuchen, sondern fragt genau eine ab.
+ */
+const SETTING_ORGA = 'heimatradar.orga_gruppe'
+
+async function veroeffentlicheOrgaGruppe(gruppenId) {
+  try {
+    const vorhanden = await ajna.pb.collection('settings')
+      .getFirstListItem(`key = ${JSON.stringify(SETTING_ORGA)}`).catch(() => null)
+    const wert = gruppenId || ''
+    if (vorhanden) {
+      // Nur schreiben, wenn sich etwas ändert — jedes Schreiben ist ein Event.
+      if (String(vorhanden.value ?? '') === String(wert)) return
+      await ajna.pb.collection('settings').update(vorhanden.id, { value: wert, public: true })
+    } else {
+      await ajna.pb.collection('settings').create({
+        key: SETTING_ORGA, value: wert, public: true,
+        note: 'Gruppe, deren Mitglieder in orga.html die Anmeldungen sehen und freigeben. Gesetzt vom HeimatRadar-Agenten (ORGA_GRUPPE).',
+      })
+    }
+    log(`[orga] Gruppenkennung veröffentlicht (${SETTING_ORGA} = ${wert || '—'})`)
+  } catch (err) {
+    log(`[orga] Gruppenkennung nicht veröffentlicht (${err?.message || err}) — orga.html bleibt leer`)
+  }
+}
+
+/** Der Orga-Gruppe view+edit auf einen Stand geben, falls noch nicht da. */
+async function ensureOrgaAce(objectId) {
+  if (!orgaGruppeId) return false
+  const aces = await ajna.listPermissions(objectId)
+  const da = aces.some(a => a.subject_type === 'group' && String(a.subject) === String(orgaGruppeId)
+    && (a.rights || []).includes('view'))
+  if (da) return false
+  await ajna.addPermission(objectId, {
+    subject_type: 'group', subject: orgaGruppeId,
+    rights: ['view', 'edit'], interact_actions: [],
+  })
+  return true
+}
 async function setCoords(objectId, strasse, hausnummer) {
   const c = await geocode(strasse, hausnummer)
-  if (c) { await ajna.moveObject(objectId, c.lat, c.lon); log(`[geo] ${objectId} → ${c.lat}, ${c.lon}`); return true }
-  return false
+  if (!c) return false
+  await ajna.moveObject(objectId, c.lat, c.lon)
+  log(`[geo] ${objectId} → ${c.lat}, ${c.lon}${c.partial ? ' (partial_match!)' : ''}`)
+
+  // Plausibilität vermerken, NICHT entscheiden. Ein Stand wird deswegen nicht
+  // abgewiesen — ein Tippfehler ist kein Grund, jemanden auszuschliessen. Er
+  // landet in der Orga-Sicht unter „Adresse prüfen", und ein Mensch sieht hin.
+  const mitte = mitteAusBestand()
+  const weit = mitte ? distanzKm(mitte.lat, mitte.lon, c.lat, c.lon) : null
+  const unklar = c.partial || (weit !== null && weit > ADR_MAX_KM)
+  const grund = c.partial
+    ? 'Google hat die Adresse nur ungefähr getroffen'
+    : (unklar ? `${weit.toFixed(1)} km von der Mitte der übrigen Stände entfernt` : '')
+
+  await merkeAdressPruefung(objectId, { unklar, grund, formatted: c.formatted })
+  if (unklar) log(`[geo] ${objectId} ADRESSE UNKLAR: ${grund} — „${c.formatted}"`)
+  return true
+}
+
+/**
+ * Das Ergebnis der Adressprüfung in den Stand schreiben.
+ *
+ * NUR BEI ÄNDERUNG. Jedes Schreiben löst ein Update-Event aus, das dieser
+ * Agent selbst wieder hört — unverändert zu schreiben wäre der Anfang einer
+ * Schleife. (Dieselbe Falle hat `ensureAppearance` schon einmal 342.000
+ * Updates in einer halben Stunde gekostet.)
+ */
+async function merkeAdressPruefung(objectId, { unklar, grund, formatted }) {
+  const rec = ajna.getObjects().find(o => o.id === objectId)
+    || await ajna.pb.collection('objects').getOne(rawId(objectId)).catch(() => null)
+  if (!rec) return
+  const st = stateOf(rec)
+  const neu = {
+    adresse_unklar: unklar === true,
+    adresse_hinweis: unklar ? String(grund || '') : '',
+    geo_adresse: String(formatted || ''),
+  }
+  if (st.adresse_unklar === neu.adresse_unklar
+    && (st.adresse_hinweis || '') === neu.adresse_hinweis
+    && (st.geo_adresse || '') === neu.geo_adresse) return
+  const id = objectId.includes(':') ? objectId : `${ajna.defaultClient.id}:${objectId}`
+  await ajna.updateObject(id, { state: { ...st, ...neu } })
 }
 
 /** Adresse → Koordinaten im Auge behalten, um Änderungen zu erkennen. */
@@ -274,27 +457,118 @@ async function onFreigabe(evt) {
     return antwort(true, 'angenommen', 'Angenommen — der Stand erscheint in Kürze auf der Karte.')
   }
 
-  // ablehnen: Eintrag weg, Wegwerf-Konto weg — aber NUR, wenn es wirklich
-  // eines ist: Markierung `app_data.heimatradar.angelegt_von_hr` UND kein
-  // weiteres Objekt (beliebigen Typs). Sonst löschte das Ablehnen eines Standes
-  // das Konto einer Person, die dieselbe Ajna-Instanz für etwas anderes nutzt.
+  await ablehnen(rec)
+  return antwort(true, 'abgelehnt', 'Abgelehnt — der Eintrag wurde gelöscht.')
+}
+
+/** Verteiler: welches Kommando wohin. Unbekanntes wird still verworfen. */
+async function kommando(evt) {
+  const c = String(evt?.command || '')
+  if (AKTIONEN.includes(c)) return onFreigabe(evt)
+  if (c === 'adressen') return onAdressen(evt)
+  if (c === 'anmeldung') return onAnmeldung(evt)
+}
+
+// ── Kommandos der Orga-Sicht ───────────────────────────────────────────────
+//
+// WARUM SIE ÜBERHAUPT HIER LANDEN und nicht die Seite selbst machen:
+//
+//   Adressliste  `users.viewRule` ist `id = @request.auth.id` — ein
+//                Standard-Ajna gibt fremde Kontaktdaten NICHT an die Website
+//                heraus, und das soll so bleiben. Nur dieser Agent (Superuser)
+//                sieht sie, also sammelt er sie und MAILT sie. Über den
+//                Rückkanal (Chat-Topic) dürfen sie nicht gehen: der ist für
+//                jedes angemeldete Konto mitlesbar.
+//   Anmeldung    `settings` ist nur für Superuser schreibbar. Die Seite darf
+//                die Regel lesen, umlegen muss sie jemand anderes.
+//
+// BERECHTIGT IST, WER IN DER ORGA-GRUPPE IST. Der Server setzt `source` auf die
+// Konto-Kennung des Absenders (anonyme Aufrufe haben keine) — darauf lässt sich
+// bauen, anders als auf Angaben aus der Nutzlast.
+async function istOrgaMitglied(userId) {
+  if (!userId || !orgaGruppeId) return false
+  try {
+    const g = await ajna.pb.collection('groups').getOne(orgaGruppeId)
+    return (g.members || []).some(m => String(m) === String(userId))
+  } catch (err) { log('[orga] Mitgliedschaft nicht prüfbar: ' + (err?.message || err)); return false }
+}
+
+/** Adressen aller freigegebenen Stände sammeln und an die Orga-Adresse mailen. */
+async function onAdressen(evt) {
+  if (!await istOrgaMitglied(evt?.source)) { log('[adressen] abgewiesen (nicht in der Orga-Gruppe)'); return }
+  if (!cfg.adminEmail) { log('[adressen] keine ADMIN_EMAIL gesetzt — nichts zu tun'); return }
+
+  const freigegeben = ajna.getObjects().filter(o => o.type === TYPE && stateOf(o).verifiziert)
+  const adressen = []
+  const ohne = []
+  for (const rec of freigegeben) {
+    const owner = await ownerOf(rec)
+    const st = stateOf(rec)
+    const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
+    if (owner?.email) adressen.push(owner.email)
+    else ohne.push(wo || rawId(rec.id))
+  }
+  const eindeutig = [...new Set(adressen)].sort()
+
+  // Als EINE Zeile zum Kopieren — genau das, was in ein BCC-Feld gehört. Die
+  // Mail geht an die Orga-Adresse, nicht an die Teilnehmer: von dort schickt
+  // ein Mensch die Rundmail, und niemand verschickt versehentlich etwas.
+  const html = `<h2>Adressen der freigegebenen Stände</h2>
+<p>${eindeutig.length} Adresse(n) von ${freigegeben.length} freigegebenen Ständen.</p>
+<p style="word-break:break-all"><code>${esc(eindeutig.join(', '))}</code></p>
+${ohne.length ? `<p><b>Ohne E-Mail-Adresse (${ohne.length}):</b> ${esc(ohne.join(' · '))}<br>
+<small>Das sind Gastkonten ohne Adresse — sie bekommen keine Rundmail.</small></p>` : ''}
+<p><small>Zum Versenden ins <b>BCC</b> setzen, nicht ins An-Feld: sonst sehen alle Teilnehmer die Adressen der anderen.</small></p>`
+  await sendMail(cfg.adminEmail, `Adressliste (${eindeutig.length} Stände)`, html)
+  log(`[adressen] ${eindeutig.length} Adresse(n) an ${cfg.adminEmail}${ohne.length ? `, ${ohne.length} ohne Adresse` : ''}`)
+}
+
+/** Anmeldung öffnen oder schliessen — Ajnas Einstellung `signup.guests`. */
+async function onAnmeldung(evt) {
+  if (!await istOrgaMitglied(evt?.source)) { log('[anmeldung] abgewiesen (nicht in der Orga-Gruppe)'); return }
+  const an = evt?.payload?.an === true
+  try {
+    const vorhanden = await ajna.pb.collection('settings')
+      .getFirstListItem('key = "signup.guests"').catch(() => null)
+    if (vorhanden) await ajna.pb.collection('settings').update(vorhanden.id, { value: an, public: true })
+    else await ajna.pb.collection('settings').create({ key: 'signup.guests', value: an, public: true })
+    log(`[anmeldung] Anmeldung ohne Login jetzt ${an ? 'AN' : 'AUS'} (settings signup.guests)`)
+  } catch (err) { log('[anmeldung] nicht geändert: ' + (err?.message || err)) }
+}
+
+/**
+ * Einen Stand ablehnen: Eintrag weg, Wegwerf-Konto weg.
+ *
+ * ZWEI WEGE FÜHREN HIERHER — der signierte Link aus der Admin-Mail und das
+ * Flag `state.abgelehnt`, das die Orga-Sicht setzt. Das Dashboard kann nicht
+ * selbst löschen: `objects.deleteRule` verlangt Besitz, und die Orga-Gruppe hat
+ * bewusst nur `view` + `edit`. Also setzt sie ein Flag, und die Wirkung bleibt
+ * hier — an einer Stelle, wie alles Nebenwirkende in diesem Agenten.
+ *
+ * DAS KONTO WIRD NUR GELÖSCHT, WENN ES WIRKLICH EIN WEGWERF-KONTO IST:
+ * Ajnas `users.guest` oder HeimatRadars ältere Markierung
+ * `app_data.heimatradar.angelegt_von_hr`, UND kein weiteres Objekt beliebigen
+ * Typs. Sonst löschte das Ablehnen eines Standes das Konto einer Person, die
+ * dieselbe Ajna-Instanz für etwas anderes benutzt.
+ */
+async function ablehnen(rec) {
+  const raw = rawId(rec.id)
+  const id = `${ajna.defaultClient.id}:${raw}`
   const ownerId = rec.owner
   await ajna.deleteObject(id)
   addrCache.delete(id)
-  if (ownerId) {
-    try {
-      const rest = await ajna.pb.collection('objects').getList(1, 1, { filter: `owner = "${ownerId}"` })
-      if (rest.totalItems === 0) {
-        const owner = await ajna.pb.collection('users').getOne(ownerId)
-        // Ajnas Gastkonten-Flag (users.guest) oder HeimatRadars ältere Markierung.
-        if (owner?.guest === true || owner?.app_data?.heimatradar?.angelegt_von_hr === true) {
-          await ajna.pb.collection('users').delete(ownerId)
-          log(`[freigabe] Wegwerf-Konto ${ownerId} gelöscht`)
-        }
-      }
-    } catch (err) { log('[freigabe] Konto-Prüfung: ' + (err?.message || err)) }
-  }
-  return antwort(true, 'abgelehnt', 'Abgelehnt — der Eintrag wurde gelöscht.')
+  addrCache.delete(rec.id)
+  log(`[ablehnen] ${raw} gelöscht`)
+  if (!ownerId) return
+  try {
+    const rest = await ajna.pb.collection('objects').getList(1, 1, { filter: `owner = "${ownerId}"` })
+    if (rest.totalItems > 0) return
+    const owner = await ajna.pb.collection('users').getOne(ownerId)
+    if (owner?.guest === true || owner?.app_data?.heimatradar?.angelegt_von_hr === true) {
+      await ajna.pb.collection('users').delete(ownerId)
+      log(`[ablehnen] Wegwerf-Konto ${ownerId} gelöscht`)
+    }
+  } catch (err) { log('[ablehnen] Konto-Prüfung: ' + (err?.message || err)) }
 }
 
 // ── Darstellung für Ajna-Clients (Karte + AR) ──────────────────────────────
@@ -362,6 +636,9 @@ async function onNewEntry(rec) {
   addrCache.set(rec.id, addrKey(rec))
   if (st.strasse && st.hausnummer) await setCoords(rec.id, st.strasse, st.hausnummer)
   await ensureAppearance(rec)
+  // SOFORT, nicht erst bei der Freigabe: die Orga-Sicht lebt davon, die noch
+  // NICHT freigegebenen Stände zu sehen.
+  if (await ensureOrgaAce(rec.id)) log(`[orga] ${rec.id} für die Orga-Gruppe sichtbar`)
   // Ohne Freigabepflicht (requireEntryValidation=false) legt die Website den
   // Stand schon als verifiziert an — dann sofort veröffentlichen.
   if (st.verifiziert) await onVerified(rec, { withMail: true })
@@ -377,6 +654,10 @@ async function onNewEntry(rec) {
 }
 
 async function onUpdate(rec) {
+  // ZUERST: abgelehnt heisst weg. Alles Weitere an einem Stand, der gleich
+  // gelöscht wird, wäre vergeudet — und ein Geocoding-Aufruf dafür kostet
+  // Google-Kontingent.
+  if (stateOf(rec).abgelehnt === true) { await ablehnen(rec); return }
   // Symbol/Angebot können sich beim Bearbeiten ändern → Darstellung nachziehen.
   await ensureAppearance(rec)
   // Adresse geändert → neu geocoden
@@ -405,15 +686,20 @@ async function onVerified(rec, { withMail }) {
 async function bootSweep() {
   const all = ajna.getObjects().filter(o => o.type === TYPE)
   log(`[sweep] ${all.length} Stände geprüft`)
+  let nachgetragen = 0
   for (const rec of all) {
     try {
       addrCache.set(rec.id, addrKey(rec))
       const st = stateOf(rec)
       if (!hasCoords(rec) && st.strasse && st.hausnummer) await setCoords(rec.id, st.strasse, st.hausnummer)
       await ensureAppearance(rec)     // holt Bestandsdaten nach
+      // Deckt den Bestand ab: Stände, die vor der Orga-Gruppe angelegt wurden,
+      // und die Zeit, in der der Agent nicht lief.
+      if (await ensureOrgaAce(rec.id)) nachgetragen++
       if (st.verifiziert) await onVerified(rec, { withMail: false })
     } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
   }
+  if (nachgetragen) log(`[orga] ${nachgetragen} Stand/Stände für die Orga-Gruppe nachgetragen`)
 }
 
 // ── Start ───────────────────────────────────────────────────────────────────
@@ -430,6 +716,12 @@ async function main() {
     log(`[cfg] Anmeldung ohne Login: ${regel.guests ? 'an' : 'AUS'} · E-Mail: ${regel.requireEmail ? 'Pflicht' : 'optional'} (Instanz-Einstellung signup.*)`)
   } catch (err) { log(`[cfg] Anmelderegel der Instanz nicht lesbar (${err?.message || err}) — Formular nimmt Ajnas Vorgaben an`) }
 
+  orgaGruppeId = await findeOrgaGruppe()
+  log(`[cfg] Orga-Gruppe: ${cfg.orgaGruppe
+    ? (orgaGruppeId ? `"${cfg.orgaGruppe}" (${orgaGruppeId})` : `"${cfg.orgaGruppe}" — NICHT GEFUNDEN`)
+    : 'keine (ORGA_GRUPPE leer) — orga.html bleibt leer'}`)
+  await veroeffentlicheOrgaGruppe(orgaGruppeId)
+
   await ajna.refreshObjects()   // lädt Objekte + aktiviert das Realtime-Abo (Ajna)
   await bootSweep()
 
@@ -445,8 +737,12 @@ async function main() {
   // Freigabe-Links aus der Admin-Mail: Der Klick landet auf freigabe.html, die
   // Seite schickt ein ANONYMES Kommando über Ajnas generische Route. Legitim
   // ist es nur mit dem signierten Token — das prüft onFreigabe.
+  // Ein Verteiler für alle Kommandos. `public: true` abonniert BEIDE Themen
+  // (`agent:heimatradar` für angemeldete, `…:public` für anonyme Absender) —
+  // die Freigabe-Links kommen anonym mit Nachweis, die Orga-Kommandos von
+  // einem angemeldeten Konto, das in der Orga-Gruppe sein muss.
   await ajna.onAgentCommand(SOURCE, (evt) => {
-    onFreigabe(evt).catch(err => log('[freigabe] Fehler: ' + (err?.message || err)))
+    kommando(evt).catch(err => log('[kommando] Fehler: ' + (err?.message || err)))
   }, { public: true })
 
   log('[agent] läuft — warte auf Events. Strg+C zum Beenden.')

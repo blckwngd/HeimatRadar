@@ -247,3 +247,50 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 /* Konto-Seite: Statusfarben in der Standliste */
 .hr-status-ok { color: #3f8f10; font-weight: 600; }
 .hr-status-wartet { color: #b8860b; font-weight: 600; }
+/* ── Orga-Sicht (orga.html) ────────────────────────────────────────────── */
+/* Mobil zuerst: Freigaben passieren zwischendurch, am Veranstaltungstag auf
+   der Straße. Die Tabelle erbt den Blocksatz von .hr-table (siehe oben). */
+
+.hr-zahlen { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1rem; }
+.hr-zahl {
+  flex: 1 1 7rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--pico-card-sectioning-background-color, rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--pico-muted-border-color, #d7dce2);
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+}
+.hr-zahl strong { display: block; font-size: 1.6rem; line-height: 1.1; }
+.hr-zahl span { font-size: 0.85rem; opacity: 0.8; }
+.hr-zahl-offen strong { color: #b8860b; }
+.hr-zahl-pruefen strong { color: #c0392b; }
+
+.hr-orga-aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.hr-orga-aktionen button { width: auto; margin: 0; }
+
+/* Knopf in einer Tabellenzelle: Picos Vorgabe ist blockbreit, das sprengt
+   die Spalte. */
+.hr-mini {
+  width: auto;
+  margin: 0 0.3rem 0.3rem 0;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.85rem;
+}
+.hr-col-wahl { width: 2.2rem; text-align: center; }
+.hr-col-aktion { white-space: nowrap; }
+
+/* Eine Adresse, die der Geocoder nur erraten hat — die Zeilen, die zuerst
+   angesehen werden müssen. */
+.hr-row-pruefen { background: rgba(192, 57, 43, 0.07) !important; }
+.hr-pruefen-hint { color: #c0392b; font-size: 0.8rem; }
+
+.hr-hint { font-size: 0.85rem; opacity: 0.75; margin-top: 1rem; }
+
+@media (max-width: 700px) {
+  /* Die Auswahl gehört neben die Adresse, nicht in eine eigene Blockzeile. */
+  .hr-orga-table .hr-col-wahl { display: inline-block; width: 1.8rem; text-align: left; }
+  .hr-orga-table .hr-col-wahl + td { display: inline-block; font-weight: 600; }
+  .hr-orga-table .hr-col-aktion { margin-top: 0.35rem; }
+}

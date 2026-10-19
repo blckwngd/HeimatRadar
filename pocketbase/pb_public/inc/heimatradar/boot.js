@@ -71,6 +71,16 @@
       mail: config.kontakt_mail, telefon: config.kontakt_telefon,
     }
     Promise.resolve().then(() => window.HR_setzePlatzhalter?.(werte))
+    // Den Menüpunkt „Anmeldungen" nur Mitgliedern der Orga-Gruppe zeigen. Das
+    // ist Bequemlichkeit, keine Absicherung — wer orga.html direkt aufruft,
+    // sieht ohne Gruppenrecht ohnehin keine unfreigegebenen Stände, weil Ajnas
+    // listRule entscheidet und nicht diese Zeile.
+    if (HR.client.isLoggedIn()) {
+      HR.client.istOrganisator().then(ja => {
+        if (!ja) return
+        for (const el of document.getElementsByClassName('isOrga')) el.style.display = ''
+      }).catch(() => {})
+    }
     return HR
   })
 

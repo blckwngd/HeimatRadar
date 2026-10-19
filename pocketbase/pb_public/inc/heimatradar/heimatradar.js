@@ -633,6 +633,48 @@ class HeimatRadarClient {
     return eigene.find(o => String(o.id).replace(/^[^:]+:/, '') === rawId) || null
   }
 
+  /**
+   * ALLE Stände, die ich sehen darf — für die Orga-Sicht.
+   *
+   * Es gibt hier keinen Sonderweg und keine Sonderrechte: Ajnas `listRule`
+   * entscheidet. Ein Teilnehmer bekommt damit seine eigenen plus die
+   * freigegebenen; ein Mitglied der Orga-Gruppe bekommt zusätzlich die noch
+   * NICHT freigegebenen, weil der Agent der Gruppe beim Anlegen `view` + `edit`
+   * einträgt. Dieselbe Abfrage, unterschiedliche Antwort — genau so soll ein
+   * Rechtemodell wirken.
+   */
+  async getAllEntries() {
+    await this.ajna.refreshObjects()
+    const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
+    return this.ajna.getObjects()
+      .filter(o => o.type === 'hofflohmarkt-stand')
+      .sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
+  }
+
+  /**
+   * Bin ich in der Orga-Gruppe?
+   *
+   * Die Kennung der Gruppe steht als öffentlich lesbare Instanz-Einstellung
+   * (`heimatradar.orga_gruppe`, gesetzt vom Agenten aus ORGA_GRUPPE) — nicht in
+   * der App-Konfiguration, damit sie nicht an zwei Stellen auseinanderlaufen
+   * kann. Ohne Eintrag gibt es keine Orga-Sicht.
+   */
+  async istOrganisator() {
+    const me = this.ajna.currentUser()
+    if (!me) return false
+    try {
+      const s = await this.pb.collection('settings')
+        .getFirstListItem('key = "heimatradar.orga_gruppe"')
+      const gid = String(s?.value || '')
+      if (!gid) return false
+      const g = await this.pb.collection('groups').getOne(gid)
+      return (g.members || []).some(m => String(m) === String(me.id))
+    } catch (_) {
+      // Kein Eintrag, keine Gruppe, kein Leserecht — in jedem Fall: nein.
+      return false
+    }
+  }
+
   isLoggedIn() { return this.ajna.isLoggedIn() }
 
   /** Elemente mit .isLoggedIn / .isNotLoggedIn passend ein-/ausblenden. */

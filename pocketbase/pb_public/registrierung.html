@@ -45,6 +45,10 @@
     <a href="karte.html" data-page="karte" data-i18n>Karte</a>
     <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
     <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <!-- Nur für Mitglieder der Orga-Gruppe. Eingeblendet von boot.js, sobald
+         die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
+         Link kann also nicht serverseitig entschieden werden. -->
+    <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
     <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
