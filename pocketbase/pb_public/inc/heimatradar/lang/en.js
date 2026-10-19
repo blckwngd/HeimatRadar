@@ -34,7 +34,9 @@ export const texte = {
   "Ich möchte kommendes Jahr eine Erinnerung erhalten wenn die Anmeldung für die Veranstaltung startet.": "I want to receive a reminder next year when the registration phase for this event starts.",
   "Ich habe die u.g. Hinweise zum Datenschutz zur Kenntnis genommen und akzeptiert.": "I have read and accepted the privacy policy mentioned below.",
   "ALLGEMEINE HINWEISE": "GENERAL NOTICE",
-  "Es sind ausschließlich private Angebote erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.Sollten nachträglich Änderungen am Eintrag gewünscht sein, gib uns bitte kurz per Mail oder telefonisch unter 02622/902787 Bescheid.": "<p><strong>only private stalls</strong> are permitted. Commercial vendors are barred from the event.</p><p>In case you wish to make <strong>subsequent modifications to your offer</strong>, feel free to contact us by <a href=\"mailto:info@rethink-ev.de\">mail</a> oder by phone under (+49)2622/902787.</p>",
+  "Es sind ausschließlich private Angebote erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.": "<p><strong>Only private stalls</strong> are permitted. Commercial vendors are barred from the event.</p>",
+  "Änderungen kannst du selbst vornehmen — unter Konto siehst du deine Stände und kannst sie bearbeiten oder zurückziehen.": "<p><strong>You can make changes yourself</strong> — under <a href=\"konto.html\">Account</a> you can see your stalls and edit or withdraw them.</p>",
+  "Wenn etwas nicht klappt, erreichst du uns per Mail oder telefonisch unter {telefon}.": "<p>If something does not work out, reach us by <a href=\"mailto:{mail}\">mail</a> or by phone at {telefon}.</p>",
   "HINWEISE ZUM DATENSCHUTZ": "DATA PRIVACY",
   "JETZT TEILNEHMEN": "PARTICIPATE NOW",
   "Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.": "A stall has already been registered with this email address. Only one registration per address is possible. For changes or additional stalls, please contact us by mail.",
@@ -53,7 +55,9 @@ export const texte = {
   // ── karte ─────────────────────────────────────────────────────────────
   "Karte": "Map",
   "Willkommen beim Hof- und Gartenflohmarkt": "Welcome to the yard flea market",
-  "am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis": "on May 30th 2026, 9am to 4pm, all over Heimbach-Weis",
+  // Platzhalter bleiben stehen — i18n.js füllt sie aus config.json. Der
+  // Schlüssel ändert sich damit NICHT, wenn der Termin wechselt.
+  "am {datum}, {zeit}, in {gebiet}": "on {datum}, {zeit}, in {gebiet}",
   "{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.": "{staende} stalls at {orte} locations — the numbers on the map match the list.",
   "Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.": "<b>{staende} stalls at {orte} locations</b> have signed up so far.",
   "Mein Standort": "My location",
@@ -87,7 +91,7 @@ export const texte = {
   // ── allgemein ─────────────────────────────────────────────────────────
   "ausloggen": "log out",
   "Stand": "stall",
-  "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://github.com/blckwngd/HeimaRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> is Open Source 💚",
+  "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> is Open Source 💚",
 
   // ── freigabe (Freigabe-Links aus der Admin-Mail + Antworten des Agenten) ──
   "Eintrag freigeben": "Release entry",

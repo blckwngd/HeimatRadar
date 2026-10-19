@@ -47,7 +47,36 @@ const PUBLIC_CONFIG_KEYS = [
   'pocketbase_uri', 'languages', 'initial_page', 'initial_coords', 'initial_zoom',
   'event_plz', 'event_ort', 'event_land', 'enable_entry_edit', 'enable_clustering',
   'cluster_radius', 'cluster_max_zoom', 'requireEntryValidation',
+  'event_datum', 'event_zeit', 'event_gebiet', 'kontakt_mail', 'kontakt_telefon',
 ]
+
+/**
+ * Platzhalter, die in übersetzbaren Texten aus der Konfiguration gefüllt werden.
+ * Name im Text → Schlüssel in config.js.
+ *
+ * NUR DIESE. Ein unbekanntes `{etwas}` bleibt unangetastet — `{staende}` und
+ * `{orte}` in der Zusammenfassung setzt erst der Browser ein, und ein Generator,
+ * der alles Geklammerte anfasst, würde sie leeren.
+ */
+export const TEXT_PLATZHALTER = {
+  datum: 'event_datum',
+  zeit: 'event_zeit',
+  gebiet: 'event_gebiet',
+  ort: 'event_ort',
+  plz: 'event_plz',
+  land: 'event_land',
+  mail: 'kontakt_mail',
+  telefon: 'kontakt_telefon',
+}
+
+/** Die Werte zu den Platzhaltern oben, aus einer gelesenen config.js. */
+export function textWerte(cfg) {
+  const werte = {}
+  for (const [name, key] of Object.entries(TEXT_PLATZHALTER)) {
+    if (cfg && cfg[key] !== undefined && cfg[key] !== null) werte[name] = String(cfg[key])
+  }
+  return werte
+}
 
 /**
  * config.js lesen, ohne sie auszuführen (sie ist für PocketBases JSVM gedacht,
@@ -153,6 +182,75 @@ export function umformulieren(html, dict, where = '(Test)') {
   return html
 }
 
+/**
+ * Konfigurationswerte in die markierten Texte einsetzen — und dabei den
+ * Übersetzungsschlüssel festschreiben.
+ *
+ * DAS IST DER EIGENTLICHE TRICK. Ein Element wie
+ *
+ *   <p data-i18n>am {datum}, {zeit}, in {gebiet}</p>
+ *
+ * wird zu
+ *
+ *   <p data-i18n="am {datum}, {zeit}, in {gebiet}">am 30.05.2026, 9-16 Uhr, in …</p>
+ *
+ * Damit stimmt beides gleichzeitig, was sich sonst ausschliesst:
+ *
+ *   • OHNE JavaScript steht der fertige deutsche Satz in der Seite — kein
+ *     Platzhalter blitzt auf, nichts muss nachgeladen werden.
+ *   • Der SCHLÜSSEL bleibt der Satz mit Platzhaltern. Er ändert sich also
+ *     nicht, wenn der Termin wechselt oder eine andere Installation andere
+ *     Werte hat, und lang/en.js passt weiterhin.
+ *
+ * Angefasst werden nur Elemente, deren Text einen BEKANNTEN Platzhalter
+ * enthält; alles andere bleibt Zeichen für Zeichen, wie es war.
+ *
+ * ATTRIBUTE BLEIBEN AUSSEN VOR (`data-i18n-attr`): dort ist der Attributwert
+ * selbst der Schlüssel, es gibt keine zweite Stelle für den Urzustand. Ein
+ * Platzhalter in einem Attribut würde den Schlüssel mitverändern — genau das,
+ * was hier verhindert werden soll.
+ */
+export function einsetzenAusKonfig(html, werte, where = '(Test)') {
+  // OHNE `g`: `test()` auf einer globalen Regex merkt sich `lastIndex`, und der
+  // zweite Aufruf fängt dann mitten im Text an. Gefüllt wird unten mit einer
+  // eigenen, globalen Fassung.
+  const namen = Object.keys(TEXT_PLATZHALTER).join('|')
+  const bekannt = new RegExp(`\\{(${namen})\\}`)
+  const bekanntAlle = new RegExp(`\\{(${namen})\\}`, 'g')
+  const fehlend = new Set()
+
+  const fuellen = (text) => String(text).replace(bekanntAlle, (ganz, name) => {
+    const v = werte?.[name]
+    if (v === undefined || v === '') { fehlend.add(name); return ganz }
+    return String(v)
+  })
+
+  const out = html.replace(RE_CONTENT, (whole, tag, attrs, explicit, inner) => {
+    // Der Schlüssel, den der Browser später bildet: sichtbarer Text ohne Tags.
+    const key = keyOf(explicit, inner)
+    if (!bekannt.test(key) && !bekannt.test(inner)) return whole
+    const gefuellt = fuellen(inner)
+    if (gefuellt === inner) return whole
+    // Schlüssel ausdrücklich hinschreiben — sonst nimmt der Browser den
+    // GEFÜLLTEN Text als Schlüssel, und die Übersetzung griffe nie.
+    //
+    // `|$` im Lookahead ist nicht Zierde: bei `<p data-i18n>` endet die
+    // Attributgruppe GENAU hinter `data-i18n` (das `>` steht ausserhalb), und
+    // ohne diesen Zweig blieb der Schlüssel ungeschrieben — der Text war
+    // gefüllt, die Übersetzung aber tot. Ein Test hat es gefunden.
+    const neueAttrs = explicit !== undefined
+      ? attrs.replace(/\sdata-i18n="[^"]*"/, ` data-i18n="${escapeAttr(key)}"`)
+      : attrs.replace(/\sdata-i18n(?=[\s>]|$)/, ` data-i18n="${escapeAttr(key)}"`)
+    return `<${tag}${neueAttrs}>${gefuellt}</${tag}>`
+  })
+
+  if (fehlend.size) {
+    console.warn(`⚠ ${where}: Platzhalter ohne Wert in config.js — der Satz bleibt lückenhaft: `
+      + [...fehlend].map(n => `{${n}} (${TEXT_PLATZHALTER[n]})`).join(', '))
+  }
+  return out
+}
+
 /** lang/<code>.js laden (ESM mit `export const texte`), fehlend → null. */
 async function ladeKatalog(code) {
   const file = join(LANG_DIR, `${code}.js`)
@@ -205,6 +303,11 @@ const keys = new Set()
 for (const page of pages) {
   let html = expandIncludes(readFileSync(join(SRC, page), 'utf8'))
   if (deUeber) html = umformulieren(html, deUeber, `frontend/${page}`)
+  // NACH der Umformulierung: so darf auch ein umformulierter deutscher Satz
+  // Platzhalter enthalten. Und VOR dem Sammeln, weil erst dieser Schritt den
+  // Schlüssel ausdrücklich hinschreibt — sonst sammelte der Abgleich den
+  // gefüllten Satz und meldete lang/en.js als lückenhaft.
+  html = einsetzenAusKonfig(html, textWerte(cfg), `frontend/${page}`)
   sammleSchluessel(html).forEach(k => keys.add(k))
   const banner = '<!-- ERZEUGT von tools/build-pages.mjs aus frontend/' + page
     + ' — NICHT hier ändern.\n     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in'

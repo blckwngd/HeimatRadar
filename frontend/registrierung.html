@@ -99,7 +99,9 @@
 
     <section>
       <h6 data-i18n>ALLGEMEINE HINWEISE</h6>
-      <small data-i18n><p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p><p>Sollten <strong>nachträglich Änderungen</strong> am Eintrag gewünscht sein, gib uns bitte kurz per <a href="mailto:info@rethink-ev.de">Mail</a> oder telefonisch unter 02622/902787 Bescheid.</p></small>
+      <small data-i18n><p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p></small>
+      <small id="hint-selbst" data-i18n><p><strong>Änderungen kannst du selbst vornehmen</strong> — unter <a href="konto.html">Konto</a> siehst du deine Stände und kannst sie bearbeiten oder zurückziehen.</p></small>
+      <small data-i18n><p>Wenn etwas nicht klappt, erreichst du uns per <a href="mailto:{mail}">Mail</a> oder telefonisch unter {telefon}.</p></small>
     </section>
 
     <section>
@@ -137,6 +139,14 @@
       err.hidden = false
       btn.ariaBusy = false
       err.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+
+    // Der Hinweis auf die Selbstbedienung gilt nur, wenn sie an ist. Vorher
+    // stand hier ein Satz, der um Anruf bat, OBWOHL `konto.html` das kann —
+    // und erzeugte damit genau die Arbeit, die er hätte sparen sollen.
+    if (config.enable_entry_edit === false) {
+      const selbst = document.getElementById('hint-selbst')
+      if (selbst) selbst.hidden = true
     }
 
     // Anmelderegel der Instanz — EINE Stelle: Ajnas Einstellungen signup.guests

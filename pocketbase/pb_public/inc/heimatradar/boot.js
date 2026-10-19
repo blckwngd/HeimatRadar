@@ -60,6 +60,17 @@
     })
     HR.client.checkLoginState()
     fillLanguageSelect(config)
+    // Termin, Gebiet und Kontakt an i18n.js weiterreichen. Der Generator hat
+    // sie schon in den DEUTSCHEN Satz eingesetzt; gebraucht werden sie nur,
+    // wenn eine Übersetzung greift, denn die trägt die Platzhalter noch.
+    // `HR_setzePlatzhalter` existiert erst, wenn i18n.js geladen ist — das ist
+    // ein Modul und läuft nach diesem Script, deshalb der Mikrotask.
+    const werte = {
+      datum: config.event_datum, zeit: config.event_zeit, gebiet: config.event_gebiet,
+      ort: config.event_ort, plz: config.event_plz, land: config.event_land,
+      mail: config.kontakt_mail, telefon: config.kontakt_telefon,
+    }
+    Promise.resolve().then(() => window.HR_setzePlatzhalter?.(werte))
     return HR
   })
 

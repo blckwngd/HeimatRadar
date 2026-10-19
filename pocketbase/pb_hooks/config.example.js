@@ -50,6 +50,37 @@ module.exports = {
   event_plz: "12345",
   event_ort: "Musterstadt",
   event_land: "Deutschland",
+
+  // --- Der Termin ---
+  //
+  // WARUM DAS HIER STEHT UND NICHT IM HTML: Vorher stand „am 30.05.2026,
+  // 9-16 Uhr, in ganz Heimbach-Weis" fest in karte.html UND druck.html — und
+  // zwar mitten in einem übersetzbaren Satz. Eine neue Veranstaltung hiess
+  // damit: zwei Vorlagen ändern, neu bauen, und weil bei uns der deutsche Satz
+  // der Übersetzungsschlüssel IST, auch noch lang/en.js nachziehen. Jedes Jahr,
+  // bei jedem Betreiber.
+  //
+  // Jetzt stehen in den Vorlagen Platzhalter (`{datum}`, `{zeit}`, `{gebiet}`),
+  // der Generator setzt diese Werte beim Bauen ein — die Seite bleibt also ohne
+  // JavaScript lesbar — und der Übersetzungsschlüssel bleibt der Satz MIT
+  // Platzhaltern, also über Termine und Installationen hinweg derselbe.
+  /** Tag der Veranstaltung, wie er dastehen soll. */
+  event_datum: "30.05.2026",
+  /** Uhrzeit, wie sie dastehen soll. */
+  event_zeit: "9-16 Uhr",
+  /** Gebiet, wie es im Begrüssungssatz steht („ganz Musterstadt", „der Altstadt"). */
+  event_gebiet: "ganz Musterstadt",
+
+  // --- Wer veranstaltet ---
+  //
+  // Auch das stand fest in registrierung.html (eine Vereinsadresse und eine
+  // Telefonnummer). Für ein Werkzeug, das andere installieren, ist das ein
+  // Fehler: der erste Anruf wegen einer Standänderung ging beim falschen
+  // Verein ein.
+  /** Kontaktadresse für Rückfragen. */
+  kontakt_mail: "info@example.org",
+  /** Telefonnummer für Rückfragen. Leer lassen, wenn es keine gibt. */
+  kontakt_telefon: "01234/567890",
   /** Bearbeiten eigener Einträge per Login aktivieren? */
   enable_entry_edit: true,
 

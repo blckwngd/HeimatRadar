@@ -52,17 +52,50 @@ function merken(root = document) {
   }
 }
 
+/**
+ * Platzhalter aus der Konfiguration — Termin, Gebiet, Kontakt.
+ *
+ * WARUM SIE HIER NOCHMAL GEBRAUCHT WERDEN: Der Generator setzt sie beim Bauen
+ * in den DEUTSCHEN Satz ein und schreibt den Satz MIT Platzhaltern als
+ * Schlüssel hin (`data-i18n="am {datum}, {zeit}, in {gebiet}"`). Ohne
+ * JavaScript steht damit der fertige Satz da, und der Schlüssel bleibt über
+ * Termine und Installationen hinweg derselbe. Die ÜBERSETZUNG aus lang/en.js
+ * trägt die Platzhalter aber noch — sie muss hier gefüllt werden.
+ *
+ * Für Deutsch passiert das nicht: dort greift unten der gemerkte Urzustand,
+ * und der ist schon gefüllt.
+ */
+let platzhalter = {}
+
+/** Von boot.js nachgereicht, sobald config.json da ist. */
+export function setzePlatzhalter(werte) {
+  platzhalter = werte && typeof werte === 'object' ? werte : {}
+  anwenden()
+}
+
+window.HR_setzePlatzhalter = setzePlatzhalter
+
 /** Alle markierten Stellen auf die aktive Sprache umstellen. */
 function anwenden() {
   merken()   // Elemente, die nach dem Start dazukamen
   for (const [el, o] of urzustand) {
     if (!el.isConnected) { urzustand.delete(el); continue }
+    // Attribute tragen keine Konfigurations-Platzhalter (siehe
+    // einsetzenAusKonfig in tools/build-pages.mjs) — also auch hier keine.
     if (o.attr) el.setAttribute(o.attr, t(o.attrKey))   // ohne Übersetzung: der Schlüssel = Deutsch
     if (o.key == null) continue
-    const val = t(o.key)
-    if (val === o.key) {                                  // keine Übersetzung → deutscher Urzustand
+    // ERST FRAGEN, DANN FÜLLEN. `t(key, werte)` setzt Platzhalter AUCH im
+    // Rückfall ein — mit Werten wäre das Ergebnis also nie gleich dem
+    // Schlüssel, und der Zweig „keine Übersetzung" griffe nie. Bei der
+    // Kontaktzeile hätte das den deutschen Urzustand samt `<a>`-Element durch
+    // den tag-freien Schlüssel ersetzt: Link weg.
+    const ohneWerte = t(o.key)
+    if (ohneWerte === o.key) {                            // keine Übersetzung → deutscher Urzustand
       if (el.innerHTML !== o.html) el.innerHTML = o.html
-    } else if (looksLikeHtml(val)) {
+      continue
+    }
+    const val = t(o.key, platzhalter)
+    if (looksLikeHtml(val)) {
       el.innerHTML = val
     } else {
       el.textContent = val
