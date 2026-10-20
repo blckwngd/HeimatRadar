@@ -642,13 +642,30 @@ class HeimatRadarClient {
    * NICHT freigegebenen, weil der Agent der Gruppe beim Anlegen `view` + `edit`
    * einträgt. Dieselbe Abfrage, unterschiedliche Antwort — genau so soll ein
    * Rechtemodell wirken.
+   *
+   * SERVERSEITIG GEFILTERT, und das ist keine Feinheit. Die erste Fassung ging
+   * über `ajna.refreshObjects()` und holte damit den GESAMTEN Objektbestand der
+   * Instanz, nur um neun Stände zu zeigen. Gemessen am 20.10.2026 auf der
+   * Testinstanz (648 sichtbare Objekte): 2,47 s ungefiltert gegen 0,24 s
+   * gefiltert — und ungefiltert sind es zwei Anfragen à 500, also rund fünf
+   * Sekunden. Zehnfach, und es wächst mit jedem Objekt, das irgendein anderer
+   * Agent anlegt.
+   *
+   * Deshalb am Objekt-Zwischenspeicher vorbei direkt über `this.pb` (der
+   * dokumentierte Ausweg dieser Fassade): ein gefilterter Abruf fasst
+   * `objectMap` nicht an — sonst stünde dort ein halber Bestand, und
+   * `getObjects()` würde andere Aufrufer belügen.
+   *
+   * `requestKey: null` schaltet die Auto-Stornierung des SDK ab: zwei
+   * gleichartige Abrufe brechen sich sonst gegenseitig ab.
    */
   async getAllEntries() {
-    await this.ajna.refreshObjects()
+    const items = await this.pb.collection('objects').getFullList({
+      filter: 'type = "hofflohmarkt-stand"',
+      requestKey: null,
+    })
     const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
-    return this.ajna.getObjects()
-      .filter(o => o.type === 'hofflohmarkt-stand')
-      .sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
+    return items.sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
   }
 
   /**

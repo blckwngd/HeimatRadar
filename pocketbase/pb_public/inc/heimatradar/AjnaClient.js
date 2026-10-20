@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaClient.js @ 63d25c9
+// Quelle: Ajna client/core/AjnaClient.js @ ab7b6d1 (+ nicht eingecheckte Änderungen)
 // Browser-Port: globales PocketBase (pocketbase.umd.js) statt ESM-Import, kein Build.
 //
 // `PocketBase` kommt global aus pocketbase.umd.js (siehe Kopf oben).
@@ -48,6 +48,38 @@ const REFRESH_DEDUP_WINDOW_MS   = 5 * 1000        // 5s
  *   obj._origin      // → "srv-home"
  *   obj.owner        // → roh, z. B. "xyz789"  (FK auf users im selben Server)
  */
+/**
+ * Sagt, WELCHES FELD der Server abgelehnt hat.
+ *
+ * PocketBase antwortet auf eine Feldverletzung mit „Failed to create record."
+ * — ohne Feld, ohne Grund. Die Einzelheiten stehen in `response.data`, werden
+ * aber von niemandem gelesen, weil die Meldung oben so endgültig klingt.
+ *
+ * GEMESSEN AM 17.10.2026: Ein Agent, der Figuren neben fremde Objekte setzt,
+ * scheiterte an drei von acht — `objects.name` fasst 32 Zeichen, seine Namen
+ * waren 33 lang. Aus „Failed to create record." lässt sich das nicht
+ * erschliessen; aus „name: muss höchstens 32 Zeichen lang sein" schon.
+ *
+ * Der ursprüngliche Fehler bleibt als `cause` erhalten, damit niemand Daten
+ * verliert, die er auswerten wollte.
+ */
+async function mitFeldfehler(tun, was) {
+  try {
+    return await tun()
+  } catch (err) {
+    const felder = err?.response?.data
+    if (!felder || typeof felder !== 'object') throw err
+    const zeilen = Object.entries(felder)
+      .map(([feld, d]) => `${feld}: ${d?.message || d?.code || 'abgelehnt'}`)
+    if (!zeilen.length) throw err
+    const neu = new Error(`Objekt ${was} abgelehnt — ${zeilen.join('; ')}`, { cause: err })
+    neu.status = err?.status
+    neu.response = err?.response
+    throw neu
+  }
+}
+
+
 class AjnaClient {
   /**
    * @param {object} opts
@@ -146,6 +178,28 @@ class AjnaClient {
   }
 
   /**
+   * Der Anmeldezustand in drei Worten — die EINE Quelle für alles, was ihn
+   * anzeigt.
+   *
+   * WARUM DAS NÖTIG IST. `authStore.isValid` prüft die Ablaufzeit des Tokens,
+   * `authStore.record` nur, ob überhaupt ein Datensatz liegt. Bei einem
+   * ABGELAUFENEN Token sagen beide etwas anderes, und genau das war in der
+   * Oberfläche zu sehen: „Einstellungen → Zugang" las den Datensatz und zeigte
+   * „eingeloggt", die Serverliste las die Gültigkeit und zeigte nichts, und die
+   * Anfragen liefen in 401 — also keine Inhalte. Drei Symptome, eine Ursache.
+   *
+   * `expired` ist deshalb ein eigener Zustand und nicht einfach `none`: wer
+   * eben noch angemeldet war, soll das lesen können, statt vor einem
+   * unerklärten Login-Formular zu sitzen.
+   *
+   * @returns {'none'|'valid'|'expired'}
+   */
+  sessionState() {
+    if (this.pb.authStore.isValid) return 'valid'
+    return (this.pb.authStore.record || this.pb.authStore.model) ? 'expired' : 'none'
+  }
+
+  /**
    * Prüft das gespeicherte Token GEGEN den Server (authRefresh) — anders als
    * isLoggedIn(), das nur lokal (authStore.isValid) prüft. Für die Server-UI,
    * damit „eingeloggt" echte Erreichbarkeit widerspiegelt.
@@ -196,6 +250,13 @@ class AjnaClient {
    * deshalb wandelt der Caller bei Bedarf via composeId() um.
    */
   currentUser() {
+    // AN DIE GÜLTIGKEIT GEBUNDEN. Ein abgelaufenes Token ist keine Anmeldung,
+    // und ein Datensatz, der eine vortäuscht, ist schlimmer als keiner: jeder
+    // Aufrufer prüft hiermit „bin ich angemeldet?", und die Antwort muss
+    // dieselbe sein wie die von isLoggedIn(). Wer den Datensatz trotzdem
+    // braucht — etwa um nach dem Ablauf noch zu sagen, WER abgemeldet wurde —
+    // nimmt currentUserRaw().
+    if (!this.pb.authStore.isValid) return null
     const u = this.pb.authStore.record || this.pb.authStore.model || null
     return u ? { ...u, _origin: this.id } : null
   }
@@ -295,11 +356,46 @@ class AjnaClient {
     return this.objectMap.get(`${this.id}:${id}`)
   }
 
+  /**
+   * Den Objektbestand neu holen.
+   *
+   * SINGLE-FLIGHT, UND DAS IST EIN SCHLEIFENSCHUTZ. Diese Methode feuert am
+   * Ende `objectsChanged` — ein Aufrufer, der in genau diesem Ereignis wieder
+   * `refreshObjects()` ruft (eine naheliegende Art, eine Liste aktuell zu
+   * halten), dreht sich sonst im Kreis. Früher brach das SDK den Kreis durch
+   * Auto-Stornierung ab; seit `requestKey: null` tut es das nicht mehr, und aus
+   * der Fehlermeldung wurde eine Endlosschleife von Vollabrufen.
+   *
+   * Gemeldet am 20.10.2026 aus HeimatRadars Orga-Sicht: „Die Anmeldungen
+   * liessen sich nicht laden" bei jeder Freigabe — das war der abgebrochene
+   * Zwilling. Parallele Aufrufe teilen deshalb EINEN Abruf; dasselbe Mittel
+   * wie bei `verifySession`.
+   */
   async refreshObjects() {
+    if (this._refreshInflight) return this._refreshInflight
+    this._refreshInflight = this._refreshObjectsNow()
+      .finally(() => { this._refreshInflight = null })
+    return this._refreshInflight
+  }
+
+  async _refreshObjectsNow() {
     // Timestamp VOR dem Request stempeln — der Catch-up-Trigger aus
     // PB_CONNECT prüft das Fenster, um Doppel-Calls beim Boot zu sparen.
     this._lastRefreshAt = Date.now()
-    const objects = await this.pb.collection('objects').getFullList()
+    // `requestKey: null` schaltet die Auto-Stornierung des SDK ab.
+    //
+    // WARUM: Ohne Schlüssel storniert das SDK eine laufende Anfrage, sobald eine
+    // gleichartige startet. Beim Boot passiert genau das zwischen `connect()`
+    // und dem Nachzieher aus PB_CONNECT — der Erstabruf fliegt, und sein `await`
+    // wirft einen „AbortError" bis in den Agenten, der daran stirbt. Mit
+    // wachsendem Objektbestand dauert der Erstabruf länger und trifft das
+    // Nachzieher-Fenster zuverlässig; aus der gelegentlichen Flanke wurde ein
+    // Agent, der gar nicht mehr hochkam.
+    //
+    // Den Abbruch bloss abzufangen wäre schlimmer: Der Aufrufer liefe mit einer
+    // LEEREN Objektliste weiter — ein Agent fand daraufhin sein eigenes Werkzeug
+    // nicht und legte ein zweites an. Lieber gar nicht erst stornieren lassen.
+    const objects = await this.pb.collection('objects').getFullList({ requestKey: null })
     this.objectMap.clear()
     for (const o of objects) {
       this._rewriteRecord(o)
@@ -315,7 +411,8 @@ class AjnaClient {
   // ===================================================================
 
   async createObject(data) {
-    const obj = this._rewriteRecord(await this.pb.collection('objects').create(data))
+    const obj = this._rewriteRecord(
+      await mitFeldfehler(() => this.pb.collection('objects').create(data), 'anlegen'))
     this.objectMap.set(obj.id, obj)
     this._emitObjectsChanged()
     return obj
@@ -323,7 +420,8 @@ class AjnaClient {
 
   async updateObject(id, data) {
     const raw = this._toRaw(id)
-    const obj = this._rewriteRecord(await this.pb.collection('objects').update(raw, data))
+    const obj = this._rewriteRecord(
+      await mitFeldfehler(() => this.pb.collection('objects').update(raw, data), 'ändern'))
     this.objectMap.set(obj.id, obj)
     this._emitObjectsChanged()
     return obj
@@ -473,12 +571,53 @@ class AjnaClient {
    * abfragen, statt sich auf eine Fassung festzulegen — ein kaputter Bildlink
    * wäre ein stiller Fehler, den niemand im Log sieht.
    */
-  nachweisBildUrl(rec, dateiname, { thumb = '' } = {}) {
-    const opt = thumb ? { thumb } : {}
+  nachweisBildUrl(rec, dateiname, { thumb = '', token = '' } = {}) {
+    const opt = {}
+    if (thumb) opt.thumb = thumb
+    // OHNE TOKEN GIBT ES KEIN BILD. `quest_proofs.images` ist `protected`
+    // (Migration 1789100000): PocketBase prüft den Abruf gegen die `viewRule`
+    // des Datensatzes, braucht dafür aber einen Datei-Token. Fehlt er, kommt
+    // 403 — ein kaputtes Bild, nicht ein fremdes.
+    if (token) opt.token = token
     const f = this.pb.files
     if (typeof f?.getURL === 'function') return f.getURL(rec, dateiname, opt)
     if (typeof f?.getUrl === 'function') return f.getUrl(rec, dateiname, opt)
     return this.pb.getFileUrl(rec, dateiname, opt)
+  }
+
+  /**
+   * Kurzlebiger Datei-Token für geschützte Dateien.
+   *
+   * ER IST KEIN RECHT, SONDERN EIN AUSWEIS. PocketBase prüft den Abruf
+   * zusätzlich gegen die `viewRule` des Datensatzes — der Token sagt nur, WER
+   * fragt. Deshalb ist es unbedenklich, ihn an eine Bildadresse zu hängen.
+   *
+   * ZWISCHENGESPEICHERT, ABER KURZ. Die Vorgabe der Instanz liegt bei etwa
+   * zwei Minuten; wir behalten ihn 60 Sekunden und holen dann neu. Längeres
+   * Festhalten hiesse, dass eine offen stehende Ansicht irgendwann lauter
+   * abgelaufene Adressen zeigt — und ein abgelaufener Token ist von einem
+   * fehlenden Recht nicht zu unterscheiden, also eine schlechte Fehlermeldung.
+   */
+  async fileToken() {
+    const jetzt = Date.now()
+    if (this._fileToken && jetzt < (this._fileTokenBis || 0)) return this._fileToken
+    // Nebenläufige Aufrufe teilen EINEN Request — eine Abnahme-Ansicht mit
+    // sechs Bildern soll nicht sechs Token ziehen.
+    if (this._fileTokenInflight) return this._fileTokenInflight
+    this._fileTokenInflight = (async () => {
+      try {
+        const t = await this.pb.files.getToken()
+        this._fileToken = t
+        this._fileTokenBis = Date.now() + 60_000
+        return t
+      } catch (err) {
+        console.warn('[ajna] Datei-Token:', err?.message || err)
+        return ''
+      } finally {
+        this._fileTokenInflight = null
+      }
+    })()
+    return this._fileTokenInflight
   }
 
   /**
@@ -675,11 +814,17 @@ class AjnaClient {
    *
    * Ephemer: kein Datenbankschreibvorgang, wer offline ist bekommt nichts.
    *
+   * `ephemeral: true` bittet den Empfänger, den Inhalt ANZUZEIGEN, aber NICHT
+   * ZU SPEICHERN — für Auskünfte, die ein Agent im Auftrag des Spielers abruft
+   * und die niemand liegen lassen soll. Ajnas Client hält sich daran: solche
+   * Zeilen landen nicht im gespeicherten Verlauf. Es ist eine Kennzeichnung,
+   * keine Durchsetzung (siehe `docs/fluechtige-daten.md`).
+   *
    * @param {string} to      Konto-ID des Empfängers (roh oder composite)
-   * @param {{text: string, object?: string, meta?: any}} msg
+   * @param {{text: string, object?: string, meta?: any, ephemeral?: boolean}} msg
    * @returns {Promise<{ok:boolean, delivered:number}>} delivered=0 → niemand verbunden
    */
-  async sendChat(to, { text, object = null, meta = null } = {}) {
+  async sendChat(to, { text, object = null, meta = null, ephemeral = false } = {}) {
     return this.pb.send('/api/chat/send', {
       method: 'POST',
       body: {
@@ -687,6 +832,7 @@ class AjnaClient {
         text,
         object: object ? this._toRaw(object) : null,
         meta,
+        ephemeral: ephemeral === true,
       },
     })
   }
@@ -694,7 +840,11 @@ class AjnaClient {
   /**
    * Eingehende Nachrichten an das eigene Konto abonnieren.
    *
-   * @param {(msg: {from:string, to:string, object:string|null, text:string, meta:any, ts:string}) => void} callback
+   * `msg.ephemeral === true` heißt: anzeigen, aber nicht speichern. Wer den
+   * Rückruf selbst auswertet, ist dafür verantwortlich — der Verlaufsspeicher
+   * hält sich bereits daran.
+   *
+   * @param {(msg: {from:string, to:string, object:string|null, text:string, meta:any, ephemeral:boolean, ts:string}) => void} callback
    * @returns {Promise<() => void>} unsubscribe
    */
   async onChat(callback) {
@@ -1041,6 +1191,15 @@ class AjnaClient {
       layers: manifest.layers || [],
       owner: me.id
     }
+    // Render-Grenzen nur mitschicken, wenn der Agent sich dazu äussert — sonst
+    // überschriebe ein Agent, der sie nicht kennt, bei jedem Start die Werte
+    // eines anderen. (Dieselbe Regel wie bei `delegates` unten.)
+    //
+    // DIESE ZEILEN HABEN GEFEHLT: Der Client LAS beide Werte, aber die Nutzlast
+    // trug sie nie — `adsb-bridge` setzt seit jeher `render_budget: 0` und wurde
+    // trotzdem bei 50 gedeckelt. Siehe Migration 1788500000.
+    if (Number.isFinite(Number(manifest.render_budget))) payload.render_budget = Number(manifest.render_budget)
+    if (Number.isFinite(Number(manifest.render_range_m))) payload.render_range_m = Number(manifest.render_range_m)
     // Nur mitschreiben, wenn der Aufrufer sich dazu äußert — sonst löschte ein
     // Agent, der nichts von Delegation weiß, bei jedem Start die Liste.
     if (Array.isArray(manifest.delegates)) {

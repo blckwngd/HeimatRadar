@@ -227,7 +227,19 @@
       return tr
     }
 
-    async function laden() {
+    // EIN LADEVORGANG ZUR ZEIT. Freigeben löst eine Änderung aus, die Änderung
+    // kommt als Realtime-Ereignis zurück, und beides will neu zeichnen — zwei
+    // gleichzeitige Abrufe brachen sich früher gegenseitig ab („Die Anmeldungen
+    // ließen sich nicht laden", obwohl die Freigabe geklappt hatte). Wer
+    // während eines Laufs lädt, bekommt denselben Lauf.
+    let imLauf = null
+    function laden() {
+      if (imLauf) return imLauf
+      imLauf = ladenJetzt().finally(() => { imLauf = null })
+      return imLauf
+    }
+
+    async function ladenJetzt() {
       try { staende = await client.getAllEntries() }
       catch (e) { console.error('Laden fehlgeschlagen:', e); zeigeFehler('Die Anmeldungen ließen sich nicht laden.'); return }
       // Offene zuerst, darin die unklaren Adressen nach oben — das ist die
@@ -317,7 +329,22 @@
 
     // Lebende Liste: eine neue Anmeldung erscheint, ohne dass jemand neu lädt —
     // am Anmeldetag kommen sie im Minutentakt.
-    client.ajna.onObjectsChanged(() => { laden().catch(() => {}) })
+    //
+    // DIREKT ABONNIERT, NICHT ÜBER onObjectsChanged. Letzteres feuert auch
+    // `refreshObjects()` selbst; ein Handler, der daraufhin neu lädt, ruft sich
+    // im Kreis. Hier hängt das Abo am rohen SDK, und der Entpreller fängt die
+    // Welle ab, die eine Sammelfreigabe auslöst — zwanzig Freigaben sind
+    // zwanzig Ereignisse, aber nur ein Neuzeichnen.
+    let anstoss = null
+    try {
+      await client.pb.collection('objects').subscribe('*', (ev) => {
+        if (ev?.record?.type !== 'hofflohmarkt-stand') return
+        clearTimeout(anstoss)
+        anstoss = setTimeout(() => laden(), 400)
+      })
+    } catch (e) {
+      console.warn('Realtime nicht verfügbar — die Liste bleibt statisch:', e)
+    }
   })
 </script>
 
