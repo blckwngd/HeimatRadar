@@ -188,4 +188,19 @@ export const texte = {
   "Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.": "The agent is not running right now — the setting was not changed.",
   "Anmeldung geöffnet.": "Registration opened.",
   "Anmeldung geschlossen.": "Registration closed.",
+
+  // ── Bereinigen nach der Veranstaltung ────────────────────────────────
+  "Nach der Veranstaltung bereinigen": "Clean up after the event",
+  "Löscht die Stände und die personenbezogenen Daten der Teilnehmer — so, wie es der Datenschutzhinweis bei der Anmeldung zusagt: wer eine Erinnerung für das nächste Jahr wünscht, behält Name und E-Mail, alles Übrige wird entfernt.": "Deletes the stalls and the participants’ personal data — exactly as the privacy notice on the registration form promises: whoever asked for a reminder next year keeps name and e-mail, everything else is removed.",
+  "Erst wird nur gezählt. Gelöscht wird nichts, bevor du die Zahlen gesehen und bestätigt hast.": "First it only counts. Nothing is deleted before you have seen the figures and confirmed them.",
+  "Prüfen, was gelöscht würde": "Check what would be deleted",
+  "Stände werden gelöscht": "Stalls to be deleted",
+  "Konten werden ganz gelöscht": "Accounts to be deleted entirely",
+  "Konten werden geleert (bleiben bestehen)": "Accounts to be emptied (kept)",
+  "Konten behalten Name und E-Mail (Erinnerung gewünscht)": "Accounts keeping name and e-mail (reminder requested)",
+  "Jetzt endgültig bereinigen": "Clean up now, for good",
+  "Endgültig bereinigen? Stände und personenbezogene Daten werden gelöscht. Das lässt sich nicht rückgängig machen.": "Clean up for good? Stalls and personal data will be deleted. This cannot be undone.",
+  "Keine Antwort vom Agenten erhalten.": "No answer from the agent.",
+  "Der Agent läuft gerade nicht — es wurde nichts gelöscht.": "The agent is not running right now — nothing was deleted.",
+  "Bereinigung läuft. Die Liste aktualisiert sich von selbst.": "Cleaning up. The list will refresh by itself.",
 }

@@ -25,7 +25,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
@@ -467,6 +467,7 @@ async function kommando(evt) {
   if (AKTIONEN.includes(c)) return onFreigabe(evt)
   if (c === 'adressen') return onAdressen(evt)
   if (c === 'anmeldung') return onAnmeldung(evt)
+  if (c === 'bereinigen') return onBereinigen(evt)
 }
 
 // ── Kommandos der Orga-Sicht ───────────────────────────────────────────────
@@ -534,6 +535,138 @@ async function onAnmeldung(evt) {
     else await ajna.pb.collection('settings').create({ key: 'signup.guests', value: an, public: true })
     log(`[anmeldung] Anmeldung ohne Login jetzt ${an ? 'AN' : 'AUS'} (settings signup.guests)`)
   } catch (err) { log('[anmeldung] nicht geändert: ' + (err?.message || err)) }
+}
+
+// ── Bereinigen nach der Veranstaltung ──────────────────────────────────────
+//
+// DIE REGEL IST NICHT ERFUNDEN, sie steht im Datenschutztext der Anmeldeseite
+// und ist damit eine Zusage an die Teilnehmer:
+//
+//   „Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine
+//    Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb
+//    von 7 Tagen nach der Veranstaltung."
+//
+// Umgesetzt war sie bis heute nicht — es gab nichts, was sie ausgeführt hätte.
+// Das tut dieser Knopf.
+//
+//   Stände                      werden gelöscht (die Veranstaltung ist vorbei)
+//   ohne Erinnerungswunsch      Wegwerf-Konto ganz weg; sonst Adresse, Telefon,
+//                               Name und Kommentar aus dem Konto entfernt
+//   mit Erinnerungswunsch       Name und E-Mail BLEIBEN (dafür ist die
+//                               Erinnerung da), Telefon und Kommentar gehen
+//
+// ZWEI SCHRITTE, UND DER ERSTE LÖSCHT NICHTS. Ein zerstörender Knopf mit bloßem
+// „Sind Sie sicher?" ist keine Zusicherung: niemand weiß vorher, was „alles"
+// bedeutet. Der Probelauf zählt und gibt eine MARKE zurück; ohne diese Marke
+// führt der zweite Schritt nicht aus. Damit kann auch ein versehentlich
+// wiederholtes Kommando nichts anrichten.
+const bereinigungsMarken = new Map()   // marke → { ts, zahlen }
+const MARKE_TTL_MS = 10 * 60 * 1000
+
+/** Wer hängt an den Ständen, und was wäre mit wem zu tun? */
+async function bereinigungPlanen() {
+  const staende = ajna.getObjects().filter(o => o.type === TYPE)
+  const besitzer = new Map()   // userId → { rec, erinnerung, wegwerf, weitere }
+  for (const st of staende) {
+    if (!st.owner || besitzer.has(st.owner)) continue
+    let owner = null
+    try { owner = await ajna.pb.collection('users').getOne(st.owner) } catch (err) { /* schon weg */ }
+    if (!owner) continue
+    const hr = owner.app_data?.heimatradar || {}
+    // Weitere Objekte BELIEBIGEN Typs: ein Konto, das dieselbe Ajna-Instanz
+    // auch für etwas anderes benutzt, wird nicht gelöscht.
+    let weitere = 0
+    try {
+      const r = await ajna.pb.collection('objects').getList(1, 1, {
+        filter: `owner = "${owner.id}" && type != "${TYPE}"`,
+      })
+      weitere = r.totalItems
+    } catch (err) { weitere = 1 }   // im Zweifel: nicht löschen
+    besitzer.set(owner.id, {
+      rec: owner,
+      erinnerung: hr.erinnerung === true,
+      wegwerf: (owner.guest === true || hr.angelegt_von_hr === true) && weitere === 0,
+      weitere,
+    })
+  }
+  const werte = [...besitzer.values()]
+  return {
+    staende,
+    besitzer: werte,
+    zahlen: {
+      staende: staende.length,
+      konten: werte.length,
+      kontenWeg: werte.filter(b => !b.erinnerung && b.wegwerf).length,
+      kontenGeleert: werte.filter(b => !b.erinnerung && !b.wegwerf).length,
+      kontenBehalten: werte.filter(b => b.erinnerung).length,
+    },
+  }
+}
+
+async function onBereinigen(evt) {
+  const p = (evt.payload && typeof evt.payload === 'object') ? evt.payload : {}
+  const antwort = (ok, code, text, zahlen = null) => {
+    log(`[bereinigen] ${code}`)
+    if (!p.antwort || typeof p.antwort !== 'string') return Promise.resolve()
+    return ajna.sendChat(p.antwort.slice(0, 64), { text, meta: { ok, code, zahlen } })
+      .catch(err => log('[bereinigen] Antwort nicht zustellbar: ' + (err?.message || err)))
+  }
+  if (!await istOrgaMitglied(evt?.source)) return antwort(false, 'abgewiesen', 'Nicht berechtigt.')
+
+  const plan = await bereinigungPlanen()
+
+  // Schritt 1: zählen, nichts tun.
+  if (p.bestaetigt !== true) {
+    const marke = randomUUID().replace(/-/g, '')
+    bereinigungsMarken.set(marke, { ts: Date.now(), zahlen: plan.zahlen })
+    for (const [k, v] of bereinigungsMarken) if (Date.now() - v.ts > MARKE_TTL_MS) bereinigungsMarken.delete(k)
+    log(`[bereinigen] Probelauf: ${JSON.stringify(plan.zahlen)}`)
+    return antwort(true, 'probe', 'Probelauf', { ...plan.zahlen, marke })
+  }
+
+  // Schritt 2: nur mit gültiger Marke aus dem Probelauf.
+  const eintrag = bereinigungsMarken.get(String(p.marke || ''))
+  if (!eintrag || Date.now() - eintrag.ts > MARKE_TTL_MS) {
+    return antwort(false, 'marke', 'Der Probelauf ist abgelaufen — bitte erneut prüfen.')
+  }
+  bereinigungsMarken.delete(String(p.marke))
+
+  let staendeWeg = 0, kontenWeg = 0, kontenGeleert = 0, kontenBehalten = 0
+  for (const st of plan.staende) {
+    try { await ajna.deleteObject(st.id); addrCache.delete(st.id); staendeWeg++ }
+    catch (err) { log(`[bereinigen] Stand ${st.id}: ${err?.message || err}`) }
+  }
+  for (const b of plan.besitzer) {
+    const hr = { ...(b.rec.app_data?.heimatradar || {}) }
+    try {
+      if (!b.erinnerung && b.wegwerf) {
+        await ajna.pb.collection('users').delete(b.rec.id)
+        kontenWeg++
+      } else if (!b.erinnerung) {
+        // Konto bleibt (es ist keins zum Wegwerfen), die Daten gehen. Die
+        // E-Mail-Adresse ist die Login-Kennung und bleibt deshalb stehen —
+        // ohne sie käme niemand mehr an sein eigenes Konto.
+        delete hr.name; delete hr.kommentar; delete hr.erinnerung
+        await ajna.pb.collection('users').update(b.rec.id, {
+          telefon: '', app_data: { ...(b.rec.app_data || {}), heimatradar: hr },
+        })
+        kontenGeleert++
+      } else {
+        // Erinnerung gewünscht: Name und Adresse bleiben, alles Übrige geht.
+        delete hr.kommentar
+        hr.aufbewahrt_fuer = 'erinnerung'
+        hr.aufbewahrt_seit = new Date().toISOString()
+        await ajna.pb.collection('users').update(b.rec.id, {
+          telefon: '', app_data: { ...(b.rec.app_data || {}), heimatradar: hr },
+        })
+        kontenBehalten++
+      }
+    } catch (err) { log(`[bereinigen] Konto ${b.rec.id}: ${err?.message || err}`) }
+  }
+
+  const zahlen = { staende: staendeWeg, kontenWeg, kontenGeleert, kontenBehalten }
+  log(`[bereinigen] AUSGEFÜHRT: ${JSON.stringify(zahlen)}`)
+  return antwort(true, 'fertig', 'Bereinigt.', zahlen)
 }
 
 /**

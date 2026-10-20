@@ -138,6 +138,42 @@ Markiert heißt **nicht abgewiesen**: ein Tippfehler ist kein Grund, jemanden
 auszuschließen. Der Fall steht in der Liste oben, mit der Adresse, die Google
 verstanden hat, und ein Mensch entscheidet.
 
+### Bereinigen nach der Veranstaltung
+
+Der Knopf setzt um, was der Datenschutzhinweis bei der Anmeldung **zusagt** —
+und was bis Oktober 2026 nichts ausgeführt hat:
+
+> „Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine
+> Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von
+> 7 Tagen nach der Veranstaltung."
+
+| | |
+|---|---|
+| Stände | werden gelöscht — die Veranstaltung ist vorbei |
+| ohne Erinnerungswunsch | Wegwerf-Konto ganz weg; sonst Telefon, Name und Kommentar entfernt |
+| mit Erinnerungswunsch | **Name und E-Mail bleiben** (dafür ist die Erinnerung da), Telefon und Kommentar gehen |
+
+Die E-Mail-Adresse bleibt auch bei einem geleerten Konto stehen: sie ist die
+Login-Kennung, ohne sie käme niemand mehr an sein eigenes Konto. Ein Konto wird
+nur dann ganz gelöscht, wenn es ein Wegwerf-Konto ist (`users.guest` oder
+`angelegt_von_hr`) **und** keine weiteren Objekte beliebigen Typs besitzt —
+sonst verlöre jemand, der dieselbe Ajna-Instanz für etwas anderes nutzt, sein
+Konto.
+
+**Zwei Schritte, und der erste löscht nichts.** Ein zerstörender Knopf mit
+bloßem „Sind Sie sicher?" ist keine Zusicherung: niemand weiß vorher, was
+„alles" bedeutet. Der Probelauf zählt und nennt die Zahlen, und er gibt eine
+Marke zurück; ohne diese Marke führt der zweite Schritt nicht aus. Sie gilt
+einmal und zehn Minuten — ein versehentlich wiederholtes Kommando kann damit
+nichts anrichten.
+
+Über das Antwort-Topic gehen **ausschließlich Zahlen**: es ist für jedes
+angemeldete Konto mitlesbar.
+
+Geprüft mit 17 Fällen an einer Kopie, darunter die drei, auf die es ankommt —
+der Probelauf löscht nichts, eine falsche Marke löscht nichts, und die Marke
+gilt nur einmal.
+
 ### Rundmail
 
 Der Knopf „Adressen für Rundmail" lässt den Agenten die Adressen aller

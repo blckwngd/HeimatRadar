@@ -56,6 +56,25 @@
     </div>
   </article>
 
+  <article id="orgaBereinigen" hidden>
+    <h3 data-i18n>Nach der Veranstaltung bereinigen</h3>
+    <p data-i18n>Löscht die Stände und die personenbezogenen Daten der Teilnehmer — so, wie es der Datenschutzhinweis bei der Anmeldung zusagt: wer eine Erinnerung für das nächste Jahr wünscht, behält Name und E-Mail, alles Übrige wird entfernt.</p>
+    <p class="hr-hint" data-i18n>Erst wird nur gezählt. Gelöscht wird nichts, bevor du die Zahlen gesehen und bestätigt hast.</p>
+    <button type="button" id="btnBereinigenProbe" class="secondary outline" data-i18n>Prüfen, was gelöscht würde</button>
+    <div id="bereinigenVorschau" hidden>
+      <table class="hr-table">
+        <tbody>
+          <tr><td data-i18n>Stände werden gelöscht</td><td id="bzStaende">–</td></tr>
+          <tr><td data-i18n>Konten werden ganz gelöscht</td><td id="bzWeg">–</td></tr>
+          <tr><td data-i18n>Konten werden geleert (bleiben bestehen)</td><td id="bzGeleert">–</td></tr>
+          <tr><td data-i18n>Konten behalten Name und E-Mail (Erinnerung gewünscht)</td><td id="bzBehalten">–</td></tr>
+        </tbody>
+      </table>
+      <button type="button" id="btnBereinigenJetzt" class="contrast" data-i18n>Jetzt endgültig bereinigen</button>
+    </div>
+    <p id="bereinigenInfo" class="hr-note" hidden></p>
+  </article>
+
   <article id="orgaSchalter" hidden>
     <h3 data-i18n>Anmeldung geöffnet?</h3>
     <p data-i18n>Damit lässt sich die Anmeldung schließen und für Nachzügler wieder öffnen.</p>
@@ -287,6 +306,101 @@
       }
       ev.target.disabled = false
     })
+
+    // ── Bereinigen ──────────────────────────────────────────────────────
+    // ZWEI SCHRITTE, UND DER ERSTE LÖSCHT NICHTS. Was „alle personenbezogenen
+    // Daten" bedeutet, weiß vorher niemand — also zählt der Agent erst und
+    // nennt die Zahlen. Die MARKE aus dem Probelauf muss beim Ausführen
+    // mitkommen; ohne sie tut der Agent nichts. Ein versehentlich wiederholtes
+    // Kommando kann damit nichts anrichten.
+    //
+    // Die Zahlen kommen über ein Antwort-Topic zurück. Dort stehen AUSSCHLIESSLICH
+    // Zahlen — das Topic ist für jedes angemeldete Konto mitlesbar, Namen oder
+    // Adressen dürfen also nicht hinein.
+    let bereinigenMarke = null
+
+    /**
+     * Einmalige Antwortadresse aufspannen und auf die Antwort des Agenten
+     * warten. Dasselbe Muster wie bei den Freigabe-Links (freigabe.html):
+     * Der Agent schickt an `chat:<kennung>`, diese Seite hört genau darauf.
+     * Nach 20 Sekunden ohne Antwort gibt es null.
+     */
+    function warteAufAgent(kennung) {
+      let ab = null
+      return new Promise((fertig) => {
+        const stop = setTimeout(() => { try { ab?.() } catch (_) {} ; fertig(null) }, 20000)
+        client.pb.realtime.subscribe('chat:' + kennung, (msg) => {
+          clearTimeout(stop)
+          let d = msg
+          try { d = typeof msg === 'string' ? JSON.parse(msg) : msg } catch (_) {}
+          try { ab?.() } catch (_) {}
+          fertig(d?.meta || null)
+        }).then(off => { ab = off }).catch(() => { clearTimeout(stop); fertig(null) })
+      })
+    }
+
+    const neueKennung = () =>
+      (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '')
+
+    $('btnBereinigenProbe').addEventListener('click', async (ev) => {
+      ev.target.disabled = true
+      const info = $('bereinigenInfo')
+      const kennung = neueKennung()
+      const antwort = warteAufAgent(kennung)
+      try {
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen', { antwort: kennung })
+        if (res && res.delivered === 0) {
+          info.textContent = t('Der Agent läuft gerade nicht — bitte später erneut.')
+          info.hidden = false
+          ev.target.disabled = false
+          return
+        }
+        const meta = await antwort
+        if (!meta || !meta.zahlen) {
+          info.textContent = t('Keine Antwort vom Agenten erhalten.')
+          info.hidden = false
+          ev.target.disabled = false
+          return
+        }
+        const z = meta.zahlen
+        bereinigenMarke = z.marke || null
+        $('bzStaende').textContent = z.staende ?? '–'
+        $('bzWeg').textContent = z.kontenWeg ?? '–'
+        $('bzGeleert').textContent = z.kontenGeleert ?? '–'
+        $('bzBehalten').textContent = z.kontenBehalten ?? '–'
+        $('bereinigenVorschau').hidden = false
+        info.hidden = true
+      } catch (e) {
+        console.error('Probelauf fehlgeschlagen:', e)
+        info.textContent = t('Das hat nicht geklappt.')
+        info.hidden = false
+      }
+      ev.target.disabled = false
+    })
+
+    $('btnBereinigenJetzt').addEventListener('click', async (ev) => {
+      if (!bereinigenMarke) return
+      if (!confirm(t('Endgültig bereinigen? Stände und personenbezogene Daten werden gelöscht. Das lässt sich nicht rückgängig machen.'))) return
+      ev.target.disabled = true
+      const info = $('bereinigenInfo')
+      try {
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen',
+          { bestaetigt: true, marke: bereinigenMarke })
+        bereinigenMarke = null
+        $('bereinigenVorschau').hidden = true
+        info.textContent = (res && res.delivered === 0)
+          ? t('Der Agent läuft gerade nicht — es wurde nichts gelöscht.')
+          : t('Bereinigung läuft. Die Liste aktualisiert sich von selbst.')
+        info.hidden = false
+        setTimeout(() => laden(), 1500)
+      } catch (e) {
+        console.error('Bereinigen fehlgeschlagen:', e)
+        info.textContent = t('Das hat nicht geklappt.')
+        info.hidden = false
+      }
+      ev.target.disabled = false
+    })
+    $('orgaBereinigen').hidden = false
 
     // ── Anmeldung öffnen und schließen ──────────────────────────────────
     // Der Schalter IST Ajnas Einstellung `signup.guests`; die Seite darf sie
