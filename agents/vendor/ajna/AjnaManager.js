@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaManager.js @ 63d25c9
+// Quelle: Ajna client/core/AjnaManager.js @ 491255c
 //
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
@@ -144,6 +144,10 @@ export class AjnaManager {
   logout()                       { return this.defaultClient.logout() }
   isLoggedIn()                   { return this.defaultClient.isLoggedIn() }
   currentUser()                  { return this.defaultClient.currentUser() }
+  /** 'none' | 'valid' | 'expired' — siehe AjnaClient.sessionState(). */
+  sessionState()                 { return this.defaultClient?.sessionState() ?? 'none' }
+  /** Der Datensatz auch nach Ablauf — nur um zu sagen, WER abgemeldet wurde. */
+  lastUserRaw()                  { return this.defaultClient?.currentUserRaw() ?? null }
   updateCurrentUser(fields)      { return this.defaultClient.updateCurrentUser(fields) }
   onAuthChanged(callback)        { return this.defaultClient.onAuthChanged(callback) }
 
@@ -226,6 +230,9 @@ export class AjnaManager {
         isDefault: e.id === this._defaultId,
         isLoggedIn: c?.isLoggedIn() ?? false,
         currentUser: c?.currentUser() ?? null,
+        // Damit die Serverliste „abgelaufen" von „nie angemeldet" unterscheiden
+        // kann — beides ist nicht eingeloggt, aber nur eines ist eine Auskunft.
+        sessionState: c?.sessionState() ?? 'none',
         isConnected: c?._realtimeReady ?? false,
         // Bewusst getrennt (überdauert den Reload) — unterscheidet „aus“ von
         // „noch nicht verbunden“, was in der Server-Liste sonst gleich aussieht.
@@ -450,6 +457,16 @@ export class AjnaManager {
     return this._clientFor(rec?.id || '').nachweisBildUrl(rec, dateiname, opts)
   }
 
+  /**
+   * Datei-Token des Servers, zu dem dieser Datensatz gehört.
+   *
+   * PRO SERVER, nicht global: jeder Server hat seine eigene Anmeldung, und ein
+   * Token des einen weist beim anderen niemanden aus.
+   */
+  fileToken(rec) {
+    return this._clientFor(rec?.id || '')?.fileToken?.() ?? Promise.resolve('')
+  }
+
   async interact(compositeId, action, payload) {
     return this._clientFor(compositeId).interact(compositeId, action, payload)
   }
@@ -522,14 +539,17 @@ export class AjnaManager {
    * Objekt-Kontext, sonst aus `serverId`, sonst der Standard-Server —
    * Konto-IDs sind je Server verschieden und nur dort gültig.
    *
+   * `ephemeral: true` bittet den Empfänger, den Inhalt anzuzeigen, aber nicht zu
+   * speichern — siehe AjnaClient.sendChat und `docs/fluechtige-daten.md`.
+   *
    * @param {string} to  Konto-ID (roh; bei Objekt-Kontext dessen `owner`)
-   * @param {{text:string, object?:string, meta?:any, serverId?:string}} msg
+   * @param {{text:string, object?:string, meta?:any, ephemeral?:boolean, serverId?:string}} msg
    */
-  async sendChat(to, { text, object = null, meta = null, serverId = null } = {}) {
+  async sendChat(to, { text, object = null, meta = null, ephemeral = false, serverId = null } = {}) {
     const client = object ? this._clientFor(object)
       : (serverId ? this.clients.get(serverId) : this.defaultClient)
     if (!client) throw new Error('sendChat: unknown server')
-    return client.sendChat(to, { text, object, meta })
+    return client.sendChat(to, { text, object, meta, ephemeral })
   }
 
   /**

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/karma.js @ 63d25c9
+// Quelle: Ajna pocketbase/pb_hooks/karma.js @ 491255c
 //
 /// <reference path="../pb_data/types.d.ts" />
 
@@ -162,7 +162,10 @@ function istProbelauf(app, call) {
   try {
     const { jsonObject } = require(`${__hooks}/utf8.js`)
     const st = jsonObject(call.get("state"), {})
-    return !!(st && st.call && st.call.probelauf === true)
+    // `probelauf` ist die alte Schreibweise — sie darf verschwinden, sobald der
+    // Bestand migriert ist (docs/key-rename.md).
+    const c = (st && st.call) || {}
+    return c.dryRun === true || c.probelauf === true
   } catch (err) {
     return false
   }

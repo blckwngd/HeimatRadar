@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/superuser.js @ 63d25c9
+// Quelle: Ajna pocketbase/pb_hooks/superuser.js @ 491255c
 //
 /// <reference path="../pb_data/types.d.ts" />
 //

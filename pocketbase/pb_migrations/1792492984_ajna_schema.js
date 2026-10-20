@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 //
 // ERZEUGT von tools/snapshot-ajna-schema.mjs — NICHT von Hand ändern.
-// Quelle: Ajna-Instanz http://127.0.0.1:8097, Abzug vom 2026-09-08, Ajna-Repo @ 517f205
+// Quelle: Ajna-Instanz http://127.0.0.1:8094, Abzug vom 2026-10-20, Ajna-Repo @ 491255c
 //
 // Ajnas Schema in einem Schritt, für den Eigenbetrieb von HeimatRadar. Macht
 // eine FRISCHE Instanz aus dem Leeren lauffähig; auf einer bestehenden ergänzt
@@ -26,6 +26,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -40,6 +41,7 @@ migrate((app) => {
         },
         {
           "cost": 0,
+          "help": "",
           "hidden": true,
           "id": "password901924565",
           "max": 0,
@@ -53,6 +55,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "[a-zA-Z0-9]{50}",
+          "help": "",
           "hidden": true,
           "id": "text2504183744",
           "max": 60,
@@ -66,17 +69,19 @@ migrate((app) => {
           "type": "text"
         },
         {
-          "exceptDomains": null,
+          "exceptDomains": [],
+          "help": "",
           "hidden": false,
           "id": "email3885137012",
           "name": "email",
-          "onlyDomains": null,
+          "onlyDomains": [],
           "presentable": false,
           "required": false,
           "system": true,
           "type": "email"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool1547992806",
           "name": "emailVisibility",
@@ -86,6 +91,7 @@ migrate((app) => {
           "type": "bool"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool256245529",
           "name": "verified",
@@ -96,6 +102,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text1579384326",
           "max": 255,
@@ -109,6 +116,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "file376926767",
           "maxSelect": 1,
@@ -125,10 +133,11 @@ migrate((app) => {
           "protected": false,
           "required": false,
           "system": false,
-          "thumbs": null,
+          "thumbs": [],
           "type": "file"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json4179550169",
           "maxSize": 0,
@@ -160,6 +169,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text_users_telefon",
           "max": 25,
@@ -173,6 +183,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json_users_app_data",
           "maxSize": 0,
@@ -184,6 +195,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text_users_username",
           "max": 32,
@@ -197,6 +209,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool_users_agent_seal",
           "name": "agent_seal",
@@ -206,6 +219,7 @@ migrate((app) => {
           "type": "bool"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number_users_karma_points",
           "max": null,
@@ -218,6 +232,7 @@ migrate((app) => {
           "type": "number"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool_users_guest",
           "name": "guest",
@@ -234,7 +249,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_users_username` ON `users` (`username` COLLATE NOCASE) WHERE `username` != ''"
       ],
       "created": "2026-02-18 10:51:21.513Z",
-      "updated": "2026-09-08 12:25:26.891Z",
+      "updated": "2026-09-18 07:23:13.816Z",
       "system": false,
       "authRule": "",
       "manageRule": null,
@@ -306,16 +321,17 @@ migrate((app) => {
     },
     {
       "id": "pbc_592032537",
-      "listRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"view\") || (@request.auth.id != \"\" && @collection.object_permissions.object ?= id && (@collection.object_permissions.subject_type ?= \"authenticated\" || @collection.object_permissions.subject_type ?= \"everyone\") && @collection.object_permissions.rights ?~ \"view\") || (@request.auth.id = \"\" && @collection.object_permissions.object ?= id && (@collection.object_permissions.subject_type ?= \"anonymous\" || @collection.object_permissions.subject_type ?= \"everyone\") && @collection.object_permissions.rights ?~ \"view\")",
-      "viewRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"view\") || (@request.auth.id != \"\" && @collection.object_permissions.object ?= id && (@collection.object_permissions.subject_type ?= \"authenticated\" || @collection.object_permissions.subject_type ?= \"everyone\") && @collection.object_permissions.rights ?~ \"view\") || (@request.auth.id = \"\" && @collection.object_permissions.object ?= id && (@collection.object_permissions.subject_type ?= \"anonymous\" || @collection.object_permissions.subject_type ?= \"everyone\") && @collection.object_permissions.rights ?~ \"view\")",
+      "listRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"view\") || ((@request.auth.id != \"\" && view_auth = true) || (@request.auth.id = \"\" && view_anon = true))",
+      "viewRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"view\") || ((@request.auth.id != \"\" && view_auth = true) || (@request.auth.id = \"\" && view_anon = true))",
       "createRule": "@request.auth.id != \"\"",
-      "updateRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"edit\")",
+      "updateRule": "owner = @request.auth.id || (@collection.effective_permissions.object = id && @collection.effective_permissions.user = @request.auth.id && @collection.effective_permissions.rights ?~ \"edit\")",
       "deleteRule": "@request.auth.id = owner.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"owner\")",
       "name": "objects",
       "type": "base",
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -330,6 +346,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text1579384326",
           "max": 32,
@@ -343,11 +360,12 @@ migrate((app) => {
           "type": "text"
         },
         {
-          "exceptDomains": null,
+          "exceptDomains": [],
+          "help": "",
           "hidden": false,
           "id": "url2251663417",
           "name": "model_url",
-          "onlyDomains": null,
+          "onlyDomains": [],
           "presentable": false,
           "required": false,
           "system": false,
@@ -355,6 +373,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text2363381545",
           "max": 0,
@@ -368,6 +387,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number2499937429",
           "max": null,
@@ -380,6 +400,7 @@ migrate((app) => {
           "type": "number"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number4142125153",
           "max": null,
@@ -392,6 +413,7 @@ migrate((app) => {
           "type": "number"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number3150619954",
           "max": null,
@@ -404,6 +426,7 @@ migrate((app) => {
           "type": "number"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json696031473",
           "maxSize": 0,
@@ -414,6 +437,7 @@ migrate((app) => {
           "type": "json"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json3964020100",
           "maxSize": 0,
@@ -424,6 +448,7 @@ migrate((app) => {
           "type": "json"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json2744374011",
           "maxSize": 0,
@@ -434,6 +459,7 @@ migrate((app) => {
           "type": "json"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool3809084342",
           "name": "public_read",
@@ -445,6 +471,7 @@ migrate((app) => {
         {
           "cascadeDelete": false,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation3479234172",
           "maxSelect": 1,
@@ -457,6 +484,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text2161687451",
           "max": 64,
@@ -470,6 +498,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json88666607",
           "maxSize": 0,
@@ -481,6 +510,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text_description0",
           "max": 2000,
@@ -494,6 +524,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json_appearance0",
           "maxSize": 0,
@@ -506,6 +537,7 @@ migrate((app) => {
         {
           "cascadeDelete": false,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation_carried_by0",
           "maxSelect": 1,
@@ -535,11 +567,31 @@ migrate((app) => {
           "presentable": false,
           "system": false,
           "type": "autodate"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "bool107248645",
+          "name": "view_auth",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "bool"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "bool1447190075",
+          "name": "view_anon",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "bool"
         }
       ],
       "indexes": [],
       "created": "2026-02-18 11:45:41.397Z",
-      "updated": "2026-08-10 17:54:16.201Z",
+      "updated": "2026-09-17 11:25:17.770Z",
       "system": false
     },
     {
@@ -554,6 +606,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -569,6 +622,7 @@ migrate((app) => {
         {
           "cascadeDelete": false,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation2375276105",
           "maxSelect": 1,
@@ -580,6 +634,7 @@ migrate((app) => {
           "type": "relation"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number2499937429",
           "max": null,
@@ -592,6 +647,7 @@ migrate((app) => {
           "type": "number"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number4142125153",
           "max": null,
@@ -604,6 +660,7 @@ migrate((app) => {
           "type": "number"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "number3150619954",
           "max": null,
@@ -617,6 +674,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text1602912115",
           "max": 0,
@@ -667,6 +725,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -681,6 +740,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text1579384326",
           "max": 128,
@@ -696,6 +756,7 @@ migrate((app) => {
         {
           "cascadeDelete": false,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation3479234172",
           "maxSelect": 1,
@@ -709,6 +770,7 @@ migrate((app) => {
         {
           "cascadeDelete": false,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation1168167679",
           "maxSelect": 999,
@@ -722,6 +784,7 @@ migrate((app) => {
         {
           "cascadeDelete": false,
           "collectionId": "pbc_3346940990",
+          "help": "",
           "hidden": false,
           "id": "relation2517741909",
           "maxSelect": 999,
@@ -770,6 +833,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -785,6 +849,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "pbc_592032537",
+          "help": "",
           "hidden": false,
           "id": "relation2829954028",
           "maxSelect": 1,
@@ -796,6 +861,7 @@ migrate((app) => {
           "type": "relation"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "select504681458",
           "maxSelect": 1,
@@ -814,6 +880,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text4224597626",
           "max": 0,
@@ -827,6 +894,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "select23122179",
           "maxSelect": 4,
@@ -843,6 +911,7 @@ migrate((app) => {
           ]
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json2638574667",
           "maxSize": 0,
@@ -877,7 +946,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_object_perm_unique` ON `object_permissions` (\n  `object`,\n  `subject_type`,\n  `subject`\n)"
       ],
       "created": "2026-05-22 09:06:34.154Z",
-      "updated": "2026-08-10 17:54:16.207Z",
+      "updated": "2026-09-18 07:23:13.828Z",
       "system": false
     },
     {
@@ -892,6 +961,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -907,6 +977,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation2375276105",
           "maxSelect": 1,
@@ -920,6 +991,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "pbc_592032537",
+          "help": "",
           "hidden": false,
           "id": "relation2829954028",
           "maxSelect": 1,
@@ -931,6 +1003,7 @@ migrate((app) => {
           "type": "relation"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "select23122179",
           "maxSelect": 4,
@@ -947,6 +1020,7 @@ migrate((app) => {
           ]
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json2638574667",
           "maxSize": 0,
@@ -981,7 +1055,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_eff_perm_unique` ON `effective_permissions` (\n  `user`,\n  `object`\n)"
       ],
       "created": "2026-05-22 09:11:39.390Z",
-      "updated": "2026-05-22 11:31:48.457Z",
+      "updated": "2026-09-18 07:23:13.832Z",
       "system": false
     },
     {
@@ -996,6 +1070,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -1010,6 +1085,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text1602912115",
           "max": 100,
@@ -1024,6 +1100,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text4088972517",
           "max": 200,
@@ -1038,6 +1115,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text1843675174",
           "max": 1000,
@@ -1051,6 +1129,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json3867733328",
           "maxSize": 0,
@@ -1063,6 +1142,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation3479234172",
           "maxSelect": 1,
@@ -1095,6 +1175,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text_manifest_owner_handle",
           "max": 32,
@@ -1108,6 +1189,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool_manifest_owner_sealed",
           "name": "owner_sealed",
@@ -1117,6 +1199,7 @@ migrate((app) => {
           "type": "bool"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json1096062578",
           "maxSize": 4000,
@@ -1125,13 +1208,39 @@ migrate((app) => {
           "required": false,
           "system": false,
           "type": "json"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "number1353650401",
+          "max": null,
+          "min": null,
+          "name": "render_budget",
+          "onlyInt": false,
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "number"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "number4110792221",
+          "max": null,
+          "min": null,
+          "name": "render_range_m",
+          "onlyInt": false,
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "number"
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX `idx_agent_manifests_source_owner` ON `agent_manifests` (`source`, `owner`)"
       ],
       "created": "2026-06-02 09:31:16.490Z",
-      "updated": "2026-08-26 10:10:49.022Z",
+      "updated": "2026-09-21 08:47:02.175Z",
       "system": false
     },
     {
@@ -1146,6 +1255,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -1161,6 +1271,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "pbc_592032537",
+          "help": "",
           "hidden": false,
           "id": "relation3431870270",
           "maxSelect": 1,
@@ -1173,6 +1284,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3674561267",
           "max": 40,
@@ -1188,6 +1300,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation646728281",
           "maxSelect": 1,
@@ -1200,6 +1313,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text587532947",
           "max": 8,
@@ -1214,6 +1328,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3485334036",
           "max": 500,
@@ -1242,7 +1357,7 @@ migrate((app) => {
         "CREATE INDEX `idx_qconf_call_sub` ON `quest_confirmations` (`call`, `submission`)"
       ],
       "created": "2026-08-21 18:14:58.064Z",
-      "updated": "2026-08-21 18:14:58.064Z",
+      "updated": "2026-09-18 07:23:13.842Z",
       "system": false
     },
     {
@@ -1257,6 +1372,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -1271,6 +1387,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text2324736937",
           "max": 120,
@@ -1284,6 +1401,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json494360628",
           "maxSize": 20000,
@@ -1295,6 +1413,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3485334036",
           "max": 500,
@@ -1328,6 +1447,7 @@ migrate((app) => {
           "type": "autodate"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "bool_settings_public",
           "name": "public",
@@ -1341,7 +1461,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_settings_key` ON `settings` (`key`)"
       ],
       "created": "2026-08-26 07:37:44.503Z",
-      "updated": "2026-09-08 14:59:24.658Z",
+      "updated": "2026-09-18 07:23:13.846Z",
       "system": false
     },
     {
@@ -1356,6 +1476,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -1371,6 +1492,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "pbc_592032537",
+          "help": "",
           "hidden": false,
           "id": "relation3431870270",
           "maxSelect": 1,
@@ -1384,6 +1506,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation2375276105",
           "maxSelect": 1,
@@ -1396,6 +1519,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3674561267",
           "max": 40,
@@ -1409,6 +1533,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "file3760176746",
           "maxSelect": 3,
@@ -1420,7 +1545,7 @@ migrate((app) => {
           ],
           "name": "images",
           "presentable": false,
-          "protected": false,
+          "protected": true,
           "required": false,
           "system": false,
           "thumbs": [
@@ -1430,6 +1555,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3485334036",
           "max": 500,
@@ -1458,7 +1584,7 @@ migrate((app) => {
         "CREATE INDEX `idx_qproof_created` ON `quest_proofs` (`created`)"
       ],
       "created": "2026-08-26 07:37:44.519Z",
-      "updated": "2026-08-26 07:37:44.519Z",
+      "updated": "2026-10-20 10:06:17.646Z",
       "system": false
     },
     {
@@ -1473,6 +1599,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 15,
@@ -1488,6 +1615,7 @@ migrate((app) => {
         {
           "cascadeDelete": true,
           "collectionId": "_pb_users_auth_",
+          "help": "",
           "hidden": false,
           "id": "relation3479234172",
           "maxSelect": 1,
@@ -1500,6 +1628,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text2324736937",
           "max": 120,
@@ -1513,6 +1642,7 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
           "id": "json494360628",
           "maxSize": 20000,
@@ -1524,6 +1654,7 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3485334036",
           "max": 500,
@@ -1561,7 +1692,7 @@ migrate((app) => {
         "CREATE UNIQUE INDEX `idx_agent_settings_owner_key` ON `agent_settings` (`owner`,`key`)"
       ],
       "created": "2026-09-01 18:56:43.099Z",
-      "updated": "2026-09-01 18:56:43.099Z",
+      "updated": "2026-09-18 07:23:13.855Z",
       "system": false
     },
     {
@@ -1576,6 +1707,7 @@ migrate((app) => {
       "fields": [
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
           "id": "text3208210256",
           "max": 0,
@@ -1590,8 +1722,9 @@ migrate((app) => {
         },
         {
           "autogeneratePattern": "",
+          "help": "",
           "hidden": false,
-          "id": "_clone_92CW",
+          "id": "_clone_fHyZ",
           "max": 120,
           "min": 0,
           "name": "key",
@@ -1603,8 +1736,9 @@ migrate((app) => {
           "type": "text"
         },
         {
+          "help": "",
           "hidden": false,
-          "id": "_clone_3CLK",
+          "id": "_clone_GkdF",
           "maxSize": 20000,
           "name": "value",
           "presentable": false,
@@ -1614,7 +1748,7 @@ migrate((app) => {
         },
         {
           "hidden": false,
-          "id": "_clone_jmcK",
+          "id": "_clone_9vTB",
           "name": "updated",
           "onCreate": true,
           "onUpdate": true,
@@ -1624,8 +1758,8 @@ migrate((app) => {
         }
       ],
       "indexes": [],
-      "created": "2026-09-08 14:59:24.672Z",
-      "updated": "2026-09-08 14:59:24.672Z",
+      "created": "2026-09-11 14:31:53.909Z",
+      "updated": "2026-09-11 14:31:53.909Z",
       "system": false,
       "viewQuery": "SELECT id, key, value, updated FROM settings WHERE public = 1"
     }

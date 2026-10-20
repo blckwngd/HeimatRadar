@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/main.pb.js @ 63d25c9
+// Quelle: Ajna pocketbase/pb_hooks/main.pb.js @ 491255c
 //
 /// <reference path="../pb_data/types.d.ts" />
 
@@ -67,14 +67,63 @@ function pruefeQuellenanspruch(e) {
     const { parseState } = require(`${__hooks}/quests.js`)
     const src = parseState(e.record).source
     if (src && typeof src === "string") {
+      // EINE UNVERAENDERTE QUELLE IST KEIN ANSPRUCH.
+      //
+      // Der Hook soll verhindern, dass jemand ein Objekt unter FREMDEM Namen
+      // anlegt oder ihm einen fremden Namen verpasst. Stand der Name schon
+      // vorher da, behauptet diese Aenderung nichts Neues.
+      //
+      // OHNE DIESE AUSNAHME FRIERT BEUTE EIN: Aufnehmen uebertraegt den Besitz
+      // ("Loot: Eigentum uebergeht auf den Sammler"), der Vergleich unten laeuft
+      // aber gegen den Besitzer des Datensatzes. Ein aufgehobenes Agent-Objekt
+      // gehoerte danach dem Spieler, trug aber weiter die Quelle des Agenten —
+      // und JEDE weitere Aenderung scheiterte mit 403. Gemeldet als „ich kann
+      // die Adress-Lupe nicht verschieben"; es betrifft jede Beute mit `source`.
+      // Dass es nicht frueher auffiel, liegt daran, dass `/pickup` und `/place`
+      // ueber $app.save() gehen und diesen Request-Hook gar nicht ausloesen.
+      let vorher = null
+      try { vorher = parseState($app.findRecordById("objects", e.record.id)).source }
+      catch (err) { vorher = null }   // CREATE: es gibt kein Vorher
+      if (vorher === src) { e.next(); return }
+
       // Auf CREATE setzt der Owner-Hook oben bereits `owner`; als Netz der
       // Aufrufer, falls die Reihenfolge einmal wechselt.
       const owner = e.record.get("owner") || (e.auth ? e.auth.id : "")
+      // WER HAELT DEN NAMEN? Der AELTESTE Eintrag, nicht der erstbeste.
+      //
+      // `agent_manifests` ist eindeutig ueber (source, owner) — NICHT ueber
+      // source allein. Ein zweites Konto darf denselben Namen also anlegen, und
+      // sein Upsert meldet Erfolg. Ohne Sortierung entschied hier die Laune der
+      // Abfrage, welcher der beiden Ansprueche gilt; der Client sortiert nach
+      // `created` (AgentFilters.js) und kaeme dann zu einem anderen Ergebnis
+      // als der Server. Zwei Stellen, die dieselbe Frage verschieden
+      // beantworten, sind schlimmer als eine falsche Antwort.
       let inhaber = null
+      let delegates = []
       try {
-        const m = $app.findFirstRecordByFilter("agent_manifests", "source = {:s}", { s: src })
-        inhaber = m ? m.get("owner") : null
+        const treffer = $app.findRecordsByFilter(
+          "agent_manifests", "source = {:s}", "created", 50, 0, { s: src })
+        const m = treffer && treffer.length ? treffer[0] : null
+        if (m) {
+          inhaber = m.get("owner")
+          // JSON-Felder kommen im JSVM als Objekt, als STRING oder als
+          // BYTE-ARRAY an. `jsonArray` deckt alle drei ab — selbst geparst
+          // hatte ich den dritten Fall vergessen, und die Delegation blieb
+          // wirkungslos, obwohl die Liste richtig gefuellt war.
+          const { jsonArray } = require(`${__hooks}/utf8.js`)
+          delegates = jsonArray(m.get("delegates"))
+        }
       } catch (err) { inhaber = null }   // 404 = niemand hat den Namen
+
+      // DELEGATION GILT AUCH HIER, NICHT NUR IN DER ANZEIGE.
+      //
+      // Der Client liess ein delegiertes Konto bereits als echt durchgehen und
+      // riet in seiner Warnung ausdruecklich dazu ("trage <id> bei delegates
+      // ein") — der Server wies dessen Objekte aber weiter ab. Die Funktion war
+      // damit auf halbem Weg stehengeblieben: sichtbar versprochen, nie
+      // durchgesetzt. Eintragen kann sie nur der Namensinhaber selbst
+      // (updateRule), die Vertrauenskette bleibt also beim Inhaber.
+      if (inhaber && inhaber !== owner && delegates.indexOf(owner) >= 0) { e.next(); return }
 
       if (inhaber && inhaber !== owner) {
         throw new ForbiddenError(
@@ -881,8 +930,10 @@ routerAdd("POST", "/api/objects/{id}/quest/publish", (e) => {
       c.verify = (v === "agent" || v === "issuer" || v === "crowd" || v === "group") ? v : "items"
       // Prüfgruppe nur bei verify:"group" — sonst stünde eine Gruppe im
       // Datensatz, die niemand auswertet.
-      if (c.verify === "group" && body.pruefgruppe) c.pruefgruppe = String(body.pruefgruppe)
-      else if (c.verify !== "group") delete c.pruefgruppe
+      // Übergangszeit: Eine ältere App schickt noch `pruefgruppe`.
+      const pruefgruppe = body.reviewGroup || body.pruefgruppe
+      if (c.verify === "group" && pruefgruppe) c.reviewGroup = String(pruefgruppe)
+      else if (c.verify !== "group") delete c.reviewGroup
       if (repeatable) { c.repeatable = true; c.rewardPerRun = perRun }
       else { delete c.repeatable; delete c.rewardPerRun }
       // Veröffentlichen heißt: der Aussteller bietet den Auftrag (neu) an →
@@ -895,7 +946,7 @@ routerAdd("POST", "/api/objects/{id}/quest/publish", (e) => {
       // Anlegedatum des Objekts — bei einem wiederbelebten Auftrag also ein
       // Datum von vor Wochen.
       c.publishedAt = new Date().toISOString()
-      delete c.angeboten
+      delete c.offered
       delete c.claimedBy
       delete c.completedBy
       delete c.pendingBy
@@ -962,7 +1013,7 @@ routerAdd("POST", "/api/objects/{id}/quest/accept", (e) => {
     // niemand sonst sieht ihn) oder mit Superuser-Recht. Sonst 403 — hier
     // beim Annehmen, damit niemand erst hinlaeuft und beim Melden scheitert.
     const eigenerAuftrag = String(call.get("owner") || "") === user.id
-    if (eigenerAuftrag && c.probelauf !== true) {
+    if (eigenerAuftrag && c.dryRun !== true) {
       const { istSuperuser } = require(`${__hooks}/superuser.js`)
       const { transitiveGroupsOf } = require(`${__hooks}/permissions.js`)
       const su = istSuperuser($app, user.id, transitiveGroupsOf)
@@ -1072,7 +1123,7 @@ routerAdd("POST", "/api/objects/{id}/quest/complete", (e) => {
     // DIE EIGENTLICHE GRENZE. Beim Annehmen steht dieselbe Regel, aber nur als
     // freundliche fruehe Absage — wer die Route direkt aufruft, kaeme daran
     // vorbei. Hier nicht.
-    if (String(call.get("owner") || "") === user.id && c.probelauf !== true) {
+    if (String(call.get("owner") || "") === user.id && c.dryRun !== true) {
       const { istSuperuser } = require(`${__hooks}/superuser.js`)
       const { transitiveGroupsOf } = require(`${__hooks}/permissions.js`)
       if (!istSuperuser($app, user.id, transitiveGroupsOf).ok) {
@@ -1401,7 +1452,7 @@ routerAdd("GET", "/api/quests/near", (e) => {
         // andere ohnehin nur eine Enttäuschung. Geprüft wird NACH den Rechten:
         // Wer den Auftrag gar nicht sehen darf, soll auch nicht erfahren, dass
         // es ihn gibt.
-        if (callDataOf(parseState(call)).probelauf === true) continue
+        if (callDataOf(parseState(call)).dryRun === true) continue
       }
 
       const cLat = Number(call.get("lat")), cLon = Number(call.get("lon"))
@@ -1420,17 +1471,17 @@ routerAdd("GET", "/api/quests/near", (e) => {
       if (istAbgelaufen(c) && markiereAbgelaufen(c)) geaendert = true
 
       // Wartezeit vorbei → zusätzlich listen, Zustand „angeboten".
-      const wartetStd = Number(c.anbietenNachH) || 0
+      const wartetStd = Number(c.listAfterHours) || 0
       let angeboten = false
       if (c.listed === false && wartetStd > 0 && c.status === "open") {
         const seit = Date.parse(c.publishedAt || call.get("created"))
         if (isFinite(seit) && (jetzt - seit) >= wartetStd * 3600000) {
           c.listed = true
-          c.angeboten = true
+          c.offered = true
           geaendert = true
         }
       }
-      angeboten = c.angeboten === true
+      angeboten = c.offered === true
 
       if (geaendert) {
         st.call = c
@@ -1476,9 +1527,11 @@ routerAdd("GET", "/api/quests/near", (e) => {
       raus.push({
         id: call.id,
         name: call.get("name"),
-        kurz: c.kurz || "",
+        summary: c.summary || "",
+        kurz: c.summary || "",                          // Übergang: alte App
         task: c.task || "",
-        ort: c.ort || "",
+        place: c.place || "",
+        ort: c.place || "",                             // Übergang: alte App
         lat: cLat, lon: cLon,
         distanceM: entfernung === null ? null : Math.round(entfernung),
         owner: call.get("owner"),
@@ -1489,29 +1542,37 @@ routerAdd("GET", "/api/quests/near", (e) => {
         // diesen Stempel sähe er wie ein offener Auftrag aus, für den nur
         // niemand die Treuhand gebunden hat.
         published: !!c.publishedAt,
-        angeboten: angeboten,
+        offered: angeboten,
+        angeboten: angeboten,                           // Übergang: alte App
         listed: c.listed !== false,
-        anbietenNachH: Number(c.anbietenNachH) || 0,
+        listAfterHours: Number(c.listAfterHours) || 0,
+        anbietenNachH: Number(c.listAfterHours) || 0,   // Übergang: alte App
         deadline: c.deadline || null,
         karmaRequired: noetigesKarma,
         karmaOk: meineStufe >= noetigesKarma,
         verify: verify,
-        pruefgruppe: c.pruefgruppe || null,
+        reviewGroup: c.reviewGroup || null,
+        pruefgruppe: c.reviewGroup || null,             // Übergang: alte App
         votesNeeded: verify === "crowd" ? noetigeStimmen(c) : null,
         votes: stimmen,
-        nachweis: Array.isArray(c.nachweis) ? c.nachweis : [],
+        proof: Array.isArray(c.proof) ? c.proof : [],
+        nachweis: Array.isArray(c.proof) ? c.proof : [],    // Übergang: alte App
         // Probelauf: nur fuer den Autor sichtbar, zahlt nichts aus.
-        probelauf: c.probelauf === true,
+        dryRun: c.dryRun === true,
+        probelauf: c.dryRun === true,                   // Übergang: alte App
         // 0 = überall annehmbar. Der Client entscheidet damit, ob er den Knopf
         // anbietet, und was er beim Annehmen über den Standort mitschickt.
-        annahmeRadiusM: Number(c.annahmeRadiusM) || 0,
+        acceptRadiusM: Number(c.acceptRadiusM) || 0,
+        annahmeRadiusM: Number(c.acceptRadiusM) || 0,   // Übergang: alte App
         // 0 = der Auftrag sagt nichts; dann gilt beim Melden VOR_ORT_RADIUS_M.
-        vorOrtRadiusM: Number(c.vorOrtRadiusM) || 0,
+        onSiteRadiusM: Number(c.onSiteRadiusM) || 0,
+        vorOrtRadiusM: Number(c.onSiteRadiusM) || 0,    // Übergang: alte App
         rewards: (c.rewardItems || []).length,
         rewardParts: belohnungText(c.rewardItems || []),
         repeatable: c.repeatable === true,
         rewardPerRun: Number(c.rewardPerRun) || 0,
-        steigt: Number(c.steigt) || 0,
+        rewardStep: Number(c.rewardStep) || 0,
+        steigt: Number(c.rewardStep) || 0,              // Übergang: alte App
         requires: Array.isArray(c.requires) ? c.requires.length : 0,
         // Die Gattungen selbst, damit der Auftrags-Editor sie beim Ändern
         // wieder anzeigen kann — mit der blossen Anzahl liesse sich ein Auftrag
@@ -1533,8 +1594,8 @@ routerAdd("GET", "/api/quests/near", (e) => {
         // Folge: Kaum angenommen, verschwanden ALLE Knoepfe — auch „Erledigt
         // melden". Der eigene Probelauf liess sich annehmen und danach nicht
         // mehr abschliessen.
-        canPlay: !meins || c.probelauf === true || superuser,
-        canAccept: (!meins || c.probelauf === true || superuser)
+        canPlay: !meins || c.dryRun === true || superuser,
+        canAccept: (!meins || c.dryRun === true || superuser)
           && frei && meineStufe >= noetigesKarma && !istAbgelaufen(c),
         canVerify: darfPruefen,
       })
@@ -2280,6 +2341,18 @@ routerAdd("POST", "/api/proximity", (e) => {
 // nichts — für Gespräche vor Ort richtig, für Direktnachrichten später zu wenig.
 // Dann kommt eine Ablage dazu, ohne dass sich der Client-Aufruf ändert.
 //
+// `ephemeral: true` — DIE BITTE, NICHTS AUFZUHEBEN. Der Absender kennzeichnet
+// damit Inhalte, die der Empfänger anzeigen, aber nicht speichern soll: von
+// einem Agenten im Auftrag des Spielers abgerufene Auskünfte, die niemand liegen
+// lassen will. Ajnas eigener Client hält sich daran (MessageLog schreibt solche
+// Zeilen nicht nach localStorage).
+//
+// EHRLICH DAZU: Das ist eine KENNZEICHNUNG, keine Durchsetzung. Der Server kann
+// keinen Client zwingen, etwas zu vergessen — wie `Cache-Control: no-store` ist
+// es eine Zusage zwischen Beteiligten, die sich daran halten wollen. Der Schutz
+// entsteht dadurch, dass diese Bahn ohnehin nichts ablegt und an genau EIN Konto
+// geht; das Kennzeichen schliesst die letzte Lücke beim Empfänger.
+//
 // OFFEN und bewusst nicht jetzt gelöst: Missbrauchsschutz (jeder Angemeldete
 // darf jedem schreiben) und die Frage, ob Umstehende mithören können sollen.
 // ---------------------------------------------------------------------
@@ -2311,6 +2384,10 @@ routerAdd("POST", "/api/chat/send", (e) => {
         object: typeof body.object === "string" ? body.object : null,
         text: text,
         meta: body.meta || null,     // z. B. Auswahlantworten
+        // Immer gesetzt, nie undefined: Ein Empfänger soll `ephemeral === true`
+        // prüfen können, ohne zwischen "nicht flüchtig" und "altes Feld fehlt"
+        // raten zu müssen.
+        ephemeral: body.ephemeral === true,
         ts: new Date().toISOString()
       })
     })

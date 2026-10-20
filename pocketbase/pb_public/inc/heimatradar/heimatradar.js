@@ -619,11 +619,23 @@ class HeimatRadarClient {
   async getOwnEntries() {
     const me = this.ajna.currentUser()
     if (!me) return []
-    await this.ajna.refreshObjects()
+    // SERVERSEITIG GEFILTERT — aus demselben Grund wie bei getAllEntries():
+    // `refreshObjects()` holt den GESAMTEN Objektbestand der Instanz, um hier
+    // eine Handvoll eigener Stände zu zeigen. Gemessen am 20.10.2026 waren das
+    // 2,47 s gegen 0,1 s, und es wächst mit jedem Objekt, das irgendein anderer
+    // Agent anlegt. Die Konto-Seite wartete darauf sichtbar.
+    //
+    // `owner` steht im Filter, obwohl Ajnas listRule eigene Objekte ohnehin
+    // durchlässt: der Filter macht aus „alles, was ich sehen darf" (eigene UND
+    // freigegebene) das, was diese Liste zeigen soll — nur die eigenen.
+    //
+    // Kennungen sind roh, nicht zusammengesetzt — siehe getAllEntries().
+    const items = await this.pb.collection('objects').getFullList({
+      filter: `type = "hofflohmarkt-stand" && owner = ${JSON.stringify(me.id)}`,
+      requestKey: null,
+    })
     const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
-    return this.ajna.getObjects()
-      .filter(o => o.type === 'hofflohmarkt-stand' && o.owner === me.id)
-      .sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
+    return items.sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
   }
 
   /** Einen eigenen Stand nach roher ID (ohne Server-Präfix); ohne ID der erste. null = fremd oder weg. */
@@ -658,6 +670,13 @@ class HeimatRadarClient {
    *
    * `requestKey: null` schaltet die Auto-Stornierung des SDK ab: zwei
    * gleichartige Abrufe brechen sich sonst gegenseitig ab.
+   *
+   * ACHTUNG, DIE KENNUNGEN SIND ROH (`abc123…`), nicht zusammengesetzt
+   * (`hr:abc123…`) wie die aus `ajna.getObjects()` — die Umschrift macht der
+   * Zwischenspeicher, an dem wir hier vorbeigehen. Für alles, was diese
+   * Fassade anfasst, ist das gleichgültig: `_toRaw()` nimmt beide Formen, und
+   * die Seiten streifen ein Präfix nur ab, falls eines da ist. Wer die Kennung
+   * aber mit einer aus `getObjects()` VERGLEICHT, muss sie vorher gleichmachen.
    */
   async getAllEntries() {
     const items = await this.pb.collection('objects').getFullList({
