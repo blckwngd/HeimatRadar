@@ -316,8 +316,39 @@ function updateMap(staende, config) {
       m.setIcon(markerIcon(label, { print: config.mode === 'print' }))
       m.setPopupContent(popupHtml(stand, config))
     } else {
-      m = L.marker(latlng, { icon: markerIcon(label, { print: config.mode === 'print' }), title })
+      m = L.marker(latlng, {
+        icon: markerIcon(label, { print: config.mode === 'print' }),
+        title,
+        // Nur für die Organisation, und nur, wenn die Seite einen Weg zum
+        // Speichern mitgibt. Ein ziehbarer Marker ohne `onMove` wäre eine
+        // Bewegung, die niemand sichert.
+        draggable: !!(config.canMove && config.onMove),
+      })
       m.bindPopup(popupHtml(stand, config))
+      if (config.canMove && config.onMove) {
+        // RÜCKFRAGE, UND ZURÜCKSPRINGEN BEI NEIN. Auf einem Touchscreen ist ein
+        // Ziehen schnell versehentlich passiert; ohne Rückfrage wäre ein Stand
+        // dann still woanders, und niemand wüsste, wo er vorher war. Der
+        // alte Punkt steht hier im Abschluss, also lässt sich genau dorthin
+        // zurücksetzen.
+        const vorher = [stand.lat, stand.lon]
+        m.on('dragend', async () => {
+          const neu = m.getLatLng()
+          const wo = `${stand.strasse || ''} ${stand.hausnummer || ''}`.trim() || stand.nr
+          const frage = t('Marker von „{wo}" hierher verschieben?', { wo })
+            + '\n\n' + neu.lat.toFixed(6) + ', ' + neu.lng.toFixed(6)
+          if (!window.confirm(frage)) { m.setLatLng(vorher); return }
+          try {
+            await config.onMove(stand, neu.lat, neu.lng)
+            stand.lat = neu.lat
+            stand.lon = neu.lng
+          } catch (err) {
+            console.error('[karte] Verschieben fehlgeschlagen:', err)
+            m.setLatLng(vorher)
+            window.alert(t('Das Verschieben hat nicht geklappt.'))
+          }
+        })
+      }
       markersById[stand.id] = m
       markerLayer.addLayer(m)
     }
@@ -698,6 +729,17 @@ class HeimatRadarClient {
   async istOrganisator() {
     const me = this.ajna.currentUser()
     if (!me) return false
+    // EINMAL FRAGEN. Die Antwort brauchen inzwischen drei Stellen (Menü,
+    // Orga-Sicht, verschiebbare Marker auf der Karte) — ohne Merken wären das
+    // bei jedem Seitenaufruf sechs Abfragen für eine Auskunft, die sich
+    // innerhalb einer Sitzung nicht ändert.
+    if (this._orgaFrage && this._orgaFuer === me.id) return this._orgaFrage
+    this._orgaFuer = me.id
+    this._orgaFrage = this._istOrganisatorJetzt(me)
+    return this._orgaFrage
+  }
+
+  async _istOrganisatorJetzt(me) {
     try {
       const s = await this.pb.collection('settings')
         .getFirstListItem('key = "heimatradar.orga_gruppe"')
@@ -709,6 +751,27 @@ class HeimatRadarClient {
       // Kein Eintrag, keine Gruppe, kein Leserecht — in jedem Fall: nein.
       return false
     }
+  }
+
+  /**
+   * Einen Stand zum Bearbeiten holen — eigenen ODER, als Organisator, jeden.
+   *
+   * Die Regel steht nicht hier, sondern in Ajna: die Orga-Gruppe hat auf jedem
+   * Stand `view` + `edit` (der Agent trägt es ein), ein Teilnehmer nur auf
+   * seinen eigenen. Diese Methode fragt also einfach ab, und der Server
+   * entscheidet — fehlt das Recht, kommt 404 und daraus `null`.
+   *
+   * Zuerst unter den eigenen suchen: das spart im Normalfall eine Abfrage und
+   * liefert dieselbe Antwort.
+   */
+  async getEntryForEdit(rawId) {
+    const eigen = await this.getOwnEntry(rawId)
+    if (eigen) return eigen
+    if (!rawId) return null
+    try {
+      const o = await this.pb.collection('objects').getOne(rawId, { requestKey: null })
+      return (o && o.type === 'hofflohmarkt-stand') ? o : null
+    } catch (_) { return null }
   }
 
   isLoggedIn() { return this.ajna.isLoggedIn() }

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/ServerRegistry.js @ 491255c
+// Quelle: Ajna client/core/ServerRegistry.js @ f211733
 //
 // Persistente Registry der bekannten Ajna-Server.
 //

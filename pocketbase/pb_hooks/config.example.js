@@ -70,6 +70,21 @@ module.exports = {
   event_zeit: "9-16 Uhr",
   /** Gebiet, wie es im Begrüssungssatz steht („ganz Musterstadt", „der Altstadt"). */
   event_gebiet: "ganz Musterstadt",
+  /**
+   * Wie viele Tage nach der Veranstaltung verfallen die Stände?
+   *
+   * Der Agent trägt daraus `state.expires_at` in jeden Stand ein, und Ajnas
+   * Cron `object_expiry` löscht sie, sobald der Zeitpunkt vorbei ist. Die
+   * sieben Tage sind nicht gewählt, sondern die Zusage aus dem
+   * Datenschutzhinweis der Anmeldeseite.
+   *
+   * WICHTIG: Das wirkt nur, wenn bei der Instanz `objects.expiry` auf `true`
+   * steht (Verwaltung → Collections → settings). Sonst schreibt der Agent das
+   * Datum, und niemand räumt auf — der Agent sagt es beim Start.
+   *
+   * 0 schaltet es ab: dann steht kein Verfallsdatum in den Ständen.
+   */
+  event_aufraeumen_tage: 7,
 
   // --- Wer veranstaltet ---
   //

@@ -24,7 +24,7 @@
 
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
@@ -188,6 +188,101 @@ async function hasEveryoneViewAce(objectId) {
 }
 async function publish(objectId) {
   await ajna.addPermission(objectId, { subject_type: 'everyone', subject: '', rights: ['view'], interact_actions: [] })
+}
+
+// ── Verfallsdatum aus dem Termin ───────────────────────────────────────────
+//
+// WOHER DER TERMIN KOMMT. Aus `pb_hooks/config.js` — derselben Datei, aus der
+// die Website ihn nimmt. NICHT aus dieser .env: der Termin stünde dann an zwei
+// Stellen, und bei einem Tippfehler zeigte die Karte ein anderes Datum als das,
+// nach dem aufgeräumt wird. Dieselbe Regel wie beim Gruppennamen, nur
+// umgekehrte Richtung: was die Website ohnehin kennt, liest der Agent von dort.
+//
+// WAS DARAUS WIRD. `state.expires_at` in jedem Stand, und Ajnas Cron
+// `object_expiry` löscht ihn, sobald der Zeitpunkt vorbei ist (docs/betrieb.md).
+// Die sieben Tage sind nicht gewählt, sondern die Zusage aus dem
+// Datenschutzhinweis der Anmeldeseite.
+//
+// AUCH UNFREIGEGEBENE STÄNDE bekommen eines: eine Anmeldung, die niemand
+// bearbeitet hat, soll genauso wenig ewig liegen bleiben.
+let verfallIso = null         // fertiger Zeitpunkt oder null (= abgeschaltet)
+
+/** Deutsches oder ISO-Datum → Date (lokale Mitternacht). null bei Unsinn. */
+function lesDatum(text) {
+  const s = String(text || '').trim()
+  let m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/)
+  if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]))
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return null
+}
+
+/**
+ * Den Verfallszeitpunkt aus der Website-Konfiguration bestimmen.
+ *
+ * Gerechnet wird auf das ENDE des n-ten Tages nach der Veranstaltung: der
+ * Datenschutzhinweis sagt „innerhalb von 7 Tagen", nicht „am siebten Tag um
+ * null Uhr". Also Termin + (n + 1) Tage, lokale Mitternacht.
+ */
+async function bestimmeVerfall() {
+  let cfgDatei = null
+  try {
+    const pfad = resolve(__dirname, '..', 'pocketbase', 'pb_hooks', 'config.js')
+    if (!existsSync(pfad)) { log('[verfall] pb_hooks/config.js nicht gefunden — kein Verfallsdatum'); return null }
+    cfgDatei = readFileSync(pfad, 'utf8')
+  } catch (err) { log('[verfall] config.js nicht lesbar: ' + (err?.message || err)); return null }
+
+  let werte
+  try {
+    // Dynamischer Import, kein require: dieser Agent ist ein ES-Modul.
+    // `parseHookConfig` ist derselbe Leser, den der Seitengenerator benutzt —
+    // damit kann die Auswertung nicht auseinanderlaufen.
+    const { parseHookConfig } = await import(
+      pathToFileURL(resolve(__dirname, '..', 'tools', 'build-pages.mjs')).href)
+    werte = parseHookConfig(cfgDatei)
+  } catch (err) { log('[verfall] config.js nicht auswertbar: ' + (err?.message || err)); return null }
+
+  const tage = Number(werte.event_aufraeumen_tage)
+  if (!isFinite(tage) || tage <= 0) { log('[verfall] abgeschaltet (event_aufraeumen_tage ≤ 0)'); return null }
+  const termin = lesDatum(werte.event_datum)
+  if (!termin) {
+    log(`[verfall] event_datum "${werte.event_datum}" nicht lesbar (erwartet TT.MM.JJJJ oder JJJJ-MM-TT) — kein Verfallsdatum`)
+    return null
+  }
+  const ende = new Date(termin.getTime())
+  ende.setDate(ende.getDate() + tage + 1)
+
+  // EIN BEREITS ABGELAUFENES DATUM WIRD NICHT GESCHRIEBEN.
+  //
+  // Das ist am 20.10.2026 teuer gelernt worden: in der Testumgebung stand noch
+  // `event_datum: 30.05.2026`, die Frist war also seit Monaten um. Der Agent
+  // trug das Datum in alle Stände ein, der Cron sah ein abgelaufenes
+  // `expires_at` — und löschte beim nächsten Lauf den gesamten Bestand. Völlig
+  // regelkonform, und trotzdem das Gegenteil von gewollt.
+  //
+  // Ein Stand, der JETZT angelegt wird, kann nicht schon verfallen sein. Ist
+  // der konfigurierte Termin vorbei, ist nicht der Stand alt, sondern die
+  // Konfiguration — und die Antwort darauf ist eine Warnung, kein Löschen.
+  // Wirklich alte Daten räumt der Bereinigen-Knopf auf: ausdrücklich, mit
+  // Vorschau und Bestätigung.
+  if (ende.getTime() <= Date.now()) {
+    log(`⚠ [verfall] event_datum (${werte.event_datum}) + ${tage} Tage liegt in der VERGANGENHEIT `
+      + `(${ende.toISOString()}) — es wird KEIN Verfallsdatum geschrieben. Sonst wären alle Stände `
+      + `beim nächsten Cron-Lauf weg. Termin in pb_hooks/config.js aktualisieren; bereits `
+      + `abgelaufene Veranstaltungen über „Nach der Veranstaltung bereinigen" aufräumen.`)
+    return null
+  }
+  return ende.toISOString()
+}
+
+/** Das Verfallsdatum in einen Stand eintragen, falls es dort fehlt oder abweicht. */
+async function ensureExpiry(rec) {
+  if (!verfallIso) return false
+  const st = stateOf(rec)
+  if (st.expires_at === verfallIso) return false
+  const id = rec.id.includes(':') ? rec.id : `${ajna.defaultClient.id}:${rec.id}`
+  await ajna.updateObject(id, { state: { ...st, expires_at: verfallIso } })
+  return true
 }
 
 // ── Die Orga-Gruppe ────────────────────────────────────────────────────────
@@ -772,6 +867,7 @@ async function onNewEntry(rec) {
   // SOFORT, nicht erst bei der Freigabe: die Orga-Sicht lebt davon, die noch
   // NICHT freigegebenen Stände zu sehen.
   if (await ensureOrgaAce(rec.id)) log(`[orga] ${rec.id} für die Orga-Gruppe sichtbar`)
+  await ensureExpiry(rec)
   // Ohne Freigabepflicht (requireEntryValidation=false) legt die Website den
   // Stand schon als verifiziert an — dann sofort veröffentlichen.
   if (st.verifiziert) await onVerified(rec, { withMail: true })
@@ -793,6 +889,10 @@ async function onUpdate(rec) {
   if (stateOf(rec).abgelehnt === true) { await ablehnen(rec); return }
   // Symbol/Angebot können sich beim Bearbeiten ändern → Darstellung nachziehen.
   await ensureAppearance(rec)
+  // Deckt den Fall ab, dass jemand den Termin verschiebt: beim nächsten
+  // Anfassen eines Standes zieht das Datum mit. `ensureExpiry` schreibt nur bei
+  // Abweichung, löst hier also keine Schleife aus.
+  await ensureExpiry(rec)
   // Adresse geändert → neu geocoden
   const key = addrKey(rec)
   if (key && addrCache.get(rec.id) !== key) {
@@ -819,7 +919,7 @@ async function onVerified(rec, { withMail }) {
 async function bootSweep() {
   const all = ajna.getObjects().filter(o => o.type === TYPE)
   log(`[sweep] ${all.length} Stände geprüft`)
-  let nachgetragen = 0
+  let nachgetragen = 0, verfallNachgetragen = 0
   for (const rec of all) {
     try {
       addrCache.set(rec.id, addrKey(rec))
@@ -829,10 +929,12 @@ async function bootSweep() {
       // Deckt den Bestand ab: Stände, die vor der Orga-Gruppe angelegt wurden,
       // und die Zeit, in der der Agent nicht lief.
       if (await ensureOrgaAce(rec.id)) nachgetragen++
+      if (await ensureExpiry(rec)) verfallNachgetragen++
       if (st.verifiziert) await onVerified(rec, { withMail: false })
     } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
   }
   if (nachgetragen) log(`[orga] ${nachgetragen} Stand/Stände für die Orga-Gruppe nachgetragen`)
+  if (verfallNachgetragen) log(`[verfall] ${verfallNachgetragen} Stand/Stände mit Verfallsdatum versehen`)
 }
 
 // ── Start ───────────────────────────────────────────────────────────────────
@@ -848,6 +950,46 @@ async function main() {
     const regel = await ajna.signupPolicy()
     log(`[cfg] Anmeldung ohne Login: ${regel.guests ? 'an' : 'AUS'} · E-Mail: ${regel.requireEmail ? 'Pflicht' : 'optional'} (Instanz-Einstellung signup.*)`)
   } catch (err) { log(`[cfg] Anmelderegel der Instanz nicht lesbar (${err?.message || err}) — Formular nimmt Ajnas Vorgaben an`) }
+
+  verfallIso = await bestimmeVerfall()
+  if (verfallIso) {
+    log(`[cfg] Verfallsdatum der Stände: ${verfallIso} (aus config.js: event_datum + event_aufraeumen_tage)`)
+    // DAS DATUM ALLEIN RÄUMT NICHTS AUF, und dafür gibt es ZWEI Gründe —
+    // beide müssen geprüft werden:
+    //
+    //   1. die Einstellung `objects.expiry` steht nicht auf true
+    //   2. der Cron `object_expiry` ist auf dieser Instanz gar nicht geladen
+    //
+    // Der zweite ist der wahrscheinlichere und war meine eigene Lücke: Gemessen
+    // am 20.10.2026 stand der Schalter auf true, das Datum war in allen neun
+    // Ständen, und `/api/crons` kannte `object_expiry` nicht — HeimatRadars
+    // Hook-Kopie war einen Ajna-Commit zurück. Eine Prüfung, die nur den
+    // Schalter ansieht, hätte dazu geschwiegen.
+    const nichtsRaeumtAuf = (grund, abhilfe) =>
+      log(`⚠ [cfg] Die Instanz räumt NICHT auf (${grund}). Die Verfallsdaten werden `
+        + `geschrieben, aber nichts löscht sie. ${abhilfe}`)
+
+    try {
+      const s = await ajna.pb.collection('settings')
+        .getFirstListItem('key = "objects.expiry"').catch(() => null)
+      if (!s) {
+        nichtsRaeumtAuf('settings `objects.expiry` fehlt',
+          'Migration 1792510000_object_expiry_an.js legt ihn an — Instanz neu starten.')
+      } else if (s.value !== true) {
+        nichtsRaeumtAuf('settings `objects.expiry` steht nicht auf true',
+          'Verwaltung → Collections → settings → objects.expiry auf true setzen.')
+      }
+      // Den Cron selbst nachsehen: ein Superuser darf /api/crons lesen.
+      const crons = await ajna.pb.send('/api/crons', { method: 'GET' }).catch(() => null)
+      if (Array.isArray(crons) && !crons.some(c => c.id === 'object_expiry')) {
+        nichtsRaeumtAuf('der Cron `object_expiry` ist nicht geladen',
+          'Ajnas Hooks sind älter als der Cron — `npm run sync-ajna` im HeimatRadar-Repo, '
+          + 'dann PocketBase neu starten (Hooks werden nur beim Start gelesen).')
+      }
+    } catch (err) {
+      log('[cfg] Aufräum-Prüfung nicht möglich: ' + (err?.message || err))
+    }
+  }
 
   orgaGruppeId = await findeOrgaGruppe()
   log(`[cfg] Orga-Gruppe: ${cfg.orgaGruppe

@@ -48,6 +48,7 @@ const PUBLIC_CONFIG_KEYS = [
   'event_plz', 'event_ort', 'event_land', 'enable_entry_edit', 'enable_clustering',
   'cluster_radius', 'cluster_max_zoom', 'requireEntryValidation',
   'event_datum', 'event_zeit', 'event_gebiet', 'kontakt_mail', 'kontakt_telefon',
+  'event_aufraeumen_tage',
 ]
 
 /**

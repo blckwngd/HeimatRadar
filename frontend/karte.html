@@ -64,7 +64,15 @@
         data-i18n>↑ Karte</button>
 
 <script>
-  HR.ready.then(({ config, client }) => {
+  HR.ready.then(async ({ config, client }) => {
+    // Die Mitgliedschaft VOR dem Aufbau klären: die Marker entscheiden beim
+    // Anlegen, ob sie ziehbar sind, und sie nachträglich umzubauen wäre
+    // verwickelter als diese eine Abfrage. Ohne Anmeldung antwortet
+    // `istOrganisator()` sofort und ohne Anfrage, anonyme Besucher warten also
+    // auf nichts.
+    let kannVerschieben = false
+    try { kannVerschieben = await client.istOrganisator() } catch (_) {}
+
     initHeimatRadar(client, {
       mode: 'screen',
       initialCoords: config.initial_coords,
@@ -76,6 +84,28 @@
       clusterRadius: config.cluster_radius,
       clusterMaxZoom: config.cluster_max_zoom,
       enableEntryEdit: config.enable_entry_edit,
+      // Marker verschieben darf nur die Organisation — zum Nachbessern einer
+      // Adresse, die der Geocoder falsch getroffen hat. Die Rückfrage vor dem
+      // Speichern steckt in heimatradar.js (versehentliches Ziehen auf einem
+      // Touchscreen).
+      //
+      canMove: kannVerschieben,
+      onMove: async (stand, lat, lon) => {
+        // FRISCH HOLEN, nicht die Kopie von der Karte benutzen. `updateObject`
+        // ersetzt das ganze `state`-Feld; der Agent schreibt dort zwischendurch
+        // die Geocoder-Rückmeldung und Hinweise hinein, und eine Kopie vom
+        // Seitenaufbau würde die beim Verschieben verlieren.
+        const roh = String(stand.id).replace(/^[^:]+:/, '')
+        const aktuell = await client.pb.collection('objects').getOne(roh, { requestKey: null })
+        const st = { ...(aktuell.state || {}) }
+        // Von Hand gesetzt heisst: ein Mensch hat entschieden. Der Hinweis
+        // „Adresse prüfen" ist damit erledigt und verschwindet aus der
+        // Orga-Liste — sonst stünde er dort für immer.
+        delete st.adresse_unklar
+        delete st.adresse_hinweis
+        st.position_manuell = true
+        await client.ajna.updateObject(stand.id, { lat, lon, state: st })
+      },
     })
   })
 </script>

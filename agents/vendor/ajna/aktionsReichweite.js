@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/aktionsReichweite.js @ 491255c
+// Quelle: Ajna client/core/aktionsReichweite.js @ f211733
 //
 // aktionsReichweite — „nur vor Ort", und was das für die Privatsphäre heißt.
 //

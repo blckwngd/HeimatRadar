@@ -66,6 +66,7 @@
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
   <p id="noteEdit" class="hr-note" hidden data-i18n>Du bearbeitest einen bestehenden Stand. Unten kannst du ihn auch zurückziehen; weitere Stände legst du über „Stand anmelden“ an.</p>
+  <p id="noteFremd" class="hr-note" hidden data-i18n>Dieser Stand gehört jemand anderem — du bearbeitest ihn als Mitglied der Organisation.</p>
   <p id="noteNew" class="hr-note" hidden data-i18n>Du legst einen weiteren Stand an. Deine bestehenden Stände findest du unter „Konto“.</p>
 
   <form action="#" method="post" id="registrationForm" class="hr-form">
@@ -254,10 +255,18 @@
         return
       }
       try {
-        const entry = await client.getOwnEntry(standParam)
+        // Eigener Stand ODER, als Organisator, jeder — wer was darf, entscheidet
+        // Ajna über die Rechte am Objekt, nicht diese Seite. Fehlt das Recht,
+        // kommt null und darunter der Satz.
+        const entry = await client.getEntryForEdit(standParam)
         if (!entry) return fail('Diesen Stand gibt es nicht (mehr) oder er gehört dir nicht.')
         editId = entry.id
         const st = entry.state || {}
+        // Fremder Stand: dazusagen, dass hier für jemand anderen geändert wird.
+        if (entry.owner && client.ajna.currentUser() && entry.owner !== client.ajna.currentUser().id) {
+          const h = document.getElementById('noteFremd')
+          if (h) h.hidden = false
+        }
         document.getElementById('strasse').value = st.strasse || ''
         document.getElementById('hausnummer').value = st.hausnummer || ''
         document.getElementById('angebot').value = st.angebot || ''

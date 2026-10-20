@@ -203,4 +203,9 @@ export const texte = {
   "Keine Antwort vom Agenten erhalten.": "No answer from the agent.",
   "Der Agent läuft gerade nicht — es wurde nichts gelöscht.": "The agent is not running right now — nothing was deleted.",
   "Bereinigung läuft. Die Liste aktualisiert sich von selbst.": "Cleaning up. The list will refresh by itself.",
+
+  // ── Marker verschieben / fremde Stände ───────────────────────────────
+  "Dieser Stand gehört jemand anderem — du bearbeitest ihn als Mitglied der Organisation.": "This stall belongs to someone else — you are editing it as a member of the organiser group.",
+  "Marker von „{wo}\" hierher verschieben?": "Move the marker for “{wo}” here?",
+  "Das Verschieben hat nicht geklappt.": "Moving did not work.",
 }

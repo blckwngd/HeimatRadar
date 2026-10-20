@@ -138,6 +138,58 @@ Markiert heißt **nicht abgewiesen**: ein Tippfehler ist kein Grund, jemanden
 auszuschließen. Der Fall steht in der Liste oben, mit der Adresse, die Google
 verstanden hat, und ein Mensch entscheidet.
 
+### Stände verfallen von selbst
+
+Der Agent trägt in jeden Stand ein `state.expires_at` ein, und Ajnas Cron
+`object_expiry` löscht ihn, sobald der Zeitpunkt vorbei ist. Gerechnet wird aus
+`event_datum` + `event_aufraeumen_tage` (Vorgabe 7) auf das **Ende** des
+letzten Tages — der Datenschutzhinweis sagt „innerhalb von 7 Tagen", nicht „am
+siebten Tag um null Uhr".
+
+Der Termin steht dabei **nur** in `pb_hooks/config.js` — derselben Datei, aus
+der die Website ihn nimmt. Nicht in `agents/.env`: sonst zeigte die Karte bei
+einem Tippfehler ein anderes Datum als das, nach dem aufgeräumt wird.
+
+**Ein bereits abgelaufenes Datum wird nicht geschrieben.** Das ist am
+20.10.2026 teuer gelernt worden: in der Testumgebung stand noch
+`event_datum: 30.05.2026`, der Agent trug die längst verstrichene Frist in alle
+Stände ein, und der nächste Cron-Lauf löschte den ganzen Bestand — völlig
+regelkonform und trotzdem das Gegenteil von gewollt. Ein Stand, der jetzt
+angelegt wird, kann nicht schon verfallen sein; ist der Termin vorbei, ist
+nicht der Stand alt, sondern die Konfiguration. Der Agent warnt dann und
+schreibt nichts.
+
+Der Agent prüft beim Start ausserdem **zwei** Dinge, die beide nötig sind:
+
+| | |
+|---|---|
+| `objects.expiry` steht auf `true` | Migration `1792510000_object_expiry_an.js` setzt das für den Eigenbetrieb |
+| der Cron `object_expiry` ist geladen | kommt mit Ajnas Hooks; fehlt er, ist die Kopie zu alt → `npm run sync-ajna` |
+
+Die zweite Prüfung fehlte zuerst, und genau sie wäre nötig gewesen: der
+Schalter stand auf `true`, die Daten waren geschrieben, und `/api/crons` kannte
+den Job nicht — die Hook-Kopie war einen Commit zurück. Eine Prüfung, die nur
+den Schalter ansieht, hätte dazu geschwiegen.
+
+### Marker verschieben (Organisation)
+
+Hat der Geocoder eine Adresse falsch getroffen, zieht ein Mitglied der
+Orga-Gruppe die Nadel auf der Karte an die richtige Stelle. **Vor dem Speichern
+kommt eine Rückfrage** mit den neuen Koordinaten — auf einem Touchscreen ist
+ein Ziehen schnell versehentlich passiert, und bei „Abbrechen" springt die Nadel
+an ihren alten Platz zurück.
+
+Dabei verschwindet der Hinweis „Adresse prüfen" aus der Orga-Liste und
+`state.position_manuell` wird gesetzt: ein Mensch hat entschieden. Der Stand
+wird vor dem Schreiben **frisch geholt** — `updateObject` ersetzt das ganze
+`state`-Feld, und eine Kopie vom Seitenaufbau würde die Geocoder-Rückmeldung
+des Agenten verlieren.
+
+Organisatoren können über den Bearbeiten-Link auch **fremde** Stände öffnen
+(`registrierung.html?stand=…`); die Seite sagt dann dazu, dass der Stand jemand
+anderem gehört. Erlaubt wird das nicht von der Seite, sondern von Ajnas
+Rechten — `edit` auf dem Objekt, das der Agent der Gruppe einträgt.
+
 ### Bereinigen nach der Veranstaltung
 
 Der Knopf setzt um, was der Datenschutzhinweis bei der Anmeldung **zusagt** —
