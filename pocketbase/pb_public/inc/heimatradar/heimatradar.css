@@ -294,3 +294,15 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
   .hr-orga-table .hr-col-wahl + td { display: inline-block; font-weight: 600; }
   .hr-orga-table .hr-col-aktion { margin-top: 0.35rem; }
 }
+
+/* Wer den Stand eingetragen hat. Nur fuer die Orga-Gruppe sichtbar, und nur,
+   weil die ACE die Interaktion `contact` fuehrt — siehe orga.html. */
+.hr-col-wer { font-size: 0.9rem; line-height: 1.35; }
+.hr-col-wer .hr-kontakt { font-size: 0.85rem; opacity: 0.85; word-break: break-word; }
+.hr-col-wer .hr-kontakt-note { display: inline-block; margin-top: 0.15rem; opacity: 0.7; font-style: italic; }
+
+@media (max-width: 700px) {
+  /* Gestapelt braucht die Spalte eine Beschriftung, sonst steht ein Name
+     ohne Zusammenhang unter der Adresse. */
+  .hr-orga-table .hr-col-wer::before { content: attr(data-label) ": "; opacity: 0.7; }
+}

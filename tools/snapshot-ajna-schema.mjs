@@ -76,6 +76,36 @@ const list = await api('/api/collections?perPage=500', { headers })
 // Systemcollections (_superusers, _authOrigins, …) legt PocketBase selbst an.
 const collections = (list.items || []).filter(c => !c.system)
 if (!collections.some(c => c.name === 'objects')) die(`${url} hat keine objects-Collection — keine Ajna-Instanz?`)
+
+// EINEN ABZUG MIT KAPUTTER REGEL NICHT EINFRIEREN.
+//
+// In einer API-Regel heisst ein nacktes `=` auf einer `@collection.…`-Referenz
+// „ALLE Zeilen der Tabelle erfüllen das", nicht „es gibt eine passende Zeile".
+// Nur `?=`/`?~` meinen „mindestens eine". Eine so geschriebene Regel trifft
+// genau so lange, wie die Tabelle leer ist.
+//
+// Das ist uns passiert: Ein Abzug vom Oktober 2026 trug `objects.updateRule`
+// in der `=`-Fassung, und damit konnte in HeimatRadar niemand einen fremden
+// Stand bearbeiten — die Organisation bekam 404, obwohl ihre Rechte stimmten.
+// Ein Abzug friert den Zustand einer laufenden Instanz ein; wenn der kaputt
+// ist, wandert der Fehler in jede neue Installation. Also hier anhalten und
+// die Instanz reparieren (Ajna-Migration 1792600000), nicht abziehen.
+const verdaechtig = []
+for (const c of collections) {
+  for (const k of ['listRule', 'viewRule', 'createRule', 'updateRule', 'deleteRule']) {
+    const v = c[k]
+    if (typeof v !== 'string' || !v.includes('@collection.')) continue
+    // `?=` ist richtig; ein `=` direkt hinter einem `@collection.…`-Feld nicht.
+    if (/@collection\.[A-Za-z0-9_.]+\s=\s/.test(v)) verdaechtig.push(`${c.name}.${k}`)
+  }
+}
+if (verdaechtig.length) {
+  die(`Die Instanz hat ${verdaechtig.length} Regel(n) mit ALL-Match (= statt ?=):\n`
+    + verdaechtig.map(v => `    ${v}`).join('\n')
+    + `\n  Diese Regeln treffen nur bei leerer Tabelle. Erst in Ajna beheben`
+    + `\n  (pb_migrations/1792600000_update_rule_any_match.js), dann abziehen.`)
+}
+
 const namen = collections.map(c => c.name).sort()
 
 const ts = Math.floor(Date.now() / 1000)

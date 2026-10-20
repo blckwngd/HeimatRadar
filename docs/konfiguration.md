@@ -92,8 +92,9 @@ ist **mobil gebaut**: Freigaben passieren zwischendurch.
    `name` z. B. `Organisation`, unter `members` die Konten der Organisatoren.
 2. **`ORGA_GRUPPE` setzen** in `agents/.env` (oder über `npm run setup`) — auf
    genau diesen Namen.
-3. **Agent neu starten.** Er sucht die Gruppe, trägt ihr auf jedem Stand das
-   Recht `view` + `edit` ein (auch rückwirkend für den Bestand) und
+3. **Agent neu starten.** Er sucht die Gruppe, trägt ihr auf jedem Stand
+   `view` + `edit` und die Interaktion `contact` ein (auch rückwirkend für den
+   Bestand; eine bestehende Berechtigung wird ergänzt, nicht ersetzt) und
    veröffentlicht die Gruppenkennung als Einstellung
    `heimatradar.orga_gruppe`.
 
@@ -103,12 +104,45 @@ könnten die beiden auseinanderlaufen, und der Fehler wäre still: Organisatoren
 sähen eine leere Seite, während der Agent Rechte an eine Gruppe verteilt, in
 der niemand ist.
 
-### Was die Orga-Sicht bewusst NICHT kann
+### Wer hat den Stand eingetragen?
 
-**Keine Kontaktdaten.** Ein Standard-Ajna gibt fremde Namen, Mailadressen und
-Telefonnummern nicht an die Website heraus (`users.viewRule` ist
-`id = @request.auth.id`), und das soll so bleiben. Sie stehen in der
-Benachrichtigungsmail zur jeweiligen Anmeldung.
+Die Spalte „Eingetragen von" zeigt Name, Mailadresse, Telefonnummer und den
+Kommentar aus der Anmeldung. Das geht **nicht** über die `users`-Collection —
+dort gilt weiterhin `id = @request.auth.id`, niemand sieht ein fremdes Konto.
+Ajna hat dafür einen eigenen, engen Zugang:
+
+```
+GET /api/objects/{id}/owner?app=heimatradar
+```
+
+Freigeschaltet ist er für den Besitzer selbst und für jeden, dem eine
+Berechtigung die Interaktion `contact` zuspricht — das trägt der Agent der
+Orga-Gruppe ein. **Nur benannte Subjekte zählen:** eine Berechtigung für
+`everyone` oder `authenticated` gibt keine Kontaktdaten frei, auch wenn
+`contact` darin steht. Sonst würde ein Haken an der falschen Stelle die
+Adressen aller Teilnehmer öffentlich machen.
+
+`?app=heimatradar` liefert zusätzlich nur den HeimatRadar-Abschnitt aus
+`app_data`, nicht das ganze Feld — dort stehen die Daten aller Anwendungen
+über diesen Menschen.
+
+Die Namen werden **nach** der Tabelle nachgeladen, höchstens vier Abrufe
+gleichzeitig. Die Liste steht also sofort, die Spalte füllt sich tröpfchenweise.
+Wer nicht in der Gruppe ist, bekommt 403 und sieht einen Strich — die Seite
+funktioniert weiter.
+
+### Superuser-Logins für Verwalter? Nicht nötig
+
+Naheliegend, aber die schlechtere Lösung: Ein Superuser-Konto umgeht **jede**
+Regel, kann Collections umbauen und Daten jeder Art löschen, und es ist im
+Protokoll nicht von der Wartung zu unterscheiden. Ein versehentlicher Klick ist
+dort nicht mehr einzufangen. Die Orga-Gruppe reicht für alles, was die
+Verwaltung braucht: durchsehen, freigeben, ablehnen, bearbeiten, Marker
+verschieben, Kontaktdaten sehen. Für den Blick in die Rohdaten bleibt ein
+Superuser-Login für **eine** Person sinnvoll (siehe „Daten ansehen und
+ändern"), nicht für jeden Helfer.
+
+### Was die Orga-Sicht bewusst NICHT kann
 
 **Kein Veröffentlichen und kein Löschen.** Die Gruppe hat `view` + `edit` —
 nicht `owner`. Gemessen an Ajnas Regeln:
@@ -185,10 +219,38 @@ wird vor dem Schreiben **frisch geholt** — `updateObject` ersetzt das ganze
 `state`-Feld, und eine Kopie vom Seitenaufbau würde die Geocoder-Rückmeldung
 des Agenten verlieren.
 
-Organisatoren können über den Bearbeiten-Link auch **fremde** Stände öffnen
-(`registrierung.html?stand=…`); die Seite sagt dann dazu, dass der Stand jemand
-anderem gehört. Erlaubt wird das nicht von der Seite, sondern von Ajnas
-Rechten — `edit` auf dem Objekt, das der Agent der Gruppe einträgt.
+### Fremde Stände bearbeiten
+
+Jede Zeile der Orga-Liste hat einen Bearbeiten-Link; er öffnet
+`registrierung.html?stand=…` mit dem fremden Stand. Die Seite sagt dazu, dass
+er jemand anderem gehört, und blendet dabei die **Personenfelder** aus — Name,
+Mail, Telefon, Kommentar und die Einwilligung gehören dem Teilnehmer, nicht
+dem Verwalter. Geändert werden also nur Adresse, Angebot und Anzahl.
+
+Zwei Fallen stecken darin, beide behoben:
+
+* Ausgeblendete Felder dürfen nicht `required` bleiben. Der Browser kann ein
+  unsichtbares Feld nicht anmahnen und verweigert stattdessen das Absenden
+  („not focusable") — ohne eine Meldung, die jemandem weiterhilft. Die Seite
+  nimmt das Pflichtmerkmal mit dem Ausblenden weg.
+* Beim Speichern wird der Stand **frisch geholt** und das `state`-Feld darauf
+  gemischt. `updateObject` ersetzt `state` vollständig; eine Kopie vom
+  Seitenaufbau hätte `verifiziert`, `source`, `icon`, `geo_adresse` und das
+  Verfallsdatum stillschweigend gelöscht — der Stand wäre von der Karte
+  verschwunden. Ebenso schreibt die Seite bei einem fremden Stand **nichts**
+  in das eigene Konto.
+
+Erlaubt wird das nicht von der Seite, sondern von Ajnas Rechten: `edit` auf dem
+Objekt, das der Agent der Gruppe einträgt. Wer nicht in der Gruppe ist, bekommt
+vom Server 404 — unabhängig davon, was die Seite anzeigt.
+
+> **Für Instanzen, die vor dem 20. Oktober 2026 eingerichtet wurden:** Dieser
+> Weg war durch einen Fehler in Ajnas `objects.updateRule` blockiert (404 trotz
+> korrekter Rechte — ein `=`, wo `?=` stehen muss). Behoben durch die Ajna-
+> Migration `1792600000_update_rule_any_match.js`, die auch hier unter
+> `pocketbase/pb_migrations/` liegt; sie läuft beim nächsten Start von selbst.
+> Erkennen lässt sich der alte Stand daran, dass das Freigeben **eigener**
+> Stände klappt und das Freigeben fremder nicht.
 
 ### Bereinigen nach der Veranstaltung
 

@@ -774,6 +774,28 @@ class HeimatRadarClient {
     } catch (_) { return null }
   }
 
+  /**
+   * Wer hat diesen Stand eingetragen? Gibt `{name, email, telefon, …}` oder
+   * `null`.
+   *
+   * Nicht über `users`: dort sieht jedes Konto nur sich selbst. Ajna hat dafür
+   * einen eigenen, engen Zugang — erlaubt ist er, wer in einer ACE die
+   * Interaktion `contact` zugesprochen bekommt, und genau das trägt der Agent
+   * der Orga-Gruppe ein. Fehlt das Recht, antwortet der Server 403, und hier
+   * wird daraus `null`: die Liste bleibt benutzbar, nur ohne Namen.
+   *
+   * `app: 'heimatradar'` holt zusätzlich den eigenen Abschnitt aus `app_data`
+   * (der bei der Anmeldung angegebene Name, Kommentar, Erinnerungswunsch) —
+   * und nur diesen, nicht die Daten anderer Anwendungen.
+   */
+  async getEintragender(rawId) {
+    if (!rawId) return null
+    const id = String(rawId).replace(/^[^:]+:/, '')
+    try {
+      return await this.ajna.getObjectOwner(id, { app: 'heimatradar' })
+    } catch (_) { return null }
+  }
+
   isLoggedIn() { return this.ajna.isLoggedIn() }
 
   /** Elemente mit .isLoggedIn / .isNotLoggedIn passend ein-/ausblenden. */

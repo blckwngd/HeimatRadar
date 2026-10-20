@@ -368,15 +368,41 @@ async function veroeffentlicheOrgaGruppe(gruppenId) {
 }
 
 /** Der Orga-Gruppe view+edit auf einen Stand geben, falls noch nicht da. */
+// Was die Organisation an einem Stand darf. `view` + `edit`, nicht `owner`:
+// Rechte weitergeben soll sie nicht.
+//
+// `contact` ist eine Interaktion, kein Recht — damit gibt Ajna über
+// `GET /api/objects/{id}/owner` Name, Mail und Telefon des eintragenden Kontos
+// heraus. Ohne das sieht die Orga-Sicht nur den Stand und nicht den Menschen
+// dahinter; `users.viewRule` bleibt zu („nur das eigene Konto"), und das soll
+// so bleiben. Ajna wertet `contact` absichtlich NUR bei benannten Subjekten
+// aus — eine `everyone`-ACE würde nichts freigeben.
+const ORGA_RECHTE = ['view', 'edit']
+const ORGA_AKTIONEN = ['contact']
+
 async function ensureOrgaAce(objectId) {
   if (!orgaGruppeId) return false
   const aces = await ajna.listPermissions(objectId)
-  const da = aces.some(a => a.subject_type === 'group' && String(a.subject) === String(orgaGruppeId)
-    && (a.rights || []).includes('view'))
-  if (da) return false
-  await ajna.addPermission(objectId, {
-    subject_type: 'group', subject: orgaGruppeId,
-    rights: ['view', 'edit'], interact_actions: [],
+  const da = aces.find(a => a.subject_type === 'group'
+    && String(a.subject) === String(orgaGruppeId))
+  if (!da) {
+    await ajna.addPermission(objectId, {
+      subject_type: 'group', subject: orgaGruppeId,
+      rights: ORGA_RECHTE.slice(), interact_actions: ORGA_AKTIONEN.slice(),
+    })
+    return true
+  }
+  // Bestand nachziehen statt neu anlegen: (object, subject_type, subject) ist
+  // eindeutig, und die ACEs der ersten Stände kannten `contact` noch nicht.
+  const rechte = Array.isArray(da.rights) ? da.rights : []
+  const aktionen = Array.isArray(da.interact_actions) ? da.interact_actions : []
+  const fehltRecht = ORGA_RECHTE.filter(r => !rechte.includes(r))
+  const fehltAktion = aktionen.includes('*')
+    ? [] : ORGA_AKTIONEN.filter(a => !aktionen.includes(a))
+  if (!fehltRecht.length && !fehltAktion.length) return false
+  await ajna.updatePermission(da.id, {
+    rights: [...rechte, ...fehltRecht],
+    interact_actions: [...aktionen, ...fehltAktion],
   })
   return true
 }

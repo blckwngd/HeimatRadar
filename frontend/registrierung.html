@@ -19,14 +19,14 @@
 
   <form action="#" method="post" id="registrationForm" class="hr-form">
 
-    <fieldset>
+    <fieldset id="feldName">
       <label for="name" data-i18n>Name</label>
       <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional"
              aria-describedby="hint-name" onchange="checkInputValidity(this)">
       <small id="hint-name" data-i18n>dein Name (optional, wird nicht veröffentlicht; max. 100 Zeichen)</small>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="feldEmail">
       <label for="email" data-i18n>Email</label>
       <!-- Pflicht oder nicht entscheidet die Ajna-Instanz (Einstellung
            signup.require_email, gelesen über public_settings; Vorgabe Pflicht).
@@ -38,7 +38,7 @@
       <small id="hint-email-optional" hidden data-i18n>Ohne Adresse kannst du deinen Eintrag nur auf diesem Gerät bearbeiten und bekommst keine Bestätigung.</small>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="feldTelefon">
       <label for="phone" data-i18n>Telefonnummer</label>
       <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional"
              pattern="^\+?[0-9\s\(\)\-]*$" aria-describedby="hint-phone" onchange="checkInputValidity(this)">
@@ -74,14 +74,14 @@
       <small id="hint-angebot" data-i18n>(optional) was bietest du an? (max. 200 Zeichen)</small>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="feldKommentar">
       <label for="kommentar" data-i18n>Kommentar</label>
       <textarea id="kommentar" maxlength="200"
                 aria-describedby="hint-kommentar" onchange="checkInputValidity(this)"></textarea>
       <small id="hint-kommentar" data-i18n>(optional, wird nicht veröffentlicht) möchtest du uns noch etwas mitteilen? (max. 200 Zeichen)</small>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="feldEinwilligung">
       <label>
         <input type="checkbox" name="teilnahme" id="inputTeilnahme" role="switch" required
                onchange="checkInputValidity(this)">
@@ -126,6 +126,10 @@
 
 <script>
   let editId = null            // id des bearbeiteten Stands (null = neuer Stand)
+  // Bearbeitet ein Mitglied der Orga-Gruppe den Stand von jemand anderem? Dann
+  // bleiben die Personendaten unangetastet — sie gehören zum Konto des
+  // Besitzers, und nur er darf es schreiben.
+  let fremderStand = false
 
   function checkInputValidity(el) { el.ariaInvalid = !el.checkValidity() }
 
@@ -208,10 +212,28 @@
         if (!entry) return fail('Diesen Stand gibt es nicht (mehr) oder er gehört dir nicht.')
         editId = entry.id
         const st = entry.state || {}
-        // Fremder Stand: dazusagen, dass hier für jemand anderen geändert wird.
-        if (entry.owner && client.ajna.currentUser() && entry.owner !== client.ajna.currentUser().id) {
+        // Fremder Stand: dazusagen, dass hier für jemand anderen geändert wird,
+        // und die PERSONENFELDER ausblenden. Sie gehören zum Konto des
+        // Besitzers, und das darf niemand anders schreiben (`users.updateRule`
+        // lässt nur das eigene zu). Sie trotzdem anzuzeigen hiesse, eine
+        // Änderung anzubieten, die nicht ankommt — oder, schlimmer, im falschen
+        // Konto ankommt.
+        const ich = client.ajna.currentUser()
+        if (entry.owner && ich && entry.owner !== ich.id) {
+          fremderStand = true
           const h = document.getElementById('noteFremd')
           if (h) h.hidden = false
+          for (const id of ['feldName', 'feldEmail', 'feldTelefon', 'feldKommentar', 'feldEinwilligung']) {
+            const el = document.getElementById(id)
+            if (!el) continue
+            el.hidden = true
+            // DIE PFLICHT MIT AUSBLENDEN. Ein `required`-Feld, das nicht
+            // sichtbar ist, kann der Browser nicht anmahnen — er verweigert
+            // stattdessen das Absenden mit „not focusable" in der Konsole, und
+            // der Knopf täte scheinbar grundlos nichts. Die Einwilligung des
+            // Teilnehmers steht ohnehin schon; sie wird hier nicht neu geholt.
+            for (const inp of el.querySelectorAll('[required]')) inp.required = false
+          }
         }
         document.getElementById('strasse').value = st.strasse || ''
         document.getElementById('hausnummer').value = st.hausnummer || ''
@@ -246,16 +268,33 @@
 
     async function saveLoggedIn(f) {
       const me = client.ajna.currentUser()
-      // App-eigene Nutzerdaten liegen namensgetrennt in app_data — so bleibt
-      // die users-Collection über alle Ajna-Anwendungen hinweg dieselbe.
-      // users.name bleibt unangetastet (bei Ajna eindeutig, siehe oben).
-      const appData = me.app_data || {}
-      appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name, kommentar: f.kommentar, erinnerung: f.erinnerung })
-      await client.ajna.updateCurrentUser({ telefon: f.telefon, app_data: appData })
+
+      // DIE PERSONENDATEN GEHÖREN DEM BESITZER DES STANDES, nicht dem, der
+      // gerade speichert. Bei einem FREMDEN Stand (Verwalter-Fall) wären sie
+      // sonst im eigenen Konto gelandet: der Verwalter hätte Namen und Telefon
+      // des Teilnehmers bei sich stehen, und beim Teilnehmer hätte sich nichts
+      // geändert. `users.updateRule` lässt ohnehin nur das eigene Konto zu —
+      // also werden die Felder bei fremden Ständen gar nicht angeboten.
+      if (!fremderStand) {
+        // App-eigene Nutzerdaten liegen namensgetrennt in app_data — so bleibt
+        // die users-Collection über alle Ajna-Anwendungen hinweg dieselbe.
+        // users.name bleibt unangetastet (bei Ajna eindeutig, siehe oben).
+        const appData = me.app_data || {}
+        appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name, kommentar: f.kommentar, erinnerung: f.erinnerung })
+        await client.ajna.updateCurrentUser({ telefon: f.telefon, app_data: appData })
+      }
 
       if (editId) {
-        const cur = client.ajna.getObjectById(editId)
-        const st = Object.assign({}, cur && cur.state,
+        // FRISCH HOLEN, nicht aus dem Zwischenspeicher. `getObjectById` liest
+        // `objectMap`, und den füllt diese Seite nicht mehr (die Stände kommen
+        // seit dem gefilterten Abruf direkt vom Server). `cur` war damit
+        // `undefined`, und `Object.assign({}, undefined, {vier Felder})` ergab
+        // einen state MIT NUR DIESEN VIER — `verifiziert`, `source`, `icon`,
+        // `expires_at` und die Geocoder-Rückmeldung wären beim Speichern still
+        // verschwunden, der Stand also von der Karte.
+        const roh = String(editId).replace(/^[^:]+:/, '')
+        const cur = await client.pb.collection('objects').getOne(roh, { requestKey: null })
+        const st = Object.assign({}, cur.state,
           { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl })
         await client.ajna.updateObject(editId, { state: st })
       } else {

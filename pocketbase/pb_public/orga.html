@@ -94,6 +94,7 @@
           <thead><tr>
             <th class="hr-col-wahl"><input type="checkbox" id="wahlAlle" aria-label="Alle auswählen"></th>
             <th data-i18n>Straße</th>
+            <th data-i18n>Eingetragen von</th>
             <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>
             <th data-i18n>Angebot</th>
             <th data-i18n>Status</th>
@@ -104,7 +105,7 @@
       </div>
       <p id="orgaLeer" hidden data-i18n>Es liegen noch keine Anmeldungen vor.</p>
 
-      <p class="hr-hint" data-i18n>Name, E-Mail und Telefon stehen nicht hier: ein Standard-Ajna gibt fremde Kontaktdaten nicht an die Website heraus. Sie stehen in der Benachrichtigungsmail zur jeweiligen Anmeldung.</p>
+      <p class="hr-hint" data-i18n>Kontaktdaten sieht nur, wer in der Orga-Gruppe ist — sie gehören den Teilnehmern, nicht der Website. Bitte nur für Rückfragen zur Veranstaltung nutzen.</p>
     </div>
   </article>
 
@@ -223,6 +224,68 @@
       $('wahlAlle').checked = offen.length > 0 && auswahl.size === offen.length
     }
 
+    // ── Kontaktdaten der Eintragenden ──────────────────────────────────────
+    // Ein Standard-Ajna gibt fremde Konten nicht über `users` heraus
+    // (`viewRule` ist „nur ich selbst"). Es gibt dafür einen engen Zugang, den
+    // nur freischaltet, wer in einer ACE die Interaktion `contact` hat — der
+    // Agent trägt sie der Orga-Gruppe ein. Fehlt sie, kommt `null` zurück und
+    // die Spalte bleibt leer; die Liste funktioniert weiter.
+    const kontakte = new Map()        // raw → Antwort oder null
+    const offeneKontakte = new Map()  // raw → Zelle, die noch wartet
+
+    function zeichneKontakt(td, k) {
+      td.textContent = ''
+      if (!k) { td.textContent = '–'; return }
+      // Der bei der Anmeldung angegebene Name steht in app_data; `name` am
+      // Konto kann etwas anderes sein (oder leer, bei Gastkonten).
+      const hr = (k.app_data && k.app_data.heimatradar) || {}
+      const name = hr.name || k.name || k.username || t('ohne Namen')
+      const stark = document.createElement('span')
+      stark.textContent = name
+      td.appendChild(stark)
+      if (k.email) {
+        const a = document.createElement('a')
+        a.href = 'mailto:' + k.email
+        a.className = 'hr-kontakt'
+        a.textContent = k.email
+        td.appendChild(document.createElement('br'))
+        td.appendChild(a)
+      }
+      if (k.telefon) {
+        const a = document.createElement('a')
+        a.href = 'tel:' + String(k.telefon).replace(/[^\d+]/g, '')
+        a.className = 'hr-kontakt'
+        a.textContent = k.telefon
+        td.appendChild(document.createElement('br'))
+        td.appendChild(a)
+      }
+      if (hr.kommentar) {
+        const s = document.createElement('small')
+        s.className = 'hr-kontakt-note'
+        s.textContent = hr.kommentar
+        td.appendChild(document.createElement('br'))
+        td.appendChild(s)
+      }
+    }
+
+    // Höchstens vier gleichzeitig: bei 150 Ständen wären 150 parallele Abrufe
+    // genau die Trägheit, die wir gerade abgestellt haben.
+    async function ladeKontakte() {
+      const warten = [...offeneKontakte.keys()]
+      if (!warten.length) return
+      const naechster = () => warten.shift()
+      const arbeiter = async () => {
+        for (let raw = naechster(); raw; raw = naechster()) {
+          const k = await client.getEintragender(raw)
+          kontakte.set(raw, k)
+          const td = offeneKontakte.get(raw)
+          offeneKontakte.delete(raw)
+          if (td && td.isConnected) zeichneKontakt(td, k)
+        }
+      }
+      await Promise.all([arbeiter(), arbeiter(), arbeiter(), arbeiter()])
+    }
+
     function zeile(o) {
       const st = stOf(o)
       const raw = rawOf(o)
@@ -258,6 +321,16 @@
         tdAdr.appendChild(hint)
       }
       tr.appendChild(tdAdr)
+
+      // Wer hat eingetragen? Kommt NACH der Tabelle, Zeile für Zeile — ein
+      // eigener Abruf je Stand, und die Liste soll nicht darauf warten. Die
+      // Zelle merkt sich hier nur ihren Platz.
+      const tdWer = document.createElement('td')
+      tdWer.className = 'hr-col-wer'
+      tdWer.dataset.label = t('Eingetragen von')
+      if (kontakte.has(raw)) zeichneKontakt(tdWer, kontakte.get(raw))
+      else { tdWer.textContent = '…'; offeneKontakte.set(raw, tdWer) }
+      tr.appendChild(tdWer)
 
       const tdAnzahl = document.createElement('td')
       tdAnzahl.className = 'hr-col-anzahl'
@@ -295,6 +368,14 @@
         nein.textContent = t('ablehnen')
         nein.addEventListener('click', () => ablehnen(o))
         tdAkt.appendChild(nein)
+        // Der Weg zum Formular. Er fehlte: `getEntryForEdit` konnte fremde
+        // Stände schon laden, aber niemand kam dorthin, ohne die Adresse von
+        // Hand zu bauen.
+        const bearb = document.createElement('a')
+        bearb.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
+        bearb.className = 'hr-mini-link'
+        bearb.textContent = t('bearbeiten')
+        tdAkt.appendChild(bearb)
       }
       tr.appendChild(tdAkt)
       return tr
@@ -328,10 +409,14 @@
       }
       const body = $('orgaListe')
       body.textContent = ''
+      offeneKontakte.clear()
       for (const o of staende) body.appendChild(zeile(o))
       $('orgaLeer').hidden = staende.length > 0
       $('orgaTabelle').hidden = staende.length === 0
       zeichneZahlen()
+      // Nicht abwarten: die Tabelle steht, die Namen tröpfeln nach. Ein Fehler
+      // hier darf das Zeichnen nicht nachträglich zerlegen.
+      ladeKontakte().catch(() => {})
     }
 
     $('wahlAlle').addEventListener('change', (ev) => {

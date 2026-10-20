@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaManager.js @ f211733
+// Quelle: Ajna client/core/AjnaManager.js @ f211733 (+ nicht eingecheckte Änderungen)
 //
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
@@ -894,6 +894,10 @@ export class AjnaManager {
 
   async getEffectiveRights(compositeId) {
     return this._clientFor(compositeId).getEffectiveRights(compositeId)
+  }
+
+  async getObjectOwner(compositeId, opts) {
+    return this._clientFor(compositeId).getObjectOwner(compositeId, opts)
   }
 
   // ===================================================================
