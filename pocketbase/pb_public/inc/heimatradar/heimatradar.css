@@ -298,7 +298,11 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 /* Wer den Stand eingetragen hat. Nur fuer die Orga-Gruppe sichtbar, und nur,
    weil die ACE die Interaktion `contact` fuehrt — siehe orga.html. */
 .hr-col-wer { font-size: 0.9rem; line-height: 1.35; }
-.hr-col-wer .hr-kontakt { font-size: 0.85rem; opacity: 0.85; word-break: break-word; }
+.hr-col-wer { min-width: 11rem; }
+/* `word-break: break-word` zerlegte Mailadressen mitten im Wort auf drei
+   Zeilen ("demo-" / "seed@example" / ".com") und machte die Tabelle doppelt
+   so hoch. `overflow-wrap` bricht nur, wenn es sonst ueberlaeuft. */
+.hr-col-wer .hr-kontakt { font-size: 0.85rem; opacity: 0.85; overflow-wrap: break-word; word-break: normal; }
 .hr-col-wer .hr-kontakt-note { display: inline-block; margin-top: 0.15rem; opacity: 0.7; font-style: italic; }
 
 @media (max-width: 700px) {
@@ -306,3 +310,30 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
      ohne Zusammenhang unter der Adresse. */
   .hr-orga-table .hr-col-wer::before { content: attr(data-label) ": "; opacity: 0.7; }
 }
+
+/* „bearbeiten" ist ein LINK (neuer Reiter!), soll aber genauso aussehen wie
+   „ablehnen" daneben. Die Regeln stehen hier ausgeschrieben, statt sich auf
+   Picos Selektorliste fuer [role=button] zu verlassen — sonst haengt das
+   Aussehen an einer fremden CDN-Fassung. */
+a.hr-mini {
+  display: inline-block;
+  text-decoration: none;
+  text-align: center;
+  background: transparent;
+  color: var(--pico-secondary, #5d6b89);
+  border: var(--pico-border-width, 1px) solid var(--pico-secondary, #5d6b89);
+  border-radius: var(--pico-border-radius, 0.25rem);
+  line-height: var(--pico-line-height, 1.5);
+  cursor: pointer;
+}
+a.hr-mini:hover, a.hr-mini:focus {
+  background: var(--pico-secondary, #5d6b89);
+  color: var(--pico-secondary-inverse, #fff);
+}
+
+/* Kontaktdaten des Teilnehmers im Bearbeiten-Formular: Angaben zum Lesen,
+   keine Eingabefelder — schreiben darf sie nur das Konto selbst. */
+.hr-kontaktblock { margin: 0 0 1.2rem; }
+.hr-kontaktblock dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0; }
+.hr-kontaktblock dt { font-weight: 600; opacity: 0.75; }
+.hr-kontaktblock dd { margin: 0; word-break: break-word; }

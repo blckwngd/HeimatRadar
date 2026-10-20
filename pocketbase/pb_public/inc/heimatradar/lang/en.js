@@ -211,6 +211,8 @@ export const texte = {
 
   // ── Wer hat eingetragen (nur für die Orga-Gruppe) ────────────────────
   "Eingetragen von": "Registered by",
+  "Angemeldet von": "Registered by",
+  "Telefon": "Phone",
   "ohne Namen": "no name given",
   "Kontaktdaten sieht nur, wer in der Orga-Gruppe ist — sie gehören den Teilnehmern, nicht der Website. Bitte nur für Rückfragen zur Veranstaltung nutzen.": "Contact details are visible to the organiser group only — they belong to the participants, not to the website. Please use them for questions about the event only.",
 }

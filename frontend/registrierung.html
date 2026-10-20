@@ -15,6 +15,15 @@
        bearbeitet wird, statt einen neuen anzulegen. -->
   <p id="noteEdit" class="hr-note" hidden data-i18n>Du bearbeitest einen bestehenden Stand. Unten kannst du ihn auch zurückziehen; weitere Stände legst du über „Stand anmelden“ an.</p>
   <p id="noteFremd" class="hr-note" hidden data-i18n>Dieser Stand gehört jemand anderem — du bearbeitest ihn als Mitglied der Organisation.</p>
+
+  <!-- Kontaktdaten des Teilnehmers, wenn ein Verwalter einen fremden Stand
+       öffnet. Zum LESEN: Name, Mail, Telefon und Kommentar gehören zum Konto
+       des Besitzers, und schreiben darf das nur er selbst. Als Eingabefelder
+       wären sie ein Versprechen, das beim Speichern bricht. -->
+  <article id="kontaktFremd" class="hr-kontaktblock" hidden>
+    <h4 data-i18n>Angemeldet von</h4>
+    <dl id="kontaktFremdListe"></dl>
+  </article>
   <p id="noteNew" class="hr-note" hidden data-i18n>Du legst einen weiteren Stand an. Deine bestehenden Stände findest du unter „Konto“.</p>
 
   <form action="#" method="post" id="registrationForm" class="hr-form">
@@ -139,6 +148,46 @@
     const err = document.getElementById('regError')
     const val = (id) => document.getElementById(id)?.value || ''
 
+    /**
+     * Kontaktdaten des Teilnehmers über dem Formular anzeigen (nur Verwalter).
+     *
+     * Die Daten kommen NICHT aus `users` — dort sieht jedes Konto nur sich
+     * selbst. Ajna gibt sie über einen eigenen, engen Zugang heraus, den die
+     * Interaktion `contact` in der Berechtigung der Orga-Gruppe freischaltet.
+     * Fehlt sie (ältere Instanz, Agent nie gelaufen), kommt `null` zurück und
+     * der Block bleibt weg — dann fehlt eine Bequemlichkeit, nicht die Seite.
+     */
+    async function zeigeKontakt(standId) {
+      const k = await client.getEintragender(standId)
+      if (!k) return
+      const hr = (k.app_data && k.app_data.heimatradar) || {}
+      const zeilen = [
+        [HR_I18N.t('Name'), hr.name || k.name || k.username || '', null],
+        [HR_I18N.t('E-Mail'), k.email || '', k.email ? 'mailto:' + k.email : null],
+        [HR_I18N.t('Telefon'), k.telefon || '',
+          k.telefon ? 'tel:' + String(k.telefon).replace(/[^\d+]/g, '') : null],
+        [HR_I18N.t('Kommentar'), hr.kommentar || '', null],
+      ].filter(z => z[1])
+      if (!zeilen.length) return
+      const liste = document.getElementById('kontaktFremdListe')
+      for (const [titel, wert, href] of zeilen) {
+        const dt = document.createElement('dt')
+        dt.textContent = titel
+        const dd = document.createElement('dd')
+        if (href) {
+          const a = document.createElement('a')
+          a.href = href
+          a.textContent = wert
+          dd.appendChild(a)
+        } else {
+          dd.textContent = wert
+        }
+        liste.appendChild(dt)
+        liste.appendChild(dd)
+      }
+      document.getElementById('kontaktFremd').hidden = false
+    }
+
     const fail = (text) => {
       err.textContent = HR_I18N.t(text)
       err.hidden = false
@@ -234,13 +283,24 @@
             // Teilnehmers steht ohnehin schon; sie wird hier nicht neu geholt.
             for (const inp of el.querySelectorAll('[required]')) inp.required = false
           }
+          // Die Angaben trotzdem ZEIGEN — nur eben zum Lesen. Wer einen Stand
+          // prüft, muss nachfragen können, ohne in der Liste zurückzuspringen.
+          // Nicht abwarten und nicht stolpern lassen: das Formular ist auch
+          // ohne diesen Block vollständig benutzbar.
+          zeigeKontakt(standParam).catch(() => {})
         }
         document.getElementById('strasse').value = st.strasse || ''
         document.getElementById('hausnummer').value = st.hausnummer || ''
         document.getElementById('angebot').value = st.angebot || ''
         if (st.anzahl) document.getElementById('anzahl').value = String(st.anzahl)
         document.getElementById('noteEdit').hidden = false
-        document.getElementById('btnDelete').hidden = false
+        // „Teilnahme zurückziehen" nur beim EIGENEN Stand. Löschen verlangt in
+        // Ajna das Recht `owner` oder Besitz; die Orga-Gruppe hat `view` +
+        // `edit`. Gemessen: ein Mitglied bekommt auf einen fremden Stand 404 —
+        // der Knopf wäre einer ohne Draht. Die Organisation lehnt stattdessen
+        // in der Anmeldungsliste ab; das macht der Agent, mit Mail an den
+        // Teilnehmer.
+        document.getElementById('btnDelete').hidden = fremderStand
         btn.textContent = HR_I18N.t('ÄNDERUNGEN SPEICHERN')
       } catch (e) { console.warn('Vorbefüllen fehlgeschlagen:', e) }
     })()

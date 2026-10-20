@@ -314,12 +314,15 @@
         nein.textContent = t('ablehnen')
         nein.addEventListener('click', () => ablehnen(o))
         tdAkt.appendChild(nein)
-        // Der Weg zum Formular. Er fehlte: `getEntryForEdit` konnte fremde
-        // Stände schon laden, aber niemand kam dorthin, ohne die Adresse von
-        // Hand zu bauen.
+        // Der Weg zum Formular. Bleibt ein Link — eine Verwalterin arbeitet
+        // die Liste durch und will den Stand oft in einem neuen Reiter öffnen,
+        // ohne die Liste zu verlieren. Er SIEHT aber aus wie der Knopf daneben
+        // (`role="button"` plus dieselben Klassen); vorher stand hier blauer
+        // unterstrichener Text zwischen zwei Knöpfen.
         const bearb = document.createElement('a')
         bearb.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
-        bearb.className = 'hr-mini-link'
+        bearb.setAttribute('role', 'button')
+        bearb.className = 'hr-mini secondary outline'
         bearb.textContent = t('bearbeiten')
         tdAkt.appendChild(bearb)
       }

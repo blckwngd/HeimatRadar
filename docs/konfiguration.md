@@ -221,11 +221,19 @@ des Agenten verlieren.
 
 ### Fremde Stände bearbeiten
 
-Jede Zeile der Orga-Liste hat einen Bearbeiten-Link; er öffnet
+Jede Zeile der Orga-Liste hat einen Bearbeiten-Knopf; er öffnet
 `registrierung.html?stand=…` mit dem fremden Stand. Die Seite sagt dazu, dass
-er jemand anderem gehört, und blendet dabei die **Personenfelder** aus — Name,
-Mail, Telefon, Kommentar und die Einwilligung gehören dem Teilnehmer, nicht
-dem Verwalter. Geändert werden also nur Adresse, Angebot und Anzahl.
+er jemand anderem gehört, und ersetzt die **Personenfelder** durch den Block
+„Angemeldet von" — Name, Mail, Telefon und Kommentar zum Lesen, mit Mail- und
+Telefonverweis. Sie gehören zum Konto des Teilnehmers, und schreiben darf das
+nur er selbst (`users.updateRule`); als Eingabefelder wären sie ein
+Versprechen, das beim Speichern bricht. Geändert werden also nur Adresse,
+Angebot und Anzahl.
+
+„Teilnahme zurückziehen" fehlt bei einem fremden Stand: Löschen verlangt das
+Recht `owner` oder Besitz, die Orga-Gruppe hat `view` + `edit` — gemessen, ein
+Mitglied bekommt 404. Die Organisation lehnt stattdessen in der
+Anmeldungsliste ab; das übernimmt der Agent, mit Mail an den Teilnehmer.
 
 Zwei Fallen stecken darin, beide behoben:
 
