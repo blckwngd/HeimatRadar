@@ -12,6 +12,7 @@
   <article>
     <h2 data-i18n>Meine Stände</h2>
     <p id="hinweisGeloescht" class="hr-note" hidden data-i18n>Der Stand wurde gelöscht.</p>
+    <p id="hinweisPasswort" class="hr-note" hidden data-i18n>Dein Passwort ist gespeichert.</p>
     <p id="kontoLeer" hidden><span data-i18n>Du hast noch keinen Stand eingetragen.</span>
       <a href="registrierung.html" data-i18n>Stand anmelden</a></p>
     <div id="kontoTabelle" class="hr-table-wrap" hidden>
@@ -38,9 +39,9 @@
       <dt id="kontoKennungTitel" data-i18n>Kennung</dt><dd id="kontoKennung">–</dd>
     </dl>
     <section id="kontoGast" hidden>
-      <p data-i18n>Gastkonto: Du hast noch kein eigenes Passwort. Solange gilt dein Bearbeiten-Link. Mit E-Mail-Adresse kannst du dir eine Mail schicken lassen, um ein Passwort zu vergeben; danach meldest du dich mit E-Mail und Passwort an.</p>
-      <button type="button" id="btnPasswortMail" class="secondary outline" hidden data-i18n>Passwort-Mail anfordern</button>
-      <p id="passwortMailInfo" hidden data-i18n>Falls die Adresse stimmt, kommt in Kürze eine Mail.</p>
+      <p data-i18n>Du brauchst kein Passwort, dein persönlicher Link genügt. Wenn du trotzdem eines möchtest, schicken wir dir eine Mail dazu. Dein bisheriger Link gilt danach nicht mehr.</p>
+      <button type="button" id="btnPasswortMail" class="secondary outline" data-i18n>Passwort festlegen</button>
+      <p id="passwortMailInfo" role="status" class="hr-note" hidden></p>
     </section>
   </article>
 
@@ -69,19 +70,18 @@
     document.getElementById('kontoKennung').textContent = me.username || me.name || '–'
     // Die Kennung braucht nur, wer ohne E-Mail-Adresse angemeldet ist.
     for (const id of ['kontoKennungTitel', 'kontoKennung']) document.getElementById(id).hidden = !!me.email
-    if (me.guest) {
-      document.getElementById('kontoGast').hidden = false
-      if (me.email) document.getElementById('btnPasswortMail').hidden = false
-    }
-    if (new URLSearchParams(location.search).get('was') === 'geloescht') {
-      document.getElementById('hinweisGeloescht').hidden = false
-    }
+    document.getElementById('kontoGast').hidden = !(me.guest && me.email)
+    const was = new URLSearchParams(location.search).get('was')
+    document.getElementById('hinweisGeloescht').hidden = was !== 'geloescht'
+    document.getElementById('hinweisPasswort').hidden = was !== 'passwort'
 
-    // Passwort-Mail: PocketBase antwortet 204 auch ohne Mailversand — deshalb „falls".
     document.getElementById('btnPasswortMail').addEventListener('click', async (ev) => {
       ev.target.disabled = true
-      try { await client.pb.collection('users').requestPasswordReset(me.email) } catch (_) { /* s. o. */ }
-      document.getElementById('passwortMailInfo').hidden = false
+      const r = await client.runJob('password_mail').catch(() => ({ ok: false }))
+      const info = document.getElementById('passwortMailInfo')
+      info.textContent = t(r.ok ? 'Die Mail ist unterwegs.' : r.code === 'too_many' ? 'Es sind schon Mails unterwegs. Bitte warte eine Viertelstunde.' : 'Das hat nicht geklappt.')
+      info.hidden = false
+      if (!r.ok) ev.target.disabled = false
     })
 
     // Eigene Stände

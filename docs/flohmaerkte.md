@@ -38,8 +38,8 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
 
 - **Freigeben:** Der Stand erscheint auf der Karte, die Person bekommt eine
   Bestätigung. Mehrere auf einmal: Haken setzen, dann *Ausgewählte freigeben*.
-- **Ablehnen** und **Löschen:** Der Eintrag wird entfernt. Die Person bekommt darüber
-  keine Nachricht, melde dich bei Bedarf selbst.
+- **Ablehnen** und **Löschen:** Der Eintrag wird entfernt. Die Person bekommt eine
+  kurze Mail mit deiner Kontaktadresse für Rückfragen.
 - **Filtern:** Auf *offen*, *Adresse prüfen* oder *freigegeben* tippen, noch einmal
   tippen zeigt wieder alle. Das Suchfeld findet Straßen, Namen und Angebote.
 - **Bearbeiten:** Adresse, Angebot und Anzahl berichtigen.
@@ -55,6 +55,15 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
   kommen per Mail an die Organisation. Bitte immer ins **BCC** setzen.
 - **Anmeldung schließen:** Der Schalter oben auf der Seite. Er gilt nur für
   diesen Flohmarkt und lässt sich jederzeit wieder umlegen.
+
+## Was Teilnehmende bekommen
+
+Nach der Anmeldung kommt eine Mail mit einem **persönlichen Link**. Damit lässt sich
+der Stand ansehen, ändern und löschen, ohne Passwort. Wer den Link verloren hat,
+holt sich auf der Login-Seite mit *Link per Mail schicken* einen neuen. Ein Passwort
+ist freiwillig.
+
+Wer zur Organisation gehört, meldet sich immer mit Passwort an.
 
 ## Termin, Kontakt oder Team ändern
 

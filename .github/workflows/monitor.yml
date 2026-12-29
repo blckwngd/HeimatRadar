@@ -1,0 +1,20 @@
+# Überwachung von außen. Läuft nur, wenn in den Einstellungen des Repositorys die
+# Variable MONITOR_URL steht (Settings → Secrets and variables → Actions →
+# Variables). Schlägt die Prüfung fehl, schickt GitHub eine Mail.
+name: Erreichbarkeit
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  monitor:
+    if: vars.MONITOR_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/monitor.mjs "$MONITOR_URL"
+        env:
+          MONITOR_URL: ${{ vars.MONITOR_URL }}

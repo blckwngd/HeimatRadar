@@ -14,6 +14,9 @@ deploy/              Vorlagen für Dienste, Caddy und den heimatradar-Befehl
 docs/                diese Dokumente
 ```
 
+Bibliotheken von Dritten liegen in `pb_public/inc/vendor/`, nie auf fremden
+Servern einbinden: Das steht so in der Datenschutzerklärung.
+
 HeimatRadar hat **keinen eigenen Server-Code**: Alles, was serverseitig
 passiert, ist Ajna (PocketBase + Ajnas Hooks). Die Anwendung besteht aus einer
 statischen Website und einem Agenten, der als Superuser an der Instanz hängt.

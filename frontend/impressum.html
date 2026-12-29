@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Impressum</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n>Impressum</h2>
+  <p class="hr-hint hr-nur-fremd" data-i18n>Diesen Text gibt es nur auf Deutsch.</p>
+
+  <!-- Die Angaben stehen in den Einstellungen der Installation. Rechtstexte
+       bleiben deutsch, deshalb ohne data-i18n. -->
+  <p id="fehlt" class="hr-note" hidden>Die Angaben sind noch nicht eingetragen.</p>
+  <article id="angaben" hidden>
+    <h3>Anbieter dieser Website</h3>
+    <p><strong data-feld="name"></strong><br><span data-feld="address"></span></p>
+    <dl>
+      <div><dt>Vertreten durch</dt><dd data-feld="represented_by"></dd></div>
+      <div><dt>Register</dt><dd data-feld="register"></dd></div>
+      <div><dt>E-Mail</dt><dd><a data-feld="email"></a></dd></div>
+      <div><dt>Telefon</dt><dd data-feld="phone"></dd></div>
+      <div><dt>Verantwortlich für den Inhalt</dt><dd data-feld="responsible"></dd></div>
+    </dl>
+  </article>
+
+  <article id="veranstalter" hidden>
+    <h3>Veranstalter dieses Flohmarkts</h3>
+    <p data-konfig="kontakt_verantwortlich"></p>
+    <p>E-Mail: <a data-konfig="kontakt_mail"></a><br>Telefon: <span data-konfig="kontakt_telefon"></span></p>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  HR.ready.then(async ({ client }) => {
+    HR.fillConfig()
+    document.getElementById('veranstalter').hidden = !client.market
+    const angaben = await client.imprint()
+    document.getElementById(angaben ? 'angaben' : 'fehlt').hidden = false
+    HR.fillImprint(angaben)
+  })
+</script>
+
+</body>
+</html>

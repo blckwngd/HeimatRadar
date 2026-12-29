@@ -6,8 +6,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="favicon.ico">
+  <script src="inc/heimatradar/theme.js"></script>
   <!-- PicoCSS | https://picocss.com/ -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="inc/vendor/pico/pico.min.css">
   <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
        eines fremden Webspace läuft und nicht nur an der Wurzel. -->
   <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
@@ -56,6 +57,8 @@
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
        data-i18n>Einloggen</a>
+    <!-- Beschriftung und Wirkung: theme.js. -->
+    <button type="button" id="themeToggle" class="hr-theme"></button>
     <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
          Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
     <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
@@ -71,6 +74,9 @@
   </div>
 
   <footer class="hr-footer">
+  <p class="hr-footerlinks"><a href="impressum.html" data-i18n>Impressum</a>
+    <a href="datenschutz.html" data-i18n>Datenschutz</a>
+    <a href="#" id="problemMelden" data-i18n>Problem melden</a></p>
   <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
 </footer>
 </main>

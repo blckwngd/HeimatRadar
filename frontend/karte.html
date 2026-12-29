@@ -6,13 +6,13 @@
   <!-- Nur die interaktive Karte braucht diese Ergänzungen; die Druckansicht
        lädt sie bewusst nicht (Vollbild, Clustering und Gestensteuerung sind
        auf Papier sinnlos und kosten nur Ladezeit). -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.css">
-  <script src="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.js"></script>
-  <script src="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/Leaflet.fullscreen.min.js"></script>
-  <link rel="stylesheet" href="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css">
+  <link rel="stylesheet" href="inc/vendor/markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="inc/vendor/markercluster/MarkerCluster.Default.css">
+  <script src="inc/vendor/markercluster/leaflet.markercluster.js"></script>
+  <link rel="stylesheet" href="inc/vendor/gesture-handling/leaflet-gesture-handling.min.css">
+  <script src="inc/vendor/gesture-handling/leaflet-gesture-handling.min.js"></script>
+  <script src="inc/vendor/fullscreen/Leaflet.fullscreen.min.js"></script>
+  <link rel="stylesheet" href="inc/vendor/fullscreen/leaflet.fullscreen.css">
 
   <title data-i18n>{markt}</title>
 </head>
@@ -93,6 +93,7 @@
       mode: 'screen',
       focusStall: gesucht,
       initialCoords: config.initial_coords,
+      mapProxy: config.map_proxy === true,
       initialZoom: config.initial_zoom,
       eventPlz: config.event_plz,
       eventCity: config.event_ort,

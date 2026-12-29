@@ -519,18 +519,16 @@ function initHeimatRadar(client, config) {
   // Vektor-Basemap: Beschriftungen werden live gerendert, sind also auf jeder
   // Zoomstufe scharf — der Grund, warum der gedruckte Plan Straßennamen zeigt.
   // preserveDrawingBuffer, damit der WebGL-Canvas im Ausdruck erscheint.
-  if (L.maplibreGL) {
-    L.maplibreGL({
-      style: 'https://tiles.openfreemap.org/styles/liberty',
-      attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
-      preserveDrawingBuffer: true,
-    }).addTo(map)
-  } else {
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
-      subdomains: 'abcd', maxZoom: 20, tileSize: 512, zoomOffset: -1,
-      attribution: '© OpenStreetMap, © CARTO',
-    }).addTo(map)
-  }
+  // Mit `map_proxy` holt der eigene Webserver die Kartenbilder ab
+  // (deploy/Caddyfile.template); der Kartendienst sieht dann keine Besucher.
+  const TILES = 'https://tiles.openfreemap.org/'
+  const viaProxy = (url) => (config.mapProxy ? url.replace(TILES, window.location.origin + '/karten/') : url)
+  L.maplibreGL({
+    style: viaProxy(TILES + 'styles/liberty'),
+    transformRequest: (url) => ({ url: viaProxy(url) }),
+    attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
+    preserveDrawingBuffer: true,
+  }).addTo(map)
 
   markerLayer = buildMarkerLayer(config)
   markerLayer.addTo(map)
@@ -550,7 +548,8 @@ function initHeimatRadar(client, config) {
     angebot: (o.state && o.state.angebot) || '',
     anzahl: (o.state && o.state.anzahl) || 1,
     icon: (o.state && o.state.icon) || 'store',
-    lat: o.lat, lon: o.lon,
+    // Nicht gefundene Adressen stehen als 0,0 in der Datenbank, das liegt im Atlantik.
+    lat: o.lat || o.lon ? o.lat : null, lon: o.lat || o.lon ? o.lon : null,
   })
 
   let initialFitDone = false
@@ -933,6 +932,63 @@ class HeimatRadarClient {
       }
       return { ok: false, code: 'timeout' }
     } finally { objects.delete(job.id).catch(() => {}) }
+  }
+
+  /** Angaben für Impressum und Datenschutz, null = noch nicht eingetragen. */
+  async imprint() {
+    try {
+      let v = (await this.ajna.publicSettings())['heimatradar.imprint']
+      if (typeof v === 'string') v = JSON.parse(v)
+      return v && v.name ? v : null
+    } catch (_) { return null }
+  }
+
+  /** Mit dem Token aus einem persönlichen Link anmelden. false = verfallen. */
+  async loginWithToken(token) {
+    this.pb.authStore.save(token, null)
+    try { await this.pb.collection('users').authRefresh({ requestKey: null }); return true }
+    catch (err) {
+      console.warn('[zugang]', err)
+      this.pb.authStore.clear()
+      return false
+    }
+  }
+
+  /**
+   * Den Agenten bitten, einen Link an diese Adresse zu schicken. Der Kommandokanal
+   * ist mitlesbar, deshalb verschlüsselt (Gegenstück: agents/access.mjs).
+   * @returns {Promise<boolean>} false = der Agent läuft gerade nicht
+   */
+  async requestAccess(email) {
+    if (!this.config.accessKey || !(window.crypto && crypto.subtle)) return false
+    const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+    const curve = { name: 'ECDH', namedCurve: 'P-256' }
+    const agent = await crypto.subtle.importKey('raw', Uint8Array.from(atob(this.config.accessKey), c => c.charCodeAt(0)), curve, false, [])
+    const mine = await crypto.subtle.generateKey(curve, false, ['deriveBits'])
+    const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: agent }, mine.privateKey, 256)
+    const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', shared), 'AES-GCM', false, ['encrypt'])
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ email, ts: Date.now() })))
+    const res = await this.ajna.sendAgentCommand('heimatradar', 'zugang',
+      { market: this.market, from: b64(await crypto.subtle.exportKey('raw', mine.publicKey)), iv: b64(iv), data: b64(data) })
+    return !!(res && res.delivered)
+  }
+
+  /** Neues Passwort mit dem Ticket aus der Mail (Ablauf: JOBS.set_password im Agenten). */
+  async setPassword(ticket, password) {
+    const me = this.ajna.currentUser()
+    if (!me) return 'expired'
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+    const temp = [...crypto.getRandomValues(new Uint32Array(40))].map(x => chars[x % chars.length]).join('')
+    let r
+    // Mit dem Zwischenpasswort endet diese Anmeldung; das Ergebnis ist dann nicht mehr lesbar.
+    try { r = await this.runJob('set_password', { ticket, temp }) } catch (_) { r = { ok: true } }
+    if (!r.ok) return r.code
+    const login = me.email || me.username
+    await this.ajna.login(login, temp)
+    await this.pb.collection('users').update(me.id, { oldPassword: temp, password, passwordConfirm: password })
+    await this.ajna.login(login, password)
+    return 'ok'
   }
 
   isLoggedIn() { return this.ajna.isLoggedIn() }

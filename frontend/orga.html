@@ -165,8 +165,8 @@
     async function ablehnen(o) {
       const st = stOf(o)
       const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
-      const frage = istOffen(st) ? '„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt darüber keine Nachricht.'
-        : '„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt darüber keine Nachricht.'
+      const frage = istOffen(st) ? '„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt eine Mail.'
+        : '„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt eine Mail.'
       if (!confirm(t(frage, { wo: wo || '?' }))) return
       try {
         const r = await client.runJob('reject', { stalls: [rawOf(o)] })

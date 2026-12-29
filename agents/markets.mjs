@@ -136,6 +136,28 @@ export function validateMarket(data, now = new Date()) {
   return { ok: Object.keys(errors).length === 0, value, errors }
 }
 
+/**
+ * Angaben für das Impressum. Pflicht ist, was § 5 DDG von jedem verlangt; der Rest
+ * hängt davon ab, wer die Installation betreibt.
+ */
+export function validateImprint(data) {
+  const d = data && typeof data === 'object' ? data : {}
+  const errors = {}, value = {}
+  for (const [field, max, required] of [['name', 100, true], ['address', 160, true], ['represented_by', 160, false],
+    ['register', 160, false], ['responsible', 200, false]]) {
+    const s = text(d[field], max)
+    if (s === null) errors[field] = 'invalid'
+    else if (!s && required) errors[field] = 'missing'
+    else value[field] = s
+  }
+  value.email = String(d.email ?? '').trim()
+  if (!value.email) errors.email = 'missing'
+  else if (!isEmail(value.email)) errors.email = 'invalid'
+  value.phone = String(d.phone ?? '').trim()
+  if (value.phone && !/^\+?[0-9 ()/-]{3,30}$/.test(value.phone)) errors.phone = 'invalid'
+  return { ok: Object.keys(errors).length === 0, value, errors }
+}
+
 /** „09:00", „16:30" → „9-16:30 Uhr". */
 export function timeText(from, to) {
   const short = (s) => { const [h, m] = s.split(':'); return Number(h) + (m === '00' ? '' : ':' + m) }

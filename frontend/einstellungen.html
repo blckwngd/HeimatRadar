@@ -23,6 +23,23 @@
     </form>
   </article>
 
+  <article id="impressum" hidden>
+    <h3 data-i18n>Angaben für das Impressum</h3>
+    <form id="impressumForm" class="hr-form" novalidate>
+      <label><span data-i18n>Name oder Verein</span> <span class="hr-pflicht" aria-hidden="true">*</span>
+        <input type="text" name="name" maxlength="100"></label>
+      <label><span data-i18n>Straße, Postleitzahl und Ort</span> <span class="hr-pflicht" aria-hidden="true">*</span>
+        <input type="text" name="address" maxlength="160"></label>
+      <label><span data-i18n>E-Mail</span> <span class="hr-pflicht" aria-hidden="true">*</span>
+        <input type="email" name="email" maxlength="100"></label>
+      <label><span data-i18n>Telefonnummer</span> <input type="tel" name="phone" maxlength="30"></label>
+      <label><span data-i18n>Vertreten durch</span> <input type="text" name="represented_by" maxlength="160"></label>
+      <label><span data-i18n>Registergericht und Nummer</span> <input type="text" name="register" maxlength="160"></label>
+      <label><span data-i18n>Verantwortlich für den Inhalt</span> <input type="text" name="responsible" maxlength="200"></label>
+      <button type="submit" data-i18n>Speichern</button>
+    </form>
+  </article>
+
   <article id="team" hidden>
     <h3 id="teamTitel" data-i18n>Organisation</h3>
     <div class="hr-table-wrap"><table class="hr-table"><tbody id="teamListe"></tbody></table></div>
@@ -58,6 +75,20 @@
     if (!client.market) {
       $('teamTitel').dataset.i18n = 'Betreiber'
       $('teamTitel').textContent = t('Betreiber')
+      const imprintForm = $('impressumForm'), fields = [...imprintForm.querySelectorAll('[name]')]
+      const saved = await client.imprint()
+      for (const el of fields) el.value = saved?.[el.name] || ''
+      $('impressum').hidden = false
+      imprintForm.addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        const btn = imprintForm.querySelector('button')
+        btn.disabled = true
+        const r = await auftrag('imprint', { data: Object.fromEntries(fields.map(el => [el.name, el.value.trim()])) })
+        btn.disabled = false
+        marktFehler(imprintForm, r.errors)?.focus()
+        if (!r.ok) return fehler(auftragFehler(r.code))
+        melde('Gespeichert.')
+      })
     } else {
       let markt = (await client.ajna.publicSettings())['heimatradar.market.' + client.market]
       if (typeof markt === 'string') markt = JSON.parse(markt)

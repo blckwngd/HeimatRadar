@@ -31,7 +31,7 @@ export const ENV_LAYOUT = [
   ['Geocoding (Google Maps Geocoding API)', ['GOOGLE_MAPS_API_KEY']],
   // BETREIBER_EMAIL: erste Person, die auf flohmaerkte.html Flohmärkte anlegt.
   // ADMIN_TOKEN: Geheimnis hinter den Annehmen/Ablehnen-Links, erzeugt vom Assistenten.
-  ['Website', ['PUBLIC_BASE_URL', 'BETREIBER_EMAIL', 'ADMIN_TOKEN']],
+  ['Website', ['PUBLIC_BASE_URL', 'BETREIBER_EMAIL', 'ADMIN_TOKEN', 'MAP_PROXY']],
   ['SMTP (nodemailer) — ohne SMTP_HOST nur Dry-Run', ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']],
 ]
 

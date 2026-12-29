@@ -22,14 +22,15 @@
 // Mail über eigenes SMTP (nodemailer); ohne SMTP-Config Dry-Run (nur Log).
 // Konfiguration via .env (siehe .env.example). Start:  npm start
 
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypto'
+import { createAccessKey, openRequest, makeTicket, checkTicket, rateLimiter } from './access.mjs'
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
-import { MARKET_KEY_PREFIX, slugProblem, validateMarket, siteConfig, parseDate, expiryOf, isEmail }
+import { MARKET_KEY_PREFIX, slugProblem, validateMarket, validateImprint, siteConfig, parseDate, expiryOf, isEmail }
   from './markets.mjs'
 import '../pocketbase/pb_public/inc/heimatradar/address.js'   // legt HR_ADDRESS an, dieselben Regeln wie im Formular
 import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages, linkDomains } from '../tools/build-pages.mjs'
@@ -64,6 +65,8 @@ const cfg = {
   // ADMIN_EMAIL hieß die Angabe, als es nur einen Flohmarkt gab.
   operatorEmail: (process.env.BETREIBER_EMAIL || process.env.ADMIN_EMAIL || '').trim(),
   publicBaseUrl: process.env.PUBLIC_BASE_URL || 'http://127.0.0.1:8090',
+  // Der eigene Webserver holt die Kartenbilder ab (deploy/Caddyfile.template).
+  mapProxy: process.env.MAP_PROXY === 'true',
   smtp: {
     host:   process.env.SMTP_HOST || '',
     port:   parseInt(process.env.SMTP_PORT || '587', 10),
@@ -106,10 +109,17 @@ if (cfg.smtp.host) {
     auth: cfg.smtp.user ? { user: cfg.smtp.user, pass: cfg.smtp.pass } : undefined,
   })
 }
-async function sendMail(to, subject, html) {
+let mailOk = true   // steht in status.json, siehe writeStatus
+async function sendMail(to, subject, html, { replyTo } = {}) {
   if (!to) return
   if (!mailer) { log(`[mail] DRY-RUN (kein SMTP) → ${to}: "${subject}"`); return }
-  await mailer.sendMail({ from: cfg.smtp.from, to, subject, html })
+  try { await mailer.sendMail({ from: cfg.smtp.from, to, subject, html, ...(replyTo ? { replyTo } : {}) }) }
+  catch (err) {
+    // Eine vertippte Empfängeradresse ist keine Störung des Versands.
+    if (err?.command !== 'RCPT TO') mailOk = false
+    throw err
+  }
+  mailOk = true
   log(`[mail] gesendet → ${to}: "${subject}"`)
 }
 
@@ -389,6 +399,7 @@ async function marketOf(rec) {
 // Sammelobjekt hängen, dessen Rechte er erbt. Jedes davon hätte ihn an der
 // Organisation vorbei auf die Karte gebracht. Einstellungen kann nur dieser
 // Agent schreiben; alles am Stand wird danach ausgerichtet (syncApproval).
+const IMPRINT_KEY = 'heimatradar.imprint'
 const APPROVED_PREFIX = 'heimatradar.approved.'
 const approved = new Map()   // slug → Set roher Stand-IDs
 let approvalWrites = Promise.resolve()
@@ -692,11 +703,50 @@ function adminMailHtml(market, st, contact, acceptUrl, rejectUrl) {
 </ul>
 <p><a href="${esc(acceptUrl)}">✅ Annehmen</a> &nbsp;|&nbsp; <a href="${esc(rejectUrl)}">❌ Ablehnen</a></p>`
 }
-function confirmMailHtml(market, st, contact) {
+const mailLink = (url, text) => `<p><a href="${esc(url)}"><b>${esc(text)}</b></a></p>`
+const greeting = (contact) => { const n = stateOf(contact).name; return `<p>Hallo${n ? ' ' + esc(n) : ''},</p>` }
+/** Der Absatz unter dem persönlichen Link. Ohne persönlichen Link (richtiges Konto) leer. */
+const linkNote = (link) => (link.personal
+  ? '<p>Der Link gilt nur für dich, ein Passwort brauchst du nicht. Bitte gib ihn nicht weiter.</p>' : '')
+const askUs = (market) => `<p>Fragen? Schreib an <a href="mailto:${esc(market.data.contact_email)}">${esc(market.data.contact_email)}</a>.</p>`
+
+function receivedMailHtml(market, st, contact, link) {
+  return `<h2>Deine Anmeldung ist eingegangen</h2>
+${greeting(contact)}
+<p>danke, dass du beim <b>${esc(market.name)}</b> mitmachst. Dein Stand: <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b>.</p>
+<p>Sobald wir ihn freigegeben haben, erscheint er auf der Karte und du bekommst noch eine Mail.</p>
+${mailLink(link.url, 'Stand ansehen oder ändern')}
+${linkNote(link)}
+${askUs(market)}`
+}
+function removedMailHtml(market, st, contact, wasPublic) {
+  const where = `<b>${esc(st.strasse)} ${esc(st.hausnummer)}</b>`
+  return `<h2>${wasPublic ? 'Dein Stand wurde von der Karte entfernt' : 'Dein Stand wurde nicht aufgenommen'}</h2>
+${greeting(contact)}
+<p>${wasPublic ? `die Organisation hat deinen Stand ${where} beim ${esc(market.name)} entfernt.`
+    : `die Organisation hat deine Anmeldung ${where} beim ${esc(market.name)} nicht angenommen.`} Der Eintrag ist gelöscht.</p>
+${askUs(market)}`
+}
+function accessMailHtml(link) {
+  return `<h2>Dein Link</h2>
+<p>Hier kannst du deine Stände ansehen und ändern:</p>
+${mailLink(link.url, 'Zu meinen Ständen')}
+${linkNote(link)}
+<p>Du hast das nicht angefordert? Dann kannst du diese Mail löschen.</p>`
+}
+function passwordMailHtml(url) {
+  return `<h2>Neues Passwort festlegen</h2>
+${mailLink(url, 'Passwort festlegen')}
+<p>Der Link gilt eine Stunde.</p>
+<p>Du hast das nicht angefordert? Dann kannst du diese Mail löschen, dein Passwort bleibt wie es ist.</p>`
+}
+function confirmMailHtml(market, st, contact, link) {
   return `<h2>Deine Teilnahme ist bestätigt</h2>
-<p>Hallo ${esc(stateOf(contact).name)},</p>
+${greeting(contact)}
 <p>dein Stand in der <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b> ist jetzt auf der Karte sichtbar.</p>
-<p><a href="${esc(seite('karte.html', market))}">Zur Karte</a></p>`
+<p><a href="${esc(seite('karte.html', market))}">Zur Karte</a></p>
+${link ? mailLink(link.url, 'Stand ansehen oder ändern') + linkNote(link) : ''}
+${askUs(market)}`
 }
 /** Benachrichtigungen gehen an alle in der Organisation dieses Ortes. */
 async function recipientsOf(market) {
@@ -714,6 +764,80 @@ async function notify(market, subject, html) {
 }
 async function ownerOf(rec) {
   return rec.owner ? await ajna.pb.collection('users').getOne(rec.owner).catch(() => null) : null
+}
+
+// ── Zugang ohne Passwort ───────────────────────────────────────────────────
+//
+// Wer einen Stand anmeldet, bekommt einen persönlichen Link per Mail und braucht
+// kein Passwort. Im Link steht eine Anmeldung für genau dieses Konto, hinter
+// dem #, damit sie in keinem Serverprotokoll landet. Sie verfällt nach dem
+// Flohmarkt und sofort, sobald jemand ein Passwort festlegt.
+//
+// NUR FÜR GÄSTE. Ein richtiges Konto kann Rechte haben (Organisation) oder auf
+// derselben Ajna-Instanz etwas anderes tun; dafür gibt es einen Link, der eine
+// Stunde gilt und zum Festlegen eines Passworts führt.
+const HOUR_S = 3600, DAY_S = 24 * HOUR_S
+const accessKey = createAccessKey(cfg.adminToken)
+
+async function sessionToken(userId, seconds) {
+  return (await ajna.pb.collection('users').impersonate(userId, Math.round(seconds))).authStore.token
+}
+/** Gehört das Konto zur Organisation irgendeines Flohmarkts oder zu den Betreibern? */
+async function hasDuties(userId) {
+  for (const m of [operators, ...markets.values()]) if (await isMember(userId, m)) return true
+  return false
+}
+const isGuest = async (user) => user?.guest === true && user.verified !== true && !await hasDuties(user.id)
+
+/** Link zu den eigenen Ständen: persönlich für Gäste, sonst die normale Seite. */
+async function ownStallsLink(user, market) {
+  const url = seite('konto.html', market)
+  if (!user || !await isGuest(user)) return { url, personal: false }
+  const left = market.expiryIso ? (Date.parse(market.expiryIso) - Date.now()) / 1000 : 365 * DAY_S
+  const token = await sessionToken(user.id, Math.min(Math.max(left, 30 * DAY_S), 550 * DAY_S))
+  return { url: `${url}#zugang=${token}`, personal: true }
+}
+
+async function passwordLink(userId, market, seconds) {
+  const token = await sessionToken(userId, seconds)
+  return `${seite('passwort.html', market)}#zugang=${token}&ticket=${makeTicket(cfg.adminToken, userId, seconds)}`
+}
+
+const perAddress = rateLimiter(3, 15 * 60 * 1000), overall = rateLimiter(60, 60 * 60 * 1000)
+
+/** Wohin gehört das Konto? Der angefragte Ort, sonst der Ort seines Stands. */
+function marketFor(userId, slug) {
+  const own = ajna.getObjects().filter(o => o.type === TYPE && rawId(o.owner) === userId).map(o => stateOf(o).market)
+  return markets.get(own.includes(slug) ? slug : own.find(s => markets.has(s)) || slug)
+    || (markets.size === 1 ? [...markets.values()][0] : null)
+}
+
+async function sendAccessMail(email, slug) {
+  if (!perAddress(email.toLowerCase()) || !overall('all')) { log('[zugang] zu viele Anfragen, keine Mail'); return }
+  const user = await ajna.pb.collection('users').getFirstListItem(ajna.pb.filter('email = {:e}', { e: email })).catch(err => {
+    if (err?.status === 404) return null
+    throw err
+  })
+  if (!user) { log('[zugang] Adresse unbekannt, keine Mail'); return }
+  const market = marketFor(user.id, slug)
+  if (market && await isGuest(user)) return sendMail(user.email, 'Dein Link' + label(market), accessMailHtml(await ownStallsLink(user, market)))
+  return sendPasswordMail(user, market)
+}
+const sendPasswordMail = async (user, market) =>
+  sendMail(user.email, 'Passwort festlegen', passwordMailHtml(await passwordLink(user.id, market, HOUR_S)))
+
+/**
+ * „Link per Mail schicken" von login.html. Kommt anonym über den Kommandokanal,
+ * den jedes angemeldete Konto mitlesen kann; die Adresse ist deshalb für diesen
+ * Agenten verschlüsselt. Ob es sie gibt, erfährt die Seite nicht.
+ */
+async function onAccessRequest(evt) {
+  const p = (evt.payload && typeof evt.payload === 'object') ? evt.payload : {}
+  const request = openRequest(accessKey, p)
+  if (!request || !isEmail(request.email) || Math.abs(Date.now() - Number(request.ts)) > NACHWEIS_FENSTER_MS) {
+    log('[zugang] unlesbare Anfrage verworfen'); return
+  }
+  await sendAccessMail(request.email, String(p.market || ''))
 }
 
 // ── Freigabe-Links: vom Agenten signiert, vom Agenten geprüft ──────────────
@@ -818,6 +942,7 @@ async function onFreigabe(evt) {
 async function kommando(evt) {
   const c = String(evt?.command || '')
   if (AKTIONEN.includes(c)) return onFreigabe(evt)
+  if (c === 'zugang') return onAccessRequest(evt)
   if (c === 'adressen') return onAdressen(evt)
   if (c === 'anmeldung') return onAnmeldung(evt)
   if (c === 'bereinigen') return onBereinigen(evt)
@@ -1042,7 +1167,17 @@ async function ablehnen(rec) {
   const raw = rawId(rec.id)
   const id = `${ajna.defaultClient.id}:${raw}`
   const ownerId = rec.owner
+  // Vor dem Löschen lesen, danach sind Kontakt und Konto weg.
+  const market = await marketOf({ ...rec, id }).catch(() => null)
+  const contact = market ? await ensureContact({ ...rec, id }, market).catch(() => null) : null
+  const to = stateOf(contact).email || (await ownerOf(rec))?.email
+  const wasPublic = !!market && !!approved.get(market.slug)?.has(raw)
   await ajna.deleteObject(id)
+  if (to && market) {
+    sendMail(to, wasPublic ? 'Dein Stand wurde entfernt' : 'Dein Stand wurde nicht aufgenommen',
+      removedMailHtml(market, stateOf(rec), contact, wasPublic), { replyTo: market.data.contact_email })
+      .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
+  }
   addrCache.delete(id)
   addrCache.delete(rec.id)
   log(`[ablehnen] ${raw} gelöscht`)
@@ -1143,6 +1278,15 @@ async function onNewEntry(rec) {
   await ensureExpiry(fresh(rec), market)
   await syncApproval(fresh(rec), market)
 
+  const owner = await ownerOf(rec)
+  if (owner?.email) {
+    // Eine Störung beim Mailversand darf die Organisation nicht um ihre Nachricht bringen.
+    const link = await ownStallsLink(owner, market)
+    await sendMail(owner.email, 'Deine Anmeldung ist eingegangen' + label(market),
+      receivedMailHtml(market, stateOf(fresh(rec)), contact, link), { replyTo: market.data.contact_email })
+      .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
+  }
+
   const raw = rawId(rec.id)
   const accept = freigabeUrl('annehmen', raw, market)
   const reject = freigabeUrl('ablehnen', raw, market)
@@ -1187,9 +1331,12 @@ async function onVerified(rec, { withMail, market }) {
   log(`[ace] ${rec.id} öffentlich freigeschaltet (everyone:view)`)
   if (!withMail) return
   const contact = await ensureContact(rec, market)
-  const to = stateOf(contact).email || (await ownerOf(rec))?.email
+  const owner = await ownerOf(rec)
+  const to = stateOf(contact).email || owner?.email
+  // Den persönlichen Link nur an die Adresse des Kontos.
+  const link = owner?.email && owner.email === to ? await ownStallsLink(owner, market) : null
   // Nicht abwarten: Eine Sammelfreigabe hinge sonst am Mailserver.
-  if (to) sendMail(to, 'Deine Teilnahme ist bestätigt', confirmMailHtml(market, stateOf(rec), contact))
+  if (to) sendMail(to, 'Deine Teilnahme ist bestätigt', confirmMailHtml(market, stateOf(rec), contact, link), { replyTo: market.data.contact_email })
     .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
 }
 
@@ -1256,7 +1403,43 @@ const stallsOfJob = (market, st) => {
   return stallsOf(market.slug).filter(o => wanted.has(rawId(o.id)))
 }
 
+const usedTickets = new Set()
+
 const JOBS = {
+  /** „Passwort festlegen" auf der Konto-Seite: Mail an die eigene Adresse. */
+  async password_mail(userId, st) {
+    const user = await ajna.pb.collection('users').getOne(userId)
+    if (!user.email) return denied
+    if (!perAddress(user.email.toLowerCase()) || !overall('all')) return { ok: false, code: 'too_many' }
+    await sendPasswordMail(user, markets.get(String(st.market || '')) || null)
+    return { ok: true, code: 'sent' }
+  },
+
+  /**
+   * Neues Passwort, Schritt 1. Das alte kennt die Person nicht, und ohne altes
+   * lässt PocketBase niemanden das eigene Passwort ändern. Die Seite würfelt
+   * deshalb ein Zwischenpasswort, das hier gesetzt wird, und ersetzt es sofort
+   * selbst durch das richtige. So steht das richtige nie in einem Auftrag.
+   * Das Ticket stammt aus der Mail und beweist, dass die Adresse stimmt.
+   */
+  async set_password(userId, st) {
+    const ticket = String(st.ticket || ''), temp = String(st.temp || '')
+    if (!checkTicket(cfg.adminToken, userId, ticket) || usedTickets.has(ticket)) return { ok: false, code: 'expired' }
+    if (!/^[A-Za-z0-9]{32,64}$/.test(temp)) return denied
+    usedTickets.add(ticket)
+    await ajna.pb.collection('users').update(userId, { password: temp, passwordConfirm: temp, verified: true })
+    return { ok: true, code: 'set' }
+  },
+
+  /** Angaben für das Impressum, gilt für die ganze Installation. */
+  async imprint(userId, st) {
+    if (!await isOperator(userId)) return denied
+    const { ok, value, errors } = validateImprint(st.data)
+    if (!ok) return { ok: false, code: 'fields', errors }
+    await putSetting(IMPRINT_KEY, value, 'HeimatRadar: Angaben für das Impressum')
+    return { ok: true, code: 'saved' }
+  },
+
   async approve(userId, st) {
     const market = markets.get(String(st.market || ''))
     if (!await isMember(userId, market)) return denied
@@ -1413,7 +1596,6 @@ async function addToTeam(market, email) {
   }
   const members = await membersOf(market.group)
   if (!members.includes(user.id)) await ajna.pb.collection('groups').update(market.group, { members: [...members, user.id] })
-  if (user.verified !== true) await users.requestPasswordReset(email).catch(err => log('[team] Passwort-Mail: ' + (err?.message || err)))
   const page = seite(market === operators ? 'flohmaerkte.html' : 'orga.html', market)
   const intro = market === operators
     ? ['Du betreust HeimatRadar', 'Du betreust HeimatRadar', 'Hier legst du Flohmärkte an:']
@@ -1421,7 +1603,8 @@ async function addToTeam(market, email) {
   await sendMail(email, intro[0], `<h2>${esc(intro[1])}</h2>
 <p>${intro[2]}<br><a href="${esc(page)}">${esc(page)}</a></p>
 ${user.verified === true ? '<p>Melde dich mit deinem bestehenden Konto an.</p>'
-    : '<p>In einer zweiten Mail bekommst du einen Link, mit dem du dein Passwort festlegst. Danach meldest du dich mit dieser E-Mail-Adresse an.</p>'}`)
+    : '<p>Lege zuerst dein Passwort fest:</p>' + mailLink(await passwordLink(user.id, market === operators ? null : market, 7 * DAY_S), 'Passwort festlegen')
+      + '<p>Der Link gilt sieben Tage. Danach bekommst du auf der Login-Seite einen neuen.</p>'}`)
   log(`[team] ${market.slug || 'Betreiber'}: Mitglied ${user.id} aufgenommen`)
 }
 
@@ -1505,6 +1688,19 @@ async function checkExpiryCron() {
   } catch (err) { log('[cfg] Aufräum-Prüfung nicht möglich: ' + (err?.message || err)) }
 }
 
+// ── Lebenszeichen ───────────────────────────────────────────────────────────
+//
+// Für die Überwachung von außen (tools/monitor.mjs): Nur wenn der Agent läuft UND
+// die Datenbank antwortet, bekommt die Datei eine frische Zeit.
+const STATUS_MS = 5 * 60 * 1000
+const STATUS_FILE = resolve(__dirname, '../pocketbase/pb_public/status.json')
+async function writeStatus() {
+  try {
+    await ajna.pb.collection('settings').getList(1, 1)
+    writeFileSync(STATUS_FILE, JSON.stringify({ time: new Date().toISOString(), mail_ok: mailOk }) + '\n', { mode: 0o644 })
+  } catch (err) { log('[status] ' + (err?.message || err)) }
+}
+
 // ── Start ───────────────────────────────────────────────────────────────────
 async function main() {
   await ajna.pb.collection('_superusers').authWithPassword(cfg.suEmail, cfg.suPass)
@@ -1519,7 +1715,8 @@ async function main() {
     log(`[cfg] Anmeldung ohne Login: ${regel.guests ? 'an' : 'AUS'} · E-Mail: ${regel.requireEmail ? 'Pflicht' : 'optional'} (Instanz-Einstellung signup.*)`)
   } catch (err) { log(`[cfg] Anmelderegel der Instanz nicht lesbar (${err?.message || err}) — Formular nimmt Ajnas Vorgaben an`) }
 
-  siteDefaults = readHookConfig()
+  // `map_proxy` und `access_key` hängen an agents/.env, nicht an config.js.
+  siteDefaults = { ...readHookConfig(), map_proxy: cfg.mapProxy, access_key: accessKey?.publicKey || '' }
   wordings = await loadWordings()
   writeConfigJson(siteDefaults)
   await checkExpiryCron()
@@ -1562,6 +1759,8 @@ async function main() {
   }, { public: true })
 
   log('[agent] läuft — warte auf Events. Strg+C zum Beenden.')
+  await writeStatus()
+  setInterval(writeStatus, STATUS_MS)
   checkDomains()
   setInterval(checkDomains, DOMAIN_CHECK_MS)
   findMissingPlaces().catch(err => log('[geo] Fehler: ' + (err?.message || err)))

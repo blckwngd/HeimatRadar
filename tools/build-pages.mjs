@@ -326,6 +326,7 @@ const ROOT_ONLY = new Set(['start.html', 'flohmaerkte.html'])
  */
 export const ROOT_PAGES = {
   'login.html': 'login.html', 'flohmaerkte.html': 'flohmaerkte.html', 'einstellungen.html': 'einstellungen.html',
+  'impressum.html': 'impressum.html', 'datenschutz.html': 'datenschutz.html', 'passwort.html': 'passwort.html',
   ...Object.fromEntries(['index', 'karte', 'registrierung', 'registriert', 'druck', 'konto', 'orga', 'freigabe']
     .map(n => [n + '.html', 'start.html'])),
 }

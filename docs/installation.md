@@ -59,13 +59,35 @@ Am Ende stehen die **Zugangsdaten** auf dem Bildschirm und in
 Assistenten folgen. Alles Weitere:
 [Flohmärkte anlegen und organisieren](flohmaerkte.md).
 
+## Impressum und Datenschutz
+
+Jede Seite hat unten Links zu beidem. Die Angaben für das Impressum trägst du
+einmal ein: **Flohmärkte → Betreiber und Impressum**. Der Datenschutztext
+beschreibt, was die Software tut, und nennt dich und die Organisation des
+Flohmarkts. Lass ihn vor dem ersten Einsatz von einer fachkundigen Person prüfen.
+
+Deine Website lädt nichts von fremden Servern. Auch die Kartenbilder holt dein
+Server ab (`MAP_PROXY=true` in `agents/.env`, Block `kartenbilder` im
+Caddyfile). Installationen von vor Januar 2027 brauchen dafür einmal
+`heimatradar update` und danach `heimatradar setup`.
+
+## Überwachung
+
+Der Agent schreibt alle fünf Minuten ein Lebenszeichen nach `status.json`. Prüfen
+lässt sich alles zusammen mit `node tools/monitor.mjs https://<Domain>`.
+
+GitHub kann das alle halbe Stunde übernehmen und dir bei einer Störung eine Mail
+schicken. In deinem Fork unter *Settings → Secrets and variables → Actions →
+Variables* die Variable `MONITOR_URL` mit deiner Adresse anlegen. GitHub schaltet
+solche Zeitpläne ab, wenn im Repository 60 Tage lang nichts passiert.
+
 ## Passwörter
 
 Die Zugangsdaten gelten für zwei getrennte Konten:
 
 | Konto | wofür | Passwort ändern |
 |---|---|---|
-| Website | Flohmärkte anlegen | in der Verwaltung unter *Collections → users* |
+| Website | Flohmärkte anlegen | auf der Login-Seite *Link per Mail schicken* |
 | Verwaltung (`https://<Domain>/_/`) | Datenbank, Sicherungen | dort oben rechts. **Danach** auch in `/opt/heimatradar/agents/.env` bei `HR_SU_PASSWORD` eintragen und `heimatradar neustart` ausführen, sonst kann sich der Agent nicht mehr anmelden |
 
 ## Eigene Domains für einzelne Orte

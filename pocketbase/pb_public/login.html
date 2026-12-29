@@ -6,8 +6,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="favicon.ico">
+  <script src="inc/heimatradar/theme.js"></script>
   <!-- PicoCSS | https://picocss.com/ -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="inc/vendor/pico/pico.min.css">
   <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
        eines fremden Webspace läuft und nicht nur an der Wurzel. -->
   <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
@@ -56,6 +57,8 @@
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
        data-i18n>Einloggen</a>
+    <!-- Beschriftung und Wirkung: theme.js. -->
+    <button type="button" id="themeToggle" class="hr-theme"></button>
     <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
          Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
     <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
@@ -83,13 +86,20 @@
 
     <p id="loginError" class="hr-error" role="alert" hidden></p>
 
-    <p id="loginInfo" class="hr-note" role="status" hidden></p>
-
     <button type="submit" id="btnSubmit" data-i18n>Einloggen</button>
-    <button type="button" id="btnVergessen" class="secondary outline" data-i18n>Passwort vergessen?</button>
   </form>
 
+  <section class="hr-oder">
+    <h3 data-i18n>Kein Passwort oder vergessen?</h3>
+    <p data-i18n>Trag oben deine E-Mail-Adresse ein. Wir schicken dir einen Link, mit dem du ohne Passwort zu deinen Ständen kommst.</p>
+    <button type="button" id="btnLink" class="secondary" data-i18n>Link per Mail schicken</button>
+    <p id="loginInfo" class="hr-note" role="status" hidden></p>
+  </section>
+
   <footer class="hr-footer">
+  <p class="hr-footerlinks"><a href="impressum.html" data-i18n>Impressum</a>
+    <a href="datenschutz.html" data-i18n>Datenschutz</a>
+    <a href="#" id="problemMelden" data-i18n>Problem melden</a></p>
   <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
 </footer>
 </main>
@@ -129,33 +139,33 @@
         .catch(() => fail('Login fehlgeschlagen.'))
     })
 
-    // PocketBase antwortet auch bei unbekannter Adresse mit Erfolg, deshalb „falls".
-    document.getElementById('btnVergessen').addEventListener('click', async (ev) => {
+    // Ob es die Adresse gibt, sagt der Agent nicht, deshalb „falls".
+    document.getElementById('btnLink').addEventListener('click', async (ev) => {
       const feld = document.getElementById('username')
       err.hidden = true
       if (!feld.value || !feld.checkValidity()) { feld.focus(); return fail('Bitte gib deine E-Mail-Adresse ein.') }
       ev.target.disabled = true
       try {
-        await client.pb.collection('users').requestPasswordReset(feld.value)
+        if (!await client.requestAccess(feld.value)) return fail('Der HeimatRadar-Dienst antwortet nicht. Bitte später erneut versuchen.')
         info.textContent = HR_I18N.t('Falls die Adresse stimmt, kommt in Kürze eine Mail.')
         info.hidden = false
       } catch (e) {
-        console.error('Passwort-Mail fehlgeschlagen:', e)
+        console.error('Link anfordern fehlgeschlagen:', e)
         fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
-      }
-      ev.target.disabled = false
+      } finally { ev.target.disabled = false }
     })
 
     // Magic-Link von registriert.html: ?email=…&key=… — oder ?user=…&key=…
     // für Gäste ohne Adresse (Login-Kennung ist dann der Handle gast-…).
     const p = new URLSearchParams(window.location.search)
     const kennung = p.get('email') || p.get('user'), key = p.get('key')
+    if (p.get('grund') === 'abgelaufen') fail('Dieser Link gilt nicht mehr. Lass dir unten einen neuen schicken.')
     if (kennung && key) {
       btn.ariaBusy = true
       // Mit dem ersten eigenen Passwort verfällt der Link.
       doLogin(kennung, key).catch(() => {
         if (p.get('email')) document.getElementById('username').value = kennung
-        fail('Dieser Link gilt nicht mehr. Melde dich mit E-Mail und Passwort an.')
+        fail('Dieser Link gilt nicht mehr. Lass dir unten einen neuen schicken.')
       })
     }
   })

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Passwort festlegen</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n>Passwort festlegen</h2>
+
+  <div id="ohneTicket" hidden>
+    <p class="hr-note" data-i18n>Dieser Link gilt nicht mehr. Du kannst dir einen neuen schicken lassen.</p>
+    <p><a href="login.html" role="button" data-i18n>Neuen Link anfordern</a></p>
+  </div>
+
+  <form id="passwortForm" class="hr-form" novalidate hidden>
+    <p><span data-i18n>Für das Konto:</span> <strong id="konto"></strong></p>
+    <!-- Damit der Passwortspeicher weiß, wozu das Passwort gehört. -->
+    <input type="text" id="kennung" autocomplete="username" readonly hidden>
+    <label for="neu" data-i18n>Neues Passwort</label>
+    <input type="password" id="neu" autocomplete="new-password" minlength="8" maxlength="60" required aria-describedby="hint-neu">
+    <small id="hint-neu" data-i18n>mindestens 8 Zeichen</small>
+    <label><input type="checkbox" id="zeigen"> <span data-i18n>Passwort anzeigen</span></label>
+    <p id="fehler" class="hr-error" role="alert" hidden></p>
+    <button type="submit" id="btnSpeichern" data-i18n>Passwort speichern</button>
+  </form>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  // Ziel des Links aus der Mail; Anmeldung und Ticket hat boot.js übernommen.
+  HR.ready.then(async ({ client, ticket }) => {
+    const $ = (id) => document.getElementById(id)
+    const me = client.ajna.currentUser()
+    if (!me || !ticket) { $('ohneTicket').hidden = false; return }
+    $('konto').textContent = $('kennung').value = me.email || me.username
+    $('passwortForm').hidden = false
+    $('neu').focus()
+    $('zeigen').addEventListener('change', (e) => { $('neu').type = e.target.checked ? 'text' : 'password' })
+
+    const fail = (text) => { $('fehler').textContent = HR_I18N.t(text); $('fehler').hidden = false }
+    $('passwortForm').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      $('fehler').hidden = true
+      if ($('neu').value.length < 8) { $('neu').focus(); return fail('Das Passwort braucht mindestens 8 Zeichen.') }
+      const btn = $('btnSpeichern')
+      btn.disabled = true; btn.ariaBusy = 'true'
+      try {
+        const code = await client.setPassword(ticket, $('neu').value)
+        if (code === 'ok') {
+          const team = client.market ? await client.istOrganisator() : await client.istBetreiber()
+          location.href = team ? (client.market ? 'orga.html' : 'flohmaerkte.html') : 'konto.html?was=passwort'
+          return
+        }
+        if (code === 'expired') { $('passwortForm').hidden = true; $('ohneTicket').hidden = false; return }
+        fail(code === 'timeout' ? 'Der HeimatRadar-Dienst antwortet nicht. Bitte später erneut versuchen.' : 'Das hat nicht geklappt.')
+      } catch (err) {
+        // Zwischen den beiden Schritten abgebrochen: Das Konto braucht einen neuen Link.
+        console.error('Passwort festlegen fehlgeschlagen:', err)
+        fail('Das hat nicht geklappt. Bitte lass dir auf der Login-Seite einen neuen Link schicken.')
+      }
+      btn.disabled = false; btn.ariaBusy = 'false'
+    })
+  })
+</script>
+
+</body>
+</html>

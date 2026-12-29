@@ -1,0 +1,135 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/passwort.html — NICHT hier ändern.
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
+<!DOCTYPE html>
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <script src="inc/heimatradar/theme.js"></script>
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="inc/vendor/pico/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/address.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <title data-i18n>Passwort festlegen</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü" data-i18n-attr="aria-label">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <!-- Nur für Mitglieder der Orga-Gruppe. Eingeblendet von boot.js, sobald
+         die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
+         Link kann also nicht serverseitig entschieden werden. -->
+    <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <!-- Nur für die Betreiber-Gruppe; das Ziel setzt boot.js. -->
+    <a href="#" class="isBetreiber" style="display:none" data-page="flohmaerkte" data-i18n>Flohmärkte</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n>Einloggen</a>
+    <!-- Beschriftung und Wirkung: theme.js. -->
+    <button type="button" id="themeToggle" class="hr-theme"></button>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <h2 data-i18n>Passwort festlegen</h2>
+
+  <div id="ohneTicket" hidden>
+    <p class="hr-note" data-i18n>Dieser Link gilt nicht mehr. Du kannst dir einen neuen schicken lassen.</p>
+    <p><a href="login.html" role="button" data-i18n>Neuen Link anfordern</a></p>
+  </div>
+
+  <form id="passwortForm" class="hr-form" novalidate hidden>
+    <p><span data-i18n>Für das Konto:</span> <strong id="konto"></strong></p>
+    <!-- Damit der Passwortspeicher weiß, wozu das Passwort gehört. -->
+    <input type="text" id="kennung" autocomplete="username" readonly hidden>
+    <label for="neu" data-i18n>Neues Passwort</label>
+    <input type="password" id="neu" autocomplete="new-password" minlength="8" maxlength="60" required aria-describedby="hint-neu">
+    <small id="hint-neu" data-i18n>mindestens 8 Zeichen</small>
+    <label><input type="checkbox" id="zeigen"> <span data-i18n>Passwort anzeigen</span></label>
+    <p id="fehler" class="hr-error" role="alert" hidden></p>
+    <button type="submit" id="btnSpeichern" data-i18n>Passwort speichern</button>
+  </form>
+
+  <footer class="hr-footer">
+  <p class="hr-footerlinks"><a href="impressum.html" data-i18n>Impressum</a>
+    <a href="datenschutz.html" data-i18n>Datenschutz</a>
+    <a href="#" id="problemMelden" data-i18n>Problem melden</a></p>
+  <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  // Ziel des Links aus der Mail; Anmeldung und Ticket hat boot.js übernommen.
+  HR.ready.then(async ({ client, ticket }) => {
+    const $ = (id) => document.getElementById(id)
+    const me = client.ajna.currentUser()
+    if (!me || !ticket) { $('ohneTicket').hidden = false; return }
+    $('konto').textContent = $('kennung').value = me.email || me.username
+    $('passwortForm').hidden = false
+    $('neu').focus()
+    $('zeigen').addEventListener('change', (e) => { $('neu').type = e.target.checked ? 'text' : 'password' })
+
+    const fail = (text) => { $('fehler').textContent = HR_I18N.t(text); $('fehler').hidden = false }
+    $('passwortForm').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      $('fehler').hidden = true
+      if ($('neu').value.length < 8) { $('neu').focus(); return fail('Das Passwort braucht mindestens 8 Zeichen.') }
+      const btn = $('btnSpeichern')
+      btn.disabled = true; btn.ariaBusy = 'true'
+      try {
+        const code = await client.setPassword(ticket, $('neu').value)
+        if (code === 'ok') {
+          const team = client.market ? await client.istOrganisator() : await client.istBetreiber()
+          location.href = team ? (client.market ? 'orga.html' : 'flohmaerkte.html') : 'konto.html?was=passwort'
+          return
+        }
+        if (code === 'expired') { $('passwortForm').hidden = true; $('ohneTicket').hidden = false; return }
+        fail(code === 'timeout' ? 'Der HeimatRadar-Dienst antwortet nicht. Bitte später erneut versuchen.' : 'Das hat nicht geklappt.')
+      } catch (err) {
+        // Zwischen den beiden Schritten abgebrochen: Das Konto braucht einen neuen Link.
+        console.error('Passwort festlegen fehlgeschlagen:', err)
+        fail('Das hat nicht geklappt. Bitte lass dir auf der Login-Seite einen neuen Link schicken.')
+      }
+      btn.disabled = false; btn.ariaBusy = 'false'
+    })
+  })
+</script>
+
+</body>
+</html>

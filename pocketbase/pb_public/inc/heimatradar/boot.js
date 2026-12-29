@@ -41,9 +41,39 @@
     base: BASE,
     config: null,
     client: null,
+    ticket: '',
+    /** [data-konfig] aus config.json, [data-feld] aus den Impressum-Angaben füllen. */
+    fillConfig: () => fill('konfig', HR.config),
+    fillImprint: (values) => fill('feld', values || {}),
     ready: null,
   }
   window.HR = HR
+
+  function fill(name, values) {
+    for (const el of document.querySelectorAll('[data-' + name + ']')) {
+      const v = String(values[el.dataset[name]] || '')
+      el.textContent = v
+      if (el.tagName === 'A') el.href = 'mailto:' + v
+      const row = el.closest('dl > div')
+      if (row) row.hidden = !v
+    }
+  }
+
+  /**
+   * „Problem melden": eine Mail vorbereiten, die schon enthält, was man zum
+   * Nachstellen braucht. Von der Adresse nur der Pfad, dahinter stehen in
+   * manchen Links Zugangsdaten.
+   */
+  async function reportProblem(ev) {
+    ev.preventDefault()
+    const t = (s) => (window.HR_I18N ? HR_I18N.t(s) : s)
+    const to = (await HR.client.imprint())?.email || HR.config.kontakt_mail || ''
+    const body = [t('Was wolltest du tun, und was ist stattdessen passiert?'), '', '', '', '---',
+      location.origin + location.pathname, navigator.userAgent,
+      innerWidth + ' × ' + innerHeight + ', ' + document.documentElement.lang + ', ' + document.documentElement.dataset.theme,
+      new Date().toISOString()].join('\r\n')
+    location.href = 'mailto:' + to + '?subject=' + encodeURIComponent('HeimatRadar: ' + t('Problem melden')) + '&body=' + encodeURIComponent(body)
+  }
 
   /** Auflösen, sobald das Dokument steht — dieses Modul liegt im <head>. */
   const domReady = new Promise(res => {
@@ -54,14 +84,17 @@
   // Auf BEIDES warten: Konfiguration UND Dokument. Sonst greifen die Aufrufer
   // (und der Aufbau der Sprachauswahl unten) ins Leere, wenn die
   // config.json-Anfrage schneller ist als das Parsen der Seite.
-  HR.ready = Promise.all([loadConfig(), domReady]).then(([config]) => {
+  HR.ready = Promise.all([loadConfig(), domReady]).then(async ([config]) => {
     HR.config = config
     HR.client = new HeimatRadarClient({
       pocketbase_uri: config.pocketbase_uri || window.location.origin,
       market: config.market || '',
       orga_gruppe: config.orga_gruppe || '',
+      accessKey: config.access_key || '',
     })
+    await enterByLink()
     HR.client.checkLoginState()
+    document.getElementById('problemMelden')?.addEventListener('click', reportProblem)
     fillLanguageSelect(config)
     // Termin, Gebiet und Kontakt an i18n.js weiterreichen. Der Generator hat
     // sie schon in den DEUTSCHEN Satz eingesetzt; gebraucht werden sie nur,
@@ -97,6 +130,21 @@
     }
     return HR
   })
+
+  /**
+   * Persönlicher Link aus einer Mail: #zugang=… meldet an, #ticket=… erlaubt
+   * zusätzlich ein neues Passwort (passwort.html). Beides verschwindet sofort aus
+   * der Adresszeile, damit es nicht mit weitergegeben wird.
+   */
+  async function enterByLink() {
+    const p = new URLSearchParams(location.hash.slice(1)), token = p.get('zugang')
+    if (!token) return
+    HR.ticket = p.get('ticket') || ''
+    history.replaceState(null, '', location.pathname + location.search)
+    if (await HR.client.loginWithToken(token)) return
+    location.replace('login.html?grund=abgelaufen')
+    await new Promise(() => {})   // die Seite nicht noch kurz ohne Anmeldung aufbauen
+  }
 
   /** Sprachauswahl mit den konfigurierten Sprachen füllen. */
   function fillLanguageSelect(config) {

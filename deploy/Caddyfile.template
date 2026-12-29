@@ -35,6 +35,25 @@
     }
 }
 
+# Kartenbilder: Dieser Server holt sie ab, damit der Kartendienst keine
+# Besucher sieht. Gehört zu MAP_PROXY=true in agents/.env.
+(kartenbilder) {
+    handle_path /karten/* {
+        reverse_proxy https://tiles.openfreemap.org {
+            header_up Host tiles.openfreemap.org
+            header_up User-Agent "HeimatRadar"
+            header_up -X-Forwarded-For
+            header_up -X-Forwarded-Host
+            header_up -Referer
+            header_up -Origin
+            header_up -Cookie
+            header_up -Authorization
+            header_up -Accept-Language
+            header_down -Set-Cookie
+        }
+    }
+}
+
 (sicherheit) {
     header {
         X-Content-Type-Options "nosniff"
@@ -45,6 +64,7 @@
 # ── HeimatRadar ─────────────────────────────────────────────────────────
 {{HR_SITE}} {
     import pocketbase
+    import kartenbilder
     import sicherheit
     encode gzip
     handle {

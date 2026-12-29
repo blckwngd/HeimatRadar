@@ -28,3 +28,6 @@ pocketbase/pb_public/inc/heimatradar/lang/de.js
 
 # Verweise für eigene Domains, legt der Agent an
 /pocketbase/domains/
+
+# Lebenszeichen des Agenten
+/pocketbase/pb_public/status.json

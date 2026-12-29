@@ -1,6 +1,41 @@
 /* heimatradar.css — Bildschirmdarstellung.
  * Die Druckansicht hat ihr eigenes Blatt-Layout in print.css. */
 
+/* ── Farben ────────────────────────────────────────────────────────────── */
+/* Kräftiger als Picos Vorgabe: Viele Teilnehmende sind älter. Feldränder und
+   Bedienelemente mindestens 3:1, Text mindestens 4,5:1 (WCAG AA). */
+:root[data-theme="light"] {
+  --hr-green: #357a0d;
+  --hr-amber: #8a6100;
+  --hr-red: #b3261e;
+  --hr-red-strong: #7f1d1d;
+  --pico-color: #1f2430;
+  --pico-muted-color: #4b5563;
+  --pico-muted-border-color: #b4bcc9;
+  --pico-form-element-background-color: #fff;
+  --pico-form-element-color: #111827;
+  --pico-form-element-border-color: #667085;
+  --pico-form-element-placeholder-color: #5b6472;
+  --pico-switch-background-color: #7b8494;
+}
+:root[data-theme="dark"] {
+  --hr-green: #7fd143;
+  --hr-amber: #f2bd4d;
+  --hr-red: #ff8f86;
+  --hr-red-strong: #ffb4ab;
+  --pico-color: #e4e7ec;
+  --pico-muted-color: #aab3c2;
+  --pico-muted-border-color: #465063;
+  --pico-form-element-background-color: #1c212c;
+  --pico-form-element-color: #f3f5f8;
+  --pico-form-element-border-color: #8791a5;
+  --pico-form-element-placeholder-color: #9aa4b6;
+  --pico-switch-background-color: #667085;
+}
+/* Karte und Popups bleiben hell, sonst stünde heller Text auf Weiß. */
+html[data-theme="dark"] .leaflet-popup-content-wrapper, html[data-theme="dark"] .leaflet-popup-tip { background: #232936; color: #e4e7ec; }
+html[data-theme="dark"] .leaflet-popup-content a { color: #6cc4ff; }
+
 body {
   /* 14pt waren auf kleinen Geräten unnötig groß und rissen die Tabelle
      auseinander; rem skaliert mit der Nutzereinstellung. */
@@ -36,6 +71,11 @@ body {
   gap: 0.35rem 1rem;
 }
 .hr-navlinks a { text-decoration: none; }
+.hr-nav button.hr-theme {
+  width: auto; margin: 0; padding: 0.25rem 0.6rem;
+  background: none; border: 1px solid var(--pico-form-element-border-color); color: inherit;
+  font-size: 0.95rem; white-space: nowrap; border-radius: 0.25rem; cursor: pointer; line-height: 1.5;
+}
 
 /* ── Burger (nur schmale Geräte) ───────────────────────────────────────── */
 /* ALLE Regeln hier mit `.hr-nav` davor: die Seiten mit Karte laden die
@@ -176,7 +216,7 @@ body {
   padding: 0.6rem 1.1rem;
   border: 0;
   border-radius: 2rem;
-  background: #3f8f10;
+  background: #357a0d;
   color: #fff;
   font-size: 0.95rem;
   font-weight: 600;
@@ -225,10 +265,10 @@ body {
   background: rgba(80, 170, 17, 0.08);
 }
 .hr-error {
-  border-left: 4px solid #c0392b;
+  border-left: 4px solid var(--hr-red);
   padding: 0.6rem 0.9rem;
   background: rgba(192, 57, 43, 0.08);
-  color: #7f1d1d;
+  color: var(--hr-red-strong);
 }
 .hr-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .hr-actions button { margin: 0; }
@@ -236,20 +276,26 @@ body {
 /* Die frühere Regel färbte JEDES gültige Feld grün — auch die leeren
    optionalen, was wie eine Erfolgsmeldung aussah. Jetzt nur noch Fehler
    markieren, und die erst nach einer Eingabe. */
-input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
+input:user-invalid, textarea:user-invalid { border-color: var(--hr-red); }
 
 .hr-footer { text-align: center; padding: 2rem 0 1rem; }
+.hr-footerlinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.4rem; margin-bottom: 0.6rem; }
+.hr-footerlinks a { padding: 0.3rem 0; }
+html[lang="de"] .hr-nur-fremd { display: none; }
+
+/* Zweiter Weg auf der Login-Seite: Link statt Passwort. */
+.hr-oder { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--pico-muted-border-color); max-width: 800px; }
 
 /* Eigene Stände in der Liste (nur angemeldet, nie im Druck): Zeile abgesetzt,
    Abzeichen unter der Adresse, daneben der Sprung ins Bearbeiten. */
 .hr-mine { background: rgba(80, 170, 17, 0.07); }
 .hr-mine-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.25rem; font-size: 0.8em; }
-.hr-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 1rem; background: #3f8f10; color: #fff; font-weight: 600; }
-.hr-badge-wartet { background: #b8860b; }
+.hr-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 1rem; background: #357a0d; color: #fff; font-weight: 600; }
+.hr-badge-wartet { background: #8a6100; }
 
 /* Konto-Seite: Statusfarben in der Standliste */
-.hr-status-ok { color: #3f8f10; font-weight: 600; }
-.hr-status-wartet { color: #b8860b; font-weight: 600; }
+.hr-status-ok { color: var(--hr-green); font-weight: 600; }
+.hr-status-wartet { color: var(--hr-amber); font-weight: 600; }
 /* ── Orga-Sicht (orga.html) ────────────────────────────────────────────── */
 /* Mobil zuerst: Freigaben passieren zwischendurch, am Veranstaltungstag auf
    der Straße. Die Tabelle erbt den Blocksatz von .hr-table (siehe oben). */
@@ -267,8 +313,8 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 }
 .hr-zahl strong { display: block; font-size: 1.6rem; line-height: 1.1; }
 .hr-zahl span { font-size: 0.85rem; opacity: 0.8; }
-.hr-zahl-offen strong { color: #b8860b; }
-.hr-zahl-pruefen strong { color: #c0392b; }
+.hr-zahl-offen strong { color: var(--hr-amber); }
+.hr-zahl-pruefen strong { color: var(--hr-red); }
 
 .hr-orga-aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
 .hr-orga-aktionen button { width: auto; margin: 0; }
@@ -290,9 +336,9 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 /* Eine Adresse, die der Geocoder nur erraten hat — die Zeilen, die zuerst
    angesehen werden müssen. */
 .hr-row-pruefen { background: rgba(192, 57, 43, 0.07) !important; }
-.hr-pruefen-hint { color: #c0392b; font-size: 0.8rem; }
+.hr-pruefen-hint { color: var(--hr-red); font-size: 0.8rem; }
 
-.hr-hint { font-size: 0.85rem; opacity: 0.75; margin-top: 1rem; }
+.hr-hint { font-size: 0.9rem; color: var(--pico-muted-color); margin-top: 1rem; }
 
 @media (max-width: 700px) {
   /* Die Auswahl gehört neben die Adresse, nicht in eine eigene Blockzeile. */
@@ -346,12 +392,12 @@ a.hr-mini:hover, a.hr-mini:focus {
 
 /* Assistent und Einstellungen eines Flohmarkts */
 .hr-schritt[hidden] { display: none; }
-.hr-feldfehler { color: #b3261e; }
+.hr-feldfehler { color: var(--hr-red); }
 
 /* ── Formularteile ─────────────────────────────────────────────────────── */
 .hr-form h3 { margin: 1.5rem 0 0.5rem; }
 .hr-form .hr-hint { margin: 0 0 1rem; }
-.hr-pflicht { color: #b3261e; }
+.hr-pflicht { color: var(--hr-red); }
 .hr-feldhinweis { display: block; margin: -0.6rem 0 1.2rem; }
 .hr-form small.hr-feldfehler { display: block; margin: -0.6rem 0 1rem; }
 .hr-form .hr-schalter small.hr-feldfehler { margin: 0 0 0.6rem; }
@@ -372,8 +418,8 @@ a.hr-mini:hover, a.hr-mini:focus {
 #orgaSchalter { margin-bottom: 0.8rem; }
 .hr-table-wrap { overflow-x: auto; }
 button.hr-zahl { width: auto; margin: 0; cursor: pointer; }
-button.hr-zahl[aria-pressed="true"] { border-color: #3f8f10; box-shadow: 0 0 0 2px #3f8f10; }
-.hr-gefahr { color: #b3261e !important; border-color: #b3261e !important; }
+button.hr-zahl[aria-pressed="true"] { border-color: var(--hr-green); box-shadow: 0 0 0 2px var(--hr-green); }
+.hr-gefahr { color: var(--hr-red) !important; border-color: var(--hr-red) !important; }
 .hr-sammel { position: sticky; bottom: 0; z-index: 5; padding: 0.6rem 0; background: var(--pico-card-background-color, #fff); }
 .hr-sammel[hidden], .hr-nur-schmal, .hr-klappe { display: none; }
 .hr-sammel button { margin: 0; }

@@ -1,0 +1,113 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/impressum.html — NICHT hier ändern.
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
+<!DOCTYPE html>
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <script src="inc/heimatradar/theme.js"></script>
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="inc/vendor/pico/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/address.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <title data-i18n>Impressum</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü" data-i18n-attr="aria-label">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <!-- Nur für Mitglieder der Orga-Gruppe. Eingeblendet von boot.js, sobald
+         die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
+         Link kann also nicht serverseitig entschieden werden. -->
+    <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <!-- Nur für die Betreiber-Gruppe; das Ziel setzt boot.js. -->
+    <a href="#" class="isBetreiber" style="display:none" data-page="flohmaerkte" data-i18n>Flohmärkte</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n>Einloggen</a>
+    <!-- Beschriftung und Wirkung: theme.js. -->
+    <button type="button" id="themeToggle" class="hr-theme"></button>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <h2 data-i18n>Impressum</h2>
+  <p class="hr-hint hr-nur-fremd" data-i18n>Diesen Text gibt es nur auf Deutsch.</p>
+
+  <!-- Die Angaben stehen in den Einstellungen der Installation. Rechtstexte
+       bleiben deutsch, deshalb ohne data-i18n. -->
+  <p id="fehlt" class="hr-note" hidden>Die Angaben sind noch nicht eingetragen.</p>
+  <article id="angaben" hidden>
+    <h3>Anbieter dieser Website</h3>
+    <p><strong data-feld="name"></strong><br><span data-feld="address"></span></p>
+    <dl>
+      <div><dt>Vertreten durch</dt><dd data-feld="represented_by"></dd></div>
+      <div><dt>Register</dt><dd data-feld="register"></dd></div>
+      <div><dt>E-Mail</dt><dd><a data-feld="email"></a></dd></div>
+      <div><dt>Telefon</dt><dd data-feld="phone"></dd></div>
+      <div><dt>Verantwortlich für den Inhalt</dt><dd data-feld="responsible"></dd></div>
+    </dl>
+  </article>
+
+  <article id="veranstalter" hidden>
+    <h3>Veranstalter dieses Flohmarkts</h3>
+    <p data-konfig="kontakt_verantwortlich"></p>
+    <p>E-Mail: <a data-konfig="kontakt_mail"></a><br>Telefon: <span data-konfig="kontakt_telefon"></span></p>
+  </article>
+
+  <footer class="hr-footer">
+  <p class="hr-footerlinks"><a href="impressum.html" data-i18n>Impressum</a>
+    <a href="datenschutz.html" data-i18n>Datenschutz</a>
+    <a href="#" id="problemMelden" data-i18n>Problem melden</a></p>
+  <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  HR.ready.then(async ({ client }) => {
+    HR.fillConfig()
+    document.getElementById('veranstalter').hidden = !client.market
+    const angaben = await client.imprint()
+    document.getElementById(angaben ? 'angaben' : 'fehlt').hidden = false
+    HR.fillImprint(angaben)
+  })
+</script>
+
+</body>
+</html>

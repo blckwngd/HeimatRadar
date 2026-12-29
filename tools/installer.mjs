@@ -225,9 +225,8 @@ async function main() {
 
   // ── 4 Mailversand ────────────────────────────────────────────────────────
   header('Schritt 4/4 · E-Mail-Versand (SMTP)')
-  erklaere(`HeimatRadar verschickt drei Arten von Mails: die Benachrichtigung an die Organisation bei jedem neuen Stand,
-    die Bestätigung an die Teilnehmenden nach der Freigabe, und die Mail, mit der Teilnehmende ein Passwort für ihr
-    Konto vergeben. Dafür braucht der Server einen SMTP-Zugang — die gleichen Daten, die ein Mailprogramm zum Senden
+  erklaere(`HeimatRadar benachrichtigt die Organisation bei jedem neuen Stand und schickt den Teilnehmenden ihren persönlichen
+    Link, die Bestätigung nach der Freigabe und auf Wunsch einen Link zum Festlegen eines Passworts. Dafür braucht der Server einen SMTP-Zugang — die gleichen Daten, die ein Mailprogramm zum Senden
     benutzt (Server, Port, Benutzername, Passwort). Dein Mail-Anbieter nennt sie unter „SMTP“ oder „Postausgang“.
 
     Ohne SMTP werden Mails nur ins Protokoll geschrieben (heimatradar logs agent); die Freigabe-Links stehen dann
@@ -267,7 +266,7 @@ async function main() {
   // 1) Konfiguration und .env
   writeEnv(ENV_PATH, {
     HR_PB_URL: PB_URL, HR_SU_EMAIL: adminEmail, HR_SU_PASSWORD: suPasswort,
-    GOOGLE_MAPS_API_KEY: googleKey, BETREIBER_EMAIL: adminEmail, ADMIN_TOKEN: adminToken, PUBLIC_BASE_URL: publicUrl,
+    GOOGLE_MAPS_API_KEY: googleKey, BETREIBER_EMAIL: adminEmail, ADMIN_TOKEN: adminToken, PUBLIC_BASE_URL: publicUrl, MAP_PROXY: 'true',
     SMTP_HOST: smtp.host, SMTP_PORT: smtp.port, SMTP_SECURE: String(smtp.secure), SMTP_USER: smtp.user, SMTP_PASS: smtp.pass,
     SMTP_FROM: smtp.from || `HeimatRadar <${adminEmail}>`,
   }, env, { erzeugtVon: 'heimatradar setup (tools/installer.mjs)' })

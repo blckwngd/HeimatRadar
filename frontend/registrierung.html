@@ -111,7 +111,8 @@
       <!-- Sachstand September 2026: Geocoding über Google, Konto auf dem Server,
            Passwort-Mail, Selbstlöschung über die Konto-Seite. Juristische
            Prüfung liegt beim Verein. -->
-      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und ggf. auf Flyern und Plakaten veröffentlicht, damit Besucher:innen den Stand finden; für die Anzeige auf der Karte wird die Adresse einmalig an den Geocoding-Dienst von Google übermittelt. Name, E-Mail-Adresse, Telefonnummer und Kommentar werden nicht veröffentlicht. Für deinen Eintrag entsteht ein Konto auf unserem Server; mit E-Mail-Adresse erhältst du daraus eine Mail zur Vergabe eines Passworts. Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von 7 Tagen nach der Veranstaltung. Du kannst deine Stände und dein Konto jederzeit selbst löschen (Seite „Konto“) oder die Löschung bei uns beantragen. Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du jederzeit widerrufen kannst. Verantwortlich ist {verantwortlich}. Eine Weitergabe an Dritte zu anderen Zwecken findet nicht statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
+      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und ggf. auf Flyern und Plakaten veröffentlicht, damit Besucher:innen den Stand finden; für die Anzeige auf der Karte wird die Adresse einmalig an den Geocoding-Dienst von Google übermittelt. Name, E-Mail-Adresse, Telefonnummer und Kommentar werden nicht veröffentlicht. Für deinen Eintrag entsteht ein Konto auf unserem Server; an deine E-Mail-Adresse schicken wir einen persönlichen Link, mit dem du deinen Eintrag ändern oder löschen kannst. Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von 7 Tagen nach der Veranstaltung. Du kannst deine Stände und dein Konto jederzeit selbst löschen (Seite „Konto“) oder die Löschung bei uns beantragen. Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du jederzeit widerrufen kannst. Verantwortlich ist {verantwortlich}. Eine Weitergabe an Dritte zu anderen Zwecken findet nicht statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
+      <p><small><a href="datenschutz.html" target="_blank" data-i18n>Ausführliche Datenschutzerklärung</a></small></p>
       </details>
       <label>
         <input type="checkbox" name="erinnerung" id="inputErinnerung" role="switch">
@@ -400,10 +401,8 @@
     // Anmeldung ohne Login — alles über Standard-Ajna, ohne HeimatRadar-Route
     // auf dem Server: Konto anlegen (users.createRule ist offen) → damit
     // anmelden → Stand als Besitzer:in anlegen. Das Passwort kennt niemand;
-    // es ist der Schlüssel im Bearbeiten-Link, den registriert.html zeigt und
-    // die Bestätigungsmail verschickt. Sobald Ajnas Gastkonten (users.guest,
-    // Passwortvergabe per Mail) da sind, kommt der Übergang zum echten Konto
-    // hier dazu.
+    // es ist der Schlüssel im Bearbeiten-Link, den registriert.html zeigt. Einen
+    // eigenen Link schickt der Agent per Mail (ownStallsLink).
     async function saveAnonymous(f) {
       const pb = client.pb
       const key = zufall(24)
@@ -425,9 +424,8 @@
           if ((d.name && d.name.code === 'validation_not_unique') || (d.username && d.username.code === 'validation_not_unique')) continue
           if (d.email && d.email.code === 'validation_not_unique') {
             // Das Konto kann von einem anderen Ort stammen — anmelden genügt dann.
-            // Die Mail hilft, wenn noch nie ein Passwort vergeben wurde.
-            try { await pb.collection('users').requestPasswordReset(f.email) } catch (_) { /* nur ein Angebot */ }
-            return fail('Zu dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich damit an, um einen Stand einzutragen oder zu ändern. Wir haben dir eine Mail geschickt, mit der du ein neues Passwort festlegen kannst.')
+            await client.requestAccess(f.email).catch(err => console.warn('[zugang]', err))
+            return fail('Zu dieser E-Mail-Adresse gibt es schon ein Konto. Wir haben dir einen Link geschickt. Damit kannst du deine Stände ändern und weitere eintragen.')
           }
           if (e.status === 429) return fail('Zu viele Anmeldungen von diesem Anschluss. Bitte versuche es in einer Stunde noch einmal.')
           // Ajnas Gastkonten-Regeln (settings signup.*) antworten 403 mit Code.
@@ -452,11 +450,6 @@
         client.ajna.logout()
         throw e
       }
-      // Mit Adresse: Konten-Mail von PocketBase, mit der die Person ein eigenes
-      // Passwort vergibt — damit wird aus dem Gast ein echtes Konto. Antwortet
-      // 204 auch ohne Mailversand; registriert.html sagt deshalb „falls".
-      if (f.email) { try { await pb.collection('users').requestPasswordReset(f.email) } catch (_) { /* nur Vermutung, s. o. */ } }
-
       const u = new URL('registriert.html', window.location.href)
       u.searchParams.set('key', key)
       if (f.email) u.searchParams.set('email', f.email)

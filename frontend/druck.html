@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html lang="de" data-theme="light" data-theme-fixed>
 <head>
   <!--#include head-map-->
   <link rel="stylesheet" href="inc/heimatradar/print.css">
@@ -59,6 +59,7 @@
     initHeimatRadar(client, {
       mode: 'print',
       initialCoords: config.initial_coords,
+      mapProxy: config.map_proxy === true,
       initialZoom: config.initial_zoom,
       eventPlz: config.event_plz,
       eventCity: config.event_ort,

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <title data-i18n>Datenschutz</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n>Datenschutz</h2>
+  <p class="hr-hint hr-nur-fremd" data-i18n>Diesen Text gibt es nur auf Deutsch.</p>
+
+  <!-- Rechtstext, deshalb ohne data-i18n. Er beschreibt, was die Software tut;
+       wer sie ändert, zieht ihn nach. -->
+  <article>
+    <h3>Das Wichtigste</h3>
+    <ul>
+      <li>Wir verwenden keine Werbung, keine Statistikdienste und keine Cookies.</li>
+      <li>Schriften, Programme und Bilder kommen von unserem eigenen Server.</li>
+      <li>Auf der Karte stehen nur Adresse, Angebot und Anzahl der Stände. Name, E-Mail-Adresse, Telefonnummer und
+        Nachricht sieht nur die Organisation.</li>
+      <li>Nach dem Flohmarkt werden die Daten gelöscht.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h3>Wer verantwortlich ist</h3>
+    <p id="veranstalter" hidden>Für die Daten der Teilnehmenden: <span data-konfig="kontakt_verantwortlich"></span>,
+      E-Mail <a data-konfig="kontakt_mail"></a>.</p>
+    <p id="betreiber" hidden>Für die Website und den Server: <span data-feld="name"></span>, <span data-feld="address"></span>,
+      E-Mail <a data-feld="email"></a>.</p>
+  </article>
+
+  <article>
+    <h3>Wenn du die Website besuchst</h3>
+    <p>Dein Browser übermittelt technisch bedingt deine IP-Adresse, die aufgerufene Seite und Angaben zum Browser. Wir
+      brauchen das, um die Seite auszuliefern und Störungen und Angriffe zu erkennen. Technische Protokolle werden
+      spätestens nach 14 Tagen gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb, Art. 6 Abs. 1
+      lit. f DSGVO.</p>
+    <p>Auf deinem Gerät speichert die Seite nur, was sie zum Funktionieren braucht: deine Anmeldung, die Sprache und die
+      helle oder dunkle Ansicht.</p>
+    <p id="karteEigen" hidden>Die Kartenbilder stammen von OpenFreeMap. Unser Server holt sie dort ab und reicht sie weiter.
+      OpenFreeMap erfährt deine IP-Adresse nicht.</p>
+    <p id="karteDirekt" hidden>Die Kartenbilder lädt dein Browser direkt von OpenFreeMap (tiles.openfreemap.org). Der
+      Dienst erfährt dabei deine IP-Adresse und den angesehenen Kartenausschnitt.</p>
+    <p>Wenn du auf der Karte deinen Standort freigibst, bleibt er auf deinem Gerät. Der Link „In Maps öffnen“ führt zu
+      Google oder Apple. Erst wenn du darauf tippst, gelten deren Datenschutzregeln.</p>
+  </article>
+
+  <article>
+    <h3>Wenn du einen Stand anmeldest</h3>
+    <p>Wir speichern Adresse, Angebot und Anzahl der Stände, dazu deine E-Mail-Adresse und, wenn du sie angibst, Name,
+      Telefonnummer und Nachricht. Wir brauchen das, um den Flohmarkt durchzuführen und dich zu erreichen.</p>
+    <p>Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und eventuell auf Flyern und Plakaten
+      veröffentlicht. Damit sie auf der Karte erscheint, übermittelt unser Server sie einmal an den Dienst
+      „Geocoding“ von Google. Dein Name und deine Kontaktdaten gehen nicht an Google.</p>
+    <p>Für deinen Eintrag entsteht ein Konto auf unserem Server. Du bekommst einen persönlichen Link per Mail, mit dem du
+      deinen Eintrag ändern oder löschen kannst.</p>
+    <p>Rechtsgrundlage ist deine Einwilligung, Art. 6 Abs. 1 lit. a DSGVO. Du kannst sie jederzeit widerrufen.</p>
+  </article>
+
+  <article>
+    <h3>Wie lange wir Daten aufheben</h3>
+    <p>Stände und Kontaktdaten werden innerhalb von 7 Tagen nach dem Flohmarkt gelöscht. Möchtest du im nächsten Jahr
+      erinnert werden, heben wir danach nur deinen Namen und deine E-Mail-Adresse auf, höchstens 5 Jahre. Sicherungskopien
+      werden nach und nach überschrieben.</p>
+    <p>Deine Stände und dein Konto kannst du jederzeit selbst löschen, auf der Seite <a href="konto.html">Konto</a>.</p>
+  </article>
+
+  <article>
+    <h3>Deine Rechte</h3>
+    <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Übertragbarkeit deiner
+      Daten, und du kannst der Verarbeitung widersprechen. Eine Mail an die Adressen oben genügt. Du kannst dich auch bei
+      einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  HR.ready.then(async ({ client, config }) => {
+    const show = (id, yes) => { document.getElementById(id).hidden = !yes }
+    HR.fillConfig()
+    show('veranstalter', client.market)
+    show('karteEigen', config.map_proxy === true)
+    show('karteDirekt', config.map_proxy !== true)
+    const angaben = await client.imprint()
+    show('betreiber', angaben)
+    HR.fillImprint(angaben)
+  })
+</script>
+
+</body>
+</html>
