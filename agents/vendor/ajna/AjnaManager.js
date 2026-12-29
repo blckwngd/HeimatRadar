@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaManager.js @ f211733 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna client/core/AjnaManager.js @ 58f7c7a
 //
 import PocketBase from 'pocketbase'
 import { AjnaClient } from './AjnaClient.js'
@@ -144,6 +144,17 @@ export class AjnaManager {
   logout()                       { return this.defaultClient.logout() }
   isLoggedIn()                   { return this.defaultClient.isLoggedIn() }
   currentUser()                  { return this.defaultClient.currentUser() }
+  /**
+   * Is this record mine — on the server it came from? Accounts differ per
+   * server, so comparing against the default client's user would call every
+   * own presence on a second server somebody else's.
+   */
+  isOwn(rec) {
+    if (!rec) return false
+    const c = (rec._origin && this.clients.get(rec._origin)) || this.defaultClient
+    const uid = c?.currentUser?.()?.id || ''
+    return !!uid && String(rec.owner || '') === String(uid)
+  }
   /** 'none' | 'valid' | 'expired' — siehe AjnaClient.sessionState(). */
   sessionState()                 { return this.defaultClient?.sessionState() ?? 'none' }
   /** Der Datensatz auch nach Ablauf — nur um zu sagen, WER abgemeldet wurde. */
@@ -170,8 +181,15 @@ export class AjnaManager {
     // genau der gemeldete Fehler. Die Ansicht bleibt dann leer, das ist die
     // gewollte Folge; über die Server-Verwaltung ist sie mit einem Griff
     // rückgängig zu machen, und `isDisconnected` sagt der Oberfläche warum.
+    // Der Standard-Server darf die anderen nicht blockieren: in der Android-App
+    // ist der gesäte Standard-Eintrag der App-Ursprung selbst (kein Server) —
+    // sein connect() warf, die Schleife darunter lief nie, und der eigentliche
+    // Server stand nach jedem Neustart auf „nicht verbunden", bis man ihn von
+    // Hand verband (20.11.). Der Fehler wird gemeldet, nicht weitergereicht.
+    let defaultError = null
     if (!this.registry?.isDisconnected(this._defaultId)) {
-      await this.defaultClient.connect()
+      try { await this.defaultClient.connect() }
+      catch (err) { defaultError = err; console.warn(`[AjnaManager] connect default "${this.defaultClient?.label}" failed:`, err?.message || err) }
     }
     for (const c of this.clients.values()) {
       if (c.id === this._defaultId) continue
@@ -184,6 +202,8 @@ export class AjnaManager {
         console.warn(`[AjnaManager] connect "${c.label}" failed:`, err?.message || err)
       )
     }
+    // Nur wenn es außer dem Standard-Server keinen gibt, ist sein Fehler der Fehler des Aufrufs.
+    if (defaultError && this.clients.size <= 1) throw defaultError
   }
 
   async disconnect() {
@@ -395,20 +415,74 @@ export class AjnaManager {
   //  Objects — Write
   // ===================================================================
 
-  /** createObject ohne explizite Server-Wahl → Default-Client. */
+  /**
+   * Where a write without a server choice goes: the default server — unless
+   * the user disconnected it. Objects created there are invisible to them (no
+   * live data from a disconnected server), which is how "Tag 7" ended up on
+   * the wrong server (09.12.2026). Then the single connected, logged-in server
+   * stands in; with none or several the caller gets a clear error instead of
+   * a silent misplacement.
+   */
+  _writeTarget(serverId) {
+    if (serverId) {
+      const c = this.clients.get(serverId)
+      if (!c) throw new Error(`AjnaManager: unknown server "${serverId}"`)
+      return c
+    }
+    const off = (c) => !!this.registry?.byId?.(c.id)?.disconnected
+    const d = this.defaultClient
+    if (d && !off(d)) return d
+    const alive = Array.from(this.clients.values()).filter(c => !off(c) && c.isLoggedIn() && c._realtimeReady)
+    if (alive.length === 1) return alive[0]
+    throw new Error(alive.length
+      ? 'Standard-Server ist getrennt – in der Serverliste einen anderen Standard setzen'
+      : 'Kein verbundener Server – Standard-Server verbinden oder wechseln')
+  }
+
+  /** createObject ohne explizite Server-Wahl → Default-Client (siehe _writeTarget). */
   async createObject(data, { serverId } = {}) {
-    const c = serverId ? this.clients.get(serverId) : this.defaultClient
-    if (!c) throw new Error(`AjnaManager: unknown server "${serverId}"`)
-    return c.createObject(data)
+    return this._writeTarget(serverId).createObject(data)
   }
 
   async updateObject(compositeId, data) {
     return this._clientFor(compositeId).updateObject(compositeId, data)
   }
 
-  async deleteObject(compositeId) {
-    return this._clientFor(compositeId).deleteObject(compositeId)
+  async deleteObject(compositeId, opts = {}) {
+    return this._clientFor(compositeId).deleteObject(compositeId, opts)
   }
+
+  /** Kinder eines Sammelobjekts nachladen (containers.js, „erst beim Aufklappen laden"). */
+  async loadChildren(compositeId) {
+    return this._clientFor(compositeId).loadChildren(compositeId)
+  }
+
+  /** Einen Baum in einem Aufruf anlegen — siehe AjnaClient.createTree. */
+  async createTree(objects, { serverId } = {}) {
+    const c = this._writeTarget(serverId)
+    return c.createTree(objects)
+  }
+
+  // ── Sammelobjekte — siehe AjnaClient; beide IDs müssen auf einem Server liegen ──
+  async setContainer(compositeId, container = {}) {
+    return this._clientFor(compositeId).setContainer(compositeId, container)
+  }
+  async placeInto(compositeId, containerId, opts = {}) {
+    const c = this._clientFor(compositeId)
+    if (this._clientFor(containerId) !== c) throw new Error('AjnaManager: placeInto — beide Objekte müssen auf demselben Server liegen')
+    return c.placeInto(compositeId, containerId, opts)
+  }
+  async takeOut(compositeId) { return this._clientFor(compositeId).takeOut(compositeId) }
+  async setLocal(compositeId, local) { return this._clientFor(compositeId).setLocal(compositeId, local) }
+  parentOf(compositeId) { return this._clientFor(compositeId).parentOf(compositeId) }
+  childrenOf(compositeId) { return this._clientFor(compositeId).childrenOf(compositeId) }
+  descendantsOf(compositeId) { return this._clientFor(compositeId).descendantsOf(compositeId) }
+
+  // Verankerung (Marker-Tags) — s. AjnaClient
+  anchorOf(compositeId) { return this._clientFor(compositeId).anchorOf(compositeId) }
+  async addAnchorTag(compositeId, tag) { return this._clientFor(compositeId).addAnchorTag(compositeId, tag) }
+  async removeAnchorTag(compositeId, index) { return this._clientFor(compositeId).removeAnchorTag(compositeId, index) }
+  async setAnchorMode(compositeId, mode) { return this._clientFor(compositeId).setAnchorMode(compositeId, mode) }
 
   async setAnimation(compositeId, state) {
     return this._clientFor(compositeId).setAnimation(compositeId, state)
@@ -471,18 +545,22 @@ export class AjnaManager {
     return this._clientFor(compositeId).interact(compositeId, action, payload)
   }
 
-  async onInteract(compositeId, callback) {
-    return this._clientFor(compositeId).onInteract(compositeId, callback)
+  /** Für Agents: volle Ereignisse (mit Absender und Nutzlast) am eigenen Objekt. */
+  async onInteract(compositeId, callback, opts) {
+    return this._clientFor(compositeId).onInteract(compositeId, callback, opts)
   }
 
   /**
-   * Subscribed auf `interact:*`-Events für ein einzelnes Objekt.
-   * Wird vom AR/Map-Client genutzt, um pro Welt-Objekt einen Listener
-   * für Broker-Events zu halten. Gibt den Unsubscribe-Callback zurück
-   * (genauer: einen Promise<unsubscribe>).
+   * Für Viewer: ein Abo je Weltobjekt, NUR das öffentliche Thema.
+   *
+   * Der AR-/Karten-Client hält für jedes sichtbare Objekt einen Listener und
+   * braucht daraus nur `action` (Reaktion zeigen) und `source` im eigenen
+   * Echo (nicht doppelt zeigen). Das Betreiber-Thema wäre für fremde Objekte
+   * ohnehin gefiltert — aber jedes kostete dem Wächter eine Abfrage, bei
+   * hunderten Objekten je Anmeldung.
    */
   async subscribeInteract(compositeId, callback) {
-    return this._clientFor(compositeId).onInteract(compositeId, callback)
+    return this._clientFor(compositeId).onInteract(compositeId, callback, { owner: false })
   }
 
   /**
@@ -934,6 +1012,16 @@ export class AjnaManager {
 
   async listIncomingInvitations() { return this.defaultClient.listIncomingInvitations() }
   async listOutgoingInvitations() { return this.defaultClient.listOutgoingInvitations() }
+
+  // ── Freunde — Standard-Server. Eine Freundschaft ist eine Beziehung
+  //    zwischen zwei Konten EINES Servers; mehrere Server kommen, wenn
+  //    jemand sie braucht (dann je Server eine Liste, wie bei den Gruppen).
+  async resolveUser(q)                   { return this.defaultClient.resolveUser(q) }
+  async listFriendships()                { return this.defaultClient.listFriendships() }
+  async inviteFriend(userId)             { return this.defaultClient.inviteFriend(userId) }
+  async respondFriendship(id, status)    { return this.defaultClient.respondFriendship(id, status) }
+  async removeFriendship(id)             { return this.defaultClient.removeFriendship(id) }
+  async onFriendshipsChanged(callback)   { return this.defaultClient.onFriendshipsChanged(callback) }
 
   // ===================================================================
   //  Öffentliche Einstellungen — Default-Client (oder ein bestimmter Server)

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/main.pb.js @ f211733 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna pocketbase/pb_hooks/main.pb.js @ 58f7c7a
 //
 /// <reference path="../pb_data/types.d.ts" />
 
@@ -89,43 +89,19 @@ function pruefeQuellenanspruch(e) {
       // Auf CREATE setzt der Owner-Hook oben bereits `owner`; als Netz der
       // Aufrufer, falls die Reihenfolge einmal wechselt.
       const owner = e.record.get("owner") || (e.auth ? e.auth.id : "")
-      // WER HAELT DEN NAMEN? Der AELTESTE Eintrag, nicht der erstbeste.
+      // WER HAELT DEN NAMEN? Der AELTESTE Eintrag, nicht der erstbeste — und
+      // seine Delegierten. Die Regel steht in sources.js, weil der Realtime-
+      // Wächter (`agent:<source>`) dieselbe Frage stellt; zwei Stellen, die
+      // dieselbe Frage verschieden beantworten, sind schlimmer als eine
+      // falsche Antwort.
       //
-      // `agent_manifests` ist eindeutig ueber (source, owner) — NICHT ueber
-      // source allein. Ein zweites Konto darf denselben Namen also anlegen, und
-      // sein Upsert meldet Erfolg. Ohne Sortierung entschied hier die Laune der
-      // Abfrage, welcher der beiden Ansprueche gilt; der Client sortiert nach
-      // `created` (AgentFilters.js) und kaeme dann zu einem anderen Ergebnis
-      // als der Server. Zwei Stellen, die dieselbe Frage verschieden
-      // beantworten, sind schlimmer als eine falsche Antwort.
-      let inhaber = null
-      let delegates = []
-      try {
-        const treffer = $app.findRecordsByFilter(
-          "agent_manifests", "source = {:s}", "created", 50, 0, { s: src })
-        const m = treffer && treffer.length ? treffer[0] : null
-        if (m) {
-          inhaber = m.get("owner")
-          // JSON-Felder kommen im JSVM als Objekt, als STRING oder als
-          // BYTE-ARRAY an. `jsonArray` deckt alle drei ab — selbst geparst
-          // hatte ich den dritten Fall vergessen, und die Delegation blieb
-          // wirkungslos, obwohl die Liste richtig gefuellt war.
-          const { jsonArray } = require(`${__hooks}/utf8.js`)
-          delegates = jsonArray(m.get("delegates"))
-        }
-      } catch (err) { inhaber = null }   // 404 = niemand hat den Namen
-
-      // DELEGATION GILT AUCH HIER, NICHT NUR IN DER ANZEIGE.
-      //
-      // Der Client liess ein delegiertes Konto bereits als echt durchgehen und
-      // riet in seiner Warnung ausdruecklich dazu ("trage <id> bei delegates
-      // ein") — der Server wies dessen Objekte aber weiter ab. Die Funktion war
-      // damit auf halbem Weg stehengeblieben: sichtbar versprochen, nie
-      // durchgesetzt. Eintragen kann sie nur der Namensinhaber selbst
-      // (updateRule), die Vertrauenskette bleibt also beim Inhaber.
-      if (inhaber && inhaber !== owner && delegates.indexOf(owner) >= 0) { e.next(); return }
-
-      if (inhaber && inhaber !== owner) {
+      // DELEGATION GILT AUCH HIER, NICHT NUR IN DER ANZEIGE: Der Client liess
+      // ein delegiertes Konto bereits als echt durchgehen und riet in seiner
+      // Warnung ausdruecklich dazu ("trage <id> bei delegates ein") — der
+      // Server wies dessen Objekte aber weiter ab. Eintragen kann sie nur der
+      // Namensinhaber selbst (updateRule), die Vertrauenskette bleibt bei ihm.
+      const { mayActForSource } = require(`${__hooks}/sources.js`)
+      if (!mayActForSource(src, owner)) {
         throw new ForbiddenError(
           `Die Quelle "${src}" gehört einem anderen Konto. `
           + `Registriere einen eigenen Namen über das Agent-Manifest.`)
@@ -183,6 +159,20 @@ function stampeAnwesenheit(e) {
     if (!istSuper) e.record.set("owner", uid)
 
     const besitzer = e.record.get("owner") || uid
+
+    // GENAU EINE Anwesenheit je Konto. Die App kann ihre Anwesenheit beim
+    // Beenden nicht aufräumen (der Prozess ist einfach weg), und der Client
+    // kennt beim Start nur, was er schon geladen hat — jeder Neustart legte
+    // deshalb eine weitere an. Hier ist die Stelle, die alle sieht: Beim
+    // Anlegen gehen die bisherigen des Kontos auf diesem Server weg.
+    if (e.record.isNew()) {
+      const alte = $app.findRecordsByFilter("objects",
+        "type = 'player' && owner = {:o}", "", 50, 0, { o: besitzer })
+      for (let i = 0; i < alte.length; i++) {
+        try { $app.delete(alte[i]) } catch (err) { /* dann bleibt sie eben */ }
+      }
+    }
+
     let anzeige = ""
     try {
       const u = $app.findRecordById("users", besitzer)
@@ -203,6 +193,357 @@ function stampeAnwesenheit(e) {
 }
 onRecordCreateRequest(stampeAnwesenheit, "objects")
 onRecordUpdateRequest(stampeAnwesenheit, "objects")
+
+
+// ---------------------------------------------------------------------
+// `move` erlaubt nur die Lage — Arbeitspaket 2a (22.10.2026).
+//
+// Bis hierher war `move` ein Wort ohne Wirkung: Es stand im Vokabular,
+// liess sich in jeder ACE setzen, und wer NUR `move` hatte, konnte gar
+// nichts, weil `objects.updateRule` `edit` verlangte. Seit 1792900000 lässt
+// die Regel `move` durch — und dieser Hook zieht die Grenze, die eine Regel
+// nicht ziehen kann: Position und Drehung ja, jedes andere Feld nein.
+//
+// Wozu die Trennung: Ein Schwert ablegen und mitnehmen — ja; ihm höhere
+// Trefferpunkte geben — nein. Wegweiser gerade ziehen (DESHALB auch die
+// Drehung), Marker einer Geokodierung korrigieren, Möbel im Raumplan
+// schieben: alles Fälle, in denen jemand bewegen, aber nicht umschreiben
+// darf.
+//
+// Besitzer und `edit`-Inhaber gehen unverändert durch; der Hook greift nur,
+// wenn `move` das EINZIGE Schreibrecht ist. Verglichen wird gegen den
+// gespeicherten Stand, Feld für Feld; JSON-Felder über `jsonText`, weil
+// sie im JSVM als Objekt, Zeichenkette oder Byte-Array ankommen.
+// ---------------------------------------------------------------------
+function moveNurPosition(e) {
+  try {
+    const user = e.auth || null
+    if (!user) { e.next(); return }
+    if (String(e.record.get("owner")) === String(user.id)) { e.next(); return }
+    const istSuper = !!(user.collection && user.collection().name === "_superusers")
+    if (istSuper) { e.next(); return }
+
+    const { resolveEffective } = require(`${__hooks}/permissions.js`)
+    const rights = (resolveEffective(user, e.record).rights || [])
+    if (rights.indexOf("edit") !== -1 || rights.indexOf("owner") !== -1) { e.next(); return }
+    if (rights.indexOf("move") === -1) { e.next(); return }   // die Regel lehnt ohnehin ab
+
+    // `local` und `heading` sind die Lage eines Kindes im Sammelobjekt —
+    // Bewegen heisst dort, den Versatz zu ändern. `parent` gehört NICHT dazu.
+    const ERLAUBT = ["lat", "lon", "altitude", "rotation", "local", "heading"]
+    const EGAL = ["id", "created", "updated"]
+    const { jsonText } = require(`${__hooks}/utf8.js`)
+    const alt = $app.findRecordById("objects", e.record.id)
+    const wert = (rec, name) => {
+      const v = rec.get(name)
+      if (v === null || v === undefined) return ""
+      if (typeof v === "object") { try { return JSON.stringify(JSON.parse(jsonText(v) || "null")) } catch (err) { return String(v) } }
+      return String(v)
+    }
+    const felder = e.record.collection().fields
+    const geaendert = []
+    for (let i = 0; i < felder.length; i++) {
+      const f = felder[i]
+      const name = typeof f.getName === "function" ? f.getName() : f.name
+      if (!name || ERLAUBT.indexOf(name) !== -1 || EGAL.indexOf(name) !== -1) continue
+      if (wert(e.record, name) !== wert(alt, name)) geaendert.push(name)
+    }
+    if (geaendert.length) {
+      throw new ForbiddenError(`move erlaubt nur ${ERLAUBT.join("/")} — geändert: ${geaendert.join(", ")}`)
+    }
+  } catch (err) {
+    if (err instanceof ForbiddenError) throw err
+    console.log("[objects.move] " + (err && err.message ? err.message : err))
+  }
+  e.next()
+}
+onRecordUpdateRequest(moveNurPosition, "objects")
+
+
+// =====================================================================
+// Sammelobjekte — ein Objekt enthält andere (docs/sammelobjekte.md).
+//
+// Die Logik steht in hierarchy.js; hier hängen nur die vier Stellen, an
+// denen sie greift:
+//   • vor dem Schreiben: Eltern prüfen (Container? Zyklus? Tiefe? Recht?)
+//     und die Weltlage eines relativen Kindes ausrechnen,
+//   • nach dem Schreiben: hat sich `parent` oder `acl_break` geändert,
+//     den Rechte-Cache des Teilbaums neu aufbauen,
+//   • nach JEDEM Speichern (auch intern): relative Kinder nachziehen,
+//   • beim Löschen: Kinder nicht stillschweigend mitreissen.
+// =====================================================================
+
+function hierarchieBeimSchreiben(e) {
+  let vorher = null, alt = null, altBreak = false
+  try {
+    const H = require(`${__hooks}/hierarchy.js`)
+    const neu = !e.record.id || !(alt = H.findObject(e.record.id))
+    if (!neu) { vorher = alt.get("parent") || ""; altBreak = !!alt.get("acl_break") }
+    const info = e.requestInfo()
+    const fehler = H.validateHierarchy(e.record, { old: neu ? null : alt, body: info.body || {}, user: e.auth || null })
+    if (fehler) return e.json(fehler.status, { error: fehler.error, code: fehler.code })
+  } catch (err) {
+    console.log("[objects.hierarchy] " + (err && err.message ? err.message : err))
+  }
+  e.next()
+  // Gespeichert. Eine neue Kette bedeutet neue geerbte Rechte — für das
+  // Objekt und alles darunter.
+  try {
+    const nachher = e.record.get("parent") || ""
+    if (alt && (nachher !== vorher || !!e.record.get("acl_break") !== altBreak)) {
+      const { recomputeForObject } = require(`${__hooks}/permissions.js`)
+      recomputeForObject(e.record.id)
+    }
+  } catch (err) {
+    console.log("[objects.hierarchy.after] " + (err && err.message ? err.message : err))
+  }
+}
+onRecordCreateRequest(hierarchieBeimSchreiben, "objects")
+onRecordUpdateRequest(hierarchieBeimSchreiben, "objects")
+
+// Nach jedem Speichern, auch durch Agenten-Endpunkte und Hooks: Hat sich
+// das Objekt bewegt oder gedreht, folgen seine relativen Kinder. Deren
+// Speichern löst denselben Hook aus — so läuft es den Baum hinunter.
+onRecordAfterUpdateSuccess((e) => {
+  try {
+    const H = require(`${__hooks}/hierarchy.js`)
+    H.propagatePosition(e.record)
+  } catch (err) {
+    console.log("[objects.propagate] " + (err && err.message ? err.message : err))
+  }
+  e.next()
+}, "objects")
+
+// Löschen mit Inhalt: ausdrücklich sagen, was mit den Kindern geschieht.
+//   ?children=delete  alle Nachfahren mit — nur, wenn man jeden löschen darf
+//   ?children=detach  Kinder rutschen eine Ebene hoch (behalten ihre Lage)
+// Ohne Angabe: 409 has_children.
+onRecordDeleteRequest((e) => {
+  try {
+    const H = require(`${__hooks}/hierarchy.js`)
+    const rec = e.record
+    const kinder = H.childrenOf(rec.id)
+    if (!kinder.length) { e.next(); return }
+    // Im Lösch-Ereignis gibt es kein e.request — die Abfrage steht in requestInfo().
+    const info = e.requestInfo()
+    const modus = String((info.query && info.query.children) || "")
+    if (modus !== "delete" && modus !== "detach") {
+      return e.json(409, { error: "the object contains others — say ?children=delete or ?children=detach", code: "has_children", children: kinder.length })
+    }
+    const user = e.auth || null
+    if (modus === "delete") {
+      const alle = H.descendants(rec.id)
+      const verboten = alle.filter(d => !H.hasRight(user, d, "owner") && !(user && String(d.get("owner")) === String(user.id)))
+      if (verboten.length) {
+        return e.json(403, { error: "not allowed to delete every contained object", code: "children_not_owned", children: verboten.map(d => d.id) })
+      }
+      for (let i = alle.length - 1; i >= 0; i--) $app.delete(alle[i])
+    } else {
+      // Zum Grosseltern — dort war das Kind schon, es bekommt nichts Neues.
+      const oben = rec.get("parent") || ""
+      const obenRec = oben ? H.findObject(oben) : null
+      const { recomputeForObject } = require(`${__hooks}/permissions.js`)
+      for (const k of kinder) {
+        let local = null
+        try { local = H.readLocal(k) } catch (err) { local = null }
+        k.set("parent", oben)
+        if (local && !local.from) k.set("local", obenRec ? H.worldToLocal(H.worldOf(obenRec), H.worldOf(k)) : null)
+        $app.save(k)
+        try { recomputeForObject(k.id) } catch (err) { /* der Cache holt es beim nächsten Anlass nach */ }
+      }
+    }
+  } catch (err) {
+    // Ein Schutz, der kaputtgeht, lässt NICHT durch — sonst blieben Waisen.
+    console.log("[objects.delete.children] " + (err && err.message ? err.message : err))
+    return e.json(500, { error: "" + (err && err.message ? err.message : err), code: "children_check_failed" })
+  }
+  e.next()
+}, "objects")
+
+// ---------------------------------------------------------------------
+// POST /api/objects/tree — einen ganzen Baum in einem Aufruf anlegen.
+//
+// Für Agenten, die aus NetBox, PRTG oder einem UWB-Netz hunderte Objekte
+// mitbringen: Ein Rack mit vierzig Servern ist EIN Aufruf, nicht vierzig
+// plus vierzig Umhängungen. Jeder Knoten ist ein gewöhnliches Objekt
+// (dieselben Felder wie beim Anlegen), dazu `children: [...]`. Wurzeln
+// dürfen `parent` tragen. Der Aufrufer wird Besitzer aller Objekte.
+//
+// Erst wird alles geprüft (Form, Tiefe, Recht auf den Ziel-Container),
+// dann angelegt — ein Fehler in Knoten 300 soll nicht 299 Waisen lassen.
+// Keine Transaktion: Scheitert ein Speichern mittendrin, meldet die
+// Antwort die bis dahin angelegten IDs, damit der Agent aufräumen kann.
+// ---------------------------------------------------------------------
+routerAdd("POST", "/api/objects/tree", (e) => {
+  const angelegt = []
+  try {
+    const H = require(`${__hooks}/hierarchy.js`)
+    const { mayActForSource } = require(`${__hooks}/sources.js`)
+    const info = e.requestInfo()
+    const user = info.auth
+    if (!user) return e.json(401, { error: "authentication required" })
+    const body = info.body || {}
+    const wurzeln = Array.isArray(body.objects) ? body.objects : (body.object ? [body.object] : null)
+    if (!wurzeln || !wurzeln.length) return e.json(400, { error: "objects: [...] missing", code: "bad_body" })
+
+    const FELDER = ["name", "type", "model_url", "lat", "lon", "altitude", "rotation", "scale", "state",
+      "animation_state", "actions", "description", "heading", "local", "container", "acl_break"]
+
+    // Durchgang 1: zählen, Form und Tiefe prüfen.
+    let anzahl = 0
+    const pruefe = (knoten, pfad, tiefe) => {
+      if (!knoten || typeof knoten !== "object") throw { status: 400, error: `${pfad}: not an object`, code: "bad_node" }
+      if (++anzahl > H.MAX_TREE_NODES) throw { status: 400, error: `more than ${H.MAX_TREE_NODES} objects`, code: "too_many" }
+      if (String(knoten.type || "").toLowerCase() === "player") throw { status: 400, error: `${pfad}: a presence cannot be created here`, code: "bad_type" }
+      if (knoten.parent && tiefe > 0) throw { status: 400, error: `${pfad}: only roots may carry parent`, code: "bad_parent" }
+      try { H.parseLocal(knoten.local); H.parseContainer(knoten.container) }
+      catch (err) { throw { status: 400, error: `${pfad}: ${err.message}`, code: "bad_shape" } }
+      const kinder = Array.isArray(knoten.children) ? knoten.children : []
+      if (kinder.length && H.parseContainer(knoten.container) === null) {
+        throw { status: 400, error: `${pfad}: has children but no container section`, code: "not_a_container" }
+      }
+      const quelle = knoten.state && typeof knoten.state === "object" ? knoten.state.source : null
+      if (quelle && !mayActForSource(String(quelle), user.id)) {
+        throw { status: 403, error: `${pfad}: source "${quelle}" belongs to another account`, code: "source_forbidden" }
+      }
+      let hoehe = 0
+      kinder.forEach((k, i) => { hoehe = Math.max(hoehe, 1 + pruefe(k, `${pfad}.children[${i}]`, tiefe + 1)) })
+      return hoehe
+    }
+    wurzeln.forEach((w, i) => {
+      const hoehe = pruefe(w, `objects[${i}]`, 0)
+      const oben = w.parent ? H.ancestorIds(String(w.parent)) : []
+      if (w.parent) {
+        const p = H.findObject(String(w.parent))
+        if (!p) throw { status: 400, error: `objects[${i}]: parent not found`, code: "parent_not_found" }
+        if (!H.isContainer(p)) throw { status: 400, error: `objects[${i}]: parent is not a container`, code: "not_a_container" }
+        if (!H.hasRight(user, p, "edit")) throw { status: 403, error: `objects[${i}]: no edit right on the container`, code: "parent_forbidden" }
+      }
+      if (!H.depthAllowed(oben.length, hoehe)) throw { status: 400, error: `objects[${i}]: at most ${H.MAX_DEPTH} levels`, code: "too_deep" }
+    })
+
+    // Durchgang 2: anlegen, Eltern vor Kindern.
+    const col = $app.findCollectionByNameOrId("objects")
+    const lege = (knoten, parentId) => {
+      const rec = new Record(col)
+      for (const f of FELDER) if (knoten[f] !== undefined) rec.set(f, knoten[f])
+      rec.set("owner", user.id)
+      if (parentId) rec.set("parent", parentId)
+      const fehler = H.validateHierarchy(rec, { old: null, body: knoten, user: null })
+      if (fehler) throw { status: fehler.status, error: fehler.error, code: fehler.code }
+      $app.save(rec)
+      angelegt.push(rec.id)
+      const kinder = Array.isArray(knoten.children) ? knoten.children : []
+      return { id: rec.id, children: kinder.map(k => lege(k, rec.id)) }
+    }
+    const ergebnis = wurzeln.map(w => lege(w, w.parent ? String(w.parent) : ""))
+    return e.json(200, { ok: true, count: angelegt.length, objects: ergebnis })
+  } catch (err) {
+    if (err && err.status) return e.json(err.status, { error: err.error, code: err.code, created: angelegt })
+    console.log("[objects.tree] " + (err && err.message ? err.message : err))
+    return e.json(500, { error: "" + (err && err.message ? err.message : err), created: angelegt })
+  }
+})
+
+
+// =====================================================================
+// Freundesliste — `friendships` (1793000000_friendships.js, Paket 0c).
+//
+// Die Regeln sagen, WER schreiben darf; die Hooks sagen, WAS dabei gilt.
+// Antworten mit e.json({error, code}) statt throw: PocketBase formt die
+// `data` eines geworfenen ApiError in Validierungsfehler um ("Invalid
+// value"), ein Code käme nie an. Gemessen beim ersten Lauf der Suite.
+//   • nicht sich selbst einladen
+//   • Anzeigenamen stempeln (ein Konto liest fremde Nutzer nicht)
+//   • die Gegenrichtung ist keine zweite Zeile: Lädt B den A ein, während
+//     A→B offen ist, wird A→B ANGENOMMEN und B erfährt es (409,
+//     code reverse_accepted). Besteht A→B schon, ist es already_friends.
+//   • beim Ändern nur `status`, nur von invited nach accepted/declined
+//
+// Dazu GET /api/users/resolve?q=<handle oder E-Mail>: Ein Konto finden,
+// ohne fremde Nutzer lesen zu dürfen. Antwortet nur bei GENAUER
+// Übereinstimmung mit id und Anzeigename — keine Suche, kein Blättern.
+// =====================================================================
+function pruefeFreundschaftAnlegen(e) {
+  // require() IM Callback — Hook-Callbacks teilen keinen Modul-Scope.
+  const { anzeigenameVon } = require(`${__hooks}/freunde.js`)
+  const user = e.auth
+  if (!user) throw new ForbiddenError("auth required")
+  const von = String(e.record.get("from") || "")
+  const an = String(e.record.get("to") || "")
+  if (!an || von === an) return e.json(400, { error: "you cannot befriend yourself", code: "self" })
+
+  let ziel
+  try { ziel = $app.findRecordById("users", an) }
+  catch (err) { return e.json(400, { error: "no such account", code: "unknown_user" }) }
+
+  // Gegenrichtung?
+  let gegen = null
+  try { gegen = $app.findFirstRecordByFilter("friendships", "from = {:a} && to = {:b}", { a: an, b: von }) }
+  catch (err) { gegen = null }
+  if (gegen) {
+    const st = String(gegen.get("status") || "")
+    if (st === "accepted") return e.json(409, { error: "you are friends already", code: "already_friends", id: gegen.id })
+    if (st === "invited") {
+      // Beide wollen dasselbe — das IST die Annahme.
+      gegen.set("status", "accepted")
+      $app.save(gegen)
+      return e.json(409, { error: "the other side had invited you — accepted", code: "reverse_accepted", id: gegen.id })
+    }
+    // declined: die Gegenseite hat einmal abgelehnt; eine neue Einladung in
+    // diese Richtung ist erlaubt (die abgelehnte Zeile weicht).
+    try { $app.delete(gegen) } catch (err) { /* dann bleibt sie eben */ }
+  }
+
+  e.record.set("status", "invited")
+  e.record.set("from_name", anzeigenameVon(user))
+  e.record.set("to_name", anzeigenameVon(ziel))
+  e.next()
+}
+onRecordCreateRequest(pruefeFreundschaftAnlegen, "friendships")
+
+function pruefeFreundschaftAendern(e) {
+  const user = e.auth
+  if (!user) throw new ForbiddenError("auth required")
+  let alt
+  try { alt = $app.findRecordById("friendships", e.record.id) }
+  catch (err) { return e.json(404, { error: "friendship not found" }) }
+  for (const f of ["from", "to", "from_name", "to_name"]) {
+    if (String(e.record.get(f) || "") !== String(alt.get(f) || "")) {
+      return e.json(403, { error: "only the status may change", code: "status_only", field: f })
+    }
+  }
+  const vorher = String(alt.get("status") || ""), nachher = String(e.record.get("status") || "")
+  if (vorher !== nachher) {
+    if (vorher !== "invited") return e.json(403, { error: "this invitation was answered already", code: "not_pending" })
+    if (nachher !== "accepted" && nachher !== "declined") return e.json(400, { error: "status must be accepted or declined", code: "bad_status" })
+  }
+  e.next()
+}
+onRecordUpdateRequest(pruefeFreundschaftAendern, "friendships")
+
+routerAdd("GET", "/api/users/resolve", (e) => {
+  try {
+    const { anzeigenameVon } = require(`${__hooks}/freunde.js`)
+    const info = e.requestInfo()
+    const user = info.auth
+    if (!user) return e.json(401, { error: "auth required" })
+    const q = String((info.query && info.query.q) || e.request.url.query().get("q") || "").trim()
+    if (!q || q.length > 200) return e.json(400, { error: "field 'q' (handle or email) is required" })
+    let treffer = null
+    try {
+      treffer = q.indexOf("@") !== -1
+        ? $app.findFirstRecordByFilter("users", "email = {:q}", { q: q.toLowerCase() })
+        : $app.findFirstRecordByFilter("users", "username != '' && username = {:q}", { q: q })
+    } catch (err) { treffer = null }
+    if (!treffer) return e.json(404, { error: "no account with this handle or email", code: "unknown_user" })
+    if (treffer.id === user.id) return e.json(400, { error: "that is you", code: "self" })
+    return e.json(200, { id: treffer.id, name: anzeigenameVon(treffer) || null })
+  } catch (err) {
+    console.log("[users.resolve] " + (err && err.message ? err.message : err))
+    return e.json(500, { error: "internal error" })
+  }
+})
 
 
 // ---------------------------------------------------------------------
@@ -413,10 +754,10 @@ onRecordUpdateRequest(stampeManifestIdentitaet, "agent_manifests")
 onRecordAfterCreateSuccess((e) => {
   try {
     const owner = e.record.get("owner")
-    if (owner) {
+    if (owner || e.record.get("parent")) {
       const { applyOwnerDefaults, recomputeForObject } = require(`${__hooks}/permissions.js`)
-      applyOwnerDefaults(owner, e.record.id)
-      recomputeForObject(e.record.id)
+      if (owner) applyOwnerDefaults(owner, e.record.id)
+      recomputeForObject(e.record.id)   // auch geerbte Rechte eines Kindes
     }
   } catch (err) {
     console.log("[objects.afterCreate] error: " + (err && err.message ? err.message : err))
@@ -526,8 +867,25 @@ onRecordAfterDeleteSuccess((e) => {
 // Workflow:
 //   1) Objekt laden (404 wenn unbekannt)
 //   2) Permission-Check via resolveEffective + canInteract (403 wenn nicht erlaubt)
-//   3) Broker-Broadcast an alle Subscriber von "interact:<objectId>"
+//   3) Broker-Broadcast — EIN Ereignis, ZWEI Themen:
+//        interact:<objectId>:owner  → { action, source, ts, payload }
+//        interact:<objectId>        → { action, ts }  (+ source nur an den
+//                                      Auslöser selbst, s. u.)
 //      → KEIN DB-Write für den Trigger selbst
+//
+// WARUM ZWEI THEMEN (22.10.2026, Arbeitspaket 0): Das öffentliche Thema
+// erreicht jeden, der das Objekt sieht — Umstehende sollen die Reaktion
+// sehen, dafür ist es da. Aber es trug auch, WER es war und WAS er
+// mitschickte: „Rufen" enthält die Position des Rufenden (`payload.at`).
+// Wer ein beliebiges Objekt abonnierte, erfuhr so, wer wo mit wem spricht.
+// Die Viewer (AR, Karte) lesen aus dem Ereignis nur `action` und — zum
+// Erkennen des eigenen Echos — `source`; `payload` liest nur der Betreiber
+// (Director, Persona, Adress-Lupe). Also bekommt er es allein, auf einem
+// Thema, das der Realtime-Wächter auf ihn beschränkt (realtime-guard.pb.js).
+//
+// Das eigene Echo: Der Auslöser sieht im öffentlichen Ereignis seine
+// Kennung, sonst zeigte sein Viewer die Reaktion doppelt (einmal aus dem
+// Menü, einmal aus dem Broker). Alle anderen sehen keine Kennung.
 // =====================================================================
 routerAdd("POST", "/api/objects/{id}/interact", (e) => {
   try {
@@ -563,24 +921,41 @@ routerAdd("POST", "/api/objects/{id}/interact", (e) => {
 
     // -- Broker-Broadcast --
     const topic = "interact:" + objectId
-    const payload = JSON.stringify({
-      action: action,
-      source: user ? user.id : null,
-      ts: new Date().toISOString(),
-      payload: body.payload || null
-    })
+    const ownerTopic = topic + ":owner"
+    const ts = new Date().toISOString()
+    const actor = user ? String(user.id) : null
 
-    const message = new SubscriptionMessage({
+    const ownerMessage = new SubscriptionMessage({
+      name: ownerTopic,
+      data: JSON.stringify({ action: action, source: actor, ts: ts, payload: body.payload || null })
+    })
+    const publicMessage = new SubscriptionMessage({
       name: topic,
-      data: payload
+      data: JSON.stringify({ action: action, ts: ts })
+    })
+    const echoMessage = new SubscriptionMessage({
+      name: topic,
+      data: JSON.stringify({ action: action, source: actor, ts: ts })
     })
 
+    // Wer das Betreiber-Thema hält, ist Betreiber — der Wächter lässt es
+    // sonst niemanden abonnieren. Er bekommt NUR die volle Fassung, nicht
+    // zusätzlich die öffentliche: ein Ereignis, eine Zustellung.
     let delivered = 0
     const clients = $app.subscriptionsBroker().clients()
     for (const id in clients) {
       const client = clients[id]
-      if (client.hasSubscription(topic)) {
-        client.send(message)
+      if (client.hasSubscription(ownerTopic)) {
+        client.send(ownerMessage)
+        delivered++
+      } else if (client.hasSubscription(topic)) {
+        // Die Anmeldung des Realtime-Clients liegt in seinem Kontext
+        // (Schlüssel "auth", wie in PocketBase selbst).
+        let self = false
+        if (actor) {
+          try { const a = client.get("auth"); self = !!a && String(a.id) === actor } catch (err) { self = false }
+        }
+        client.send(self ? echoMessage : publicMessage)
         delivered++
       }
     }
@@ -629,6 +1004,17 @@ routerAdd("POST", "/api/objects/{id}/pickup", (e) => {
       }
     }
 
+    // LEBEWESEN SIND KEINE GEGENSTAENDE. `portable` allein entschied bisher —
+    // und ein Objekt vom Typ enemy mit state.portable = true liess sich
+    // einstecken (gefunden am 21.10., ein Nebelbeisser im Inventar einer
+    // Figur). Der Typ zaehlt vor dem Flag, auch fuer den Besitzer: Wer einen
+    // Gegner anlegt, darf ihn trotzdem nicht in die Tasche stecken. Beute
+    // eines Gefallenen ist davon nicht betroffen — sie ist `type: item`.
+    const typ = String(obj.get("type") || "").toLowerCase()
+    if (typ === "npc" || typ === "enemy" || typ === "animal" || typ === "dragon" || typ === "call") {
+      return e.json(403, { error: "a " + typ + " is not an item and cannot be picked up" })
+    }
+
     const isOwner = obj.get("owner") === user.id
     let ownerChanged = false
     if (!isOwner) {
@@ -648,8 +1034,12 @@ routerAdd("POST", "/api/objects/{id}/pickup", (e) => {
     }
 
     obj.set("carried_by", user.id)
+    // Aus einer Truhe genommen ist aus der Truhe heraus: Ein getragenes
+    // Objekt hat kein Sammelobjekt mehr (docs/sammelobjekte.md).
+    const ausSammelobjekt = !!obj.get("parent")
+    if (ausSammelobjekt) { obj.set("parent", ""); obj.set("local", null) }
     $app.save(obj)
-    if (ownerChanged) { try { recomputeForObject(obj.id) } catch (_) {} }
+    if (ownerChanged || ausSammelobjekt) { try { recomputeForObject(obj.id) } catch (_) {} }
     return e.json(200, { ok: true, id: obj.id, owner: obj.get("owner") })
   } catch (err) {
     console.log("[pickup] error: " + (err && err.message ? err.message : err))
@@ -750,6 +1140,8 @@ routerAdd("GET", "/api/objects/{id}/owner", (e) => {
 // =====================================================================
 // Nur der Träger (carried_by) darf platzieren. Setzt lat/lon(/altitude) und
 // leert carried_by → Objekt erscheint an der neuen Position wieder in der Welt.
+// Mit `parent` statt lat/lon landet es in einem Sammelobjekt (am Sammelobjekt
+// selbst, Versatz 0) — „aus dem Rucksack in die Truhe".
 // =====================================================================
 routerAdd("POST", "/api/objects/{id}/place", (e) => {
   try {
@@ -777,6 +1169,25 @@ routerAdd("POST", "/api/objects/{id}/place", (e) => {
     }
 
     const body = info.body || {}
+
+    // Into a container ("from the backpack into the chest"): the piece is
+    // laid on the container, its world position follows from there. The
+    // hierarchy rules (container, not carried, depth, edit on the target)
+    // are the same as for any hang-in; a new chain means new inherited rights.
+    const parentId = body.parent ? String(body.parent) : ""
+    if (parentId) {
+      const H = require(`${__hooks}/hierarchy.js`)
+      const alt = $app.findRecordById("objects", objectId)
+      obj.set("parent", parentId)
+      obj.set("local", { east: 0, north: 0, up: 0, heading: 0 })
+      obj.set("carried_by", "")
+      const fehler = H.validateHierarchy(obj, { old: alt, body: { parent: parentId, local: obj.get("local") }, user })
+      if (fehler) return e.json(fehler.status, { error: fehler.error, code: fehler.code })
+      $app.save(obj)
+      try { require(`${__hooks}/permissions.js`).recomputeForObject(obj.id) } catch (_) {}
+      return e.json(200, { ok: true, id: obj.id, parent: parentId })
+    }
+
     const lat = Number(body.lat), lon = Number(body.lon)
     if (!isFinite(lat) || !isFinite(lon)) {
       return e.json(400, { error: "fields 'lat' and 'lon' (numbers) are required" })
@@ -1005,6 +1416,71 @@ cronAdd("object_expiry", "23 * * * *", () => {
     console.log(`[object_expiry] ${weg} verfallene Objekte entfernt`
       + (uebersprungen ? `, ${uebersprungen} übersprungen (kein lesbares expires_at)` : "")
       + (weg === max ? ` — Obergrenze erreicht, der Rest folgt im nächsten Lauf` : ""))
+  }
+})
+
+
+// =====================================================================
+// Postfach aufräumen — `chat_inbox` (siehe 1792700000_chat_inbox.js).
+//
+// Eine Nachricht liegt dort nur, weil ihr Empfänger nicht da war, und nur,
+// bis er sie abholt. Holt er sie nie ab (Konto verwaist, Agent nie wieder
+// gestartet), räumt dieser Lauf sie nach `chat.inbox_days` Tagen weg.
+// Vorgabe 14; 0 oder weniger heißt: nie löschen (dann bleibt es beim Client,
+// der abgeholte Nachrichten sofort entfernt).
+// =====================================================================
+cronAdd("chat_inbox_expiry", "37 * * * *", () => {
+  const { einstellung } = require(`${__hooks}/gastkonten.js`)
+  let tage = Number(einstellung($app, "chat.inbox_days", 14))
+  if (!isFinite(tage) || tage <= 0) return
+  // PocketBase-Datumsformat: "YYYY-MM-DD HH:MM:SS.sssZ"
+  const grenze = new Date(Date.now() - tage * 86400000).toISOString().replace("T", " ")
+  let weg = 0
+  try {
+    const alt = $app.findRecordsByFilter("chat_inbox", "created < {:t}", "created", 500, 0, { t: grenze })
+    for (let i = 0; i < alt.length; i++) {
+      try { $app.delete(alt[i]); weg++ } catch (err) { /* nächster */ }
+    }
+  } catch (err) {
+    console.log("[chat_inbox_expiry] " + (err && err.message ? err.message : err))
+  }
+  if (weg) console.log(`[chat_inbox_expiry] ${weg} nicht abgeholte Nachricht(en) älter als ${tage} Tage entfernt`)
+})
+
+
+// =====================================================================
+// Verwaiste Anwesenheiten — `objects.type = player` ohne Lebenszeichen.
+//
+// Ein laufender Client schreibt seine Anwesenheit alle paar Sekunden, und
+// der Hook `stampeAnwesenheit` setzt dabei `state.seenAt`. Was tagelang
+// unberührt bleibt, gehört einem Client, der weg ist. Solche Geister
+// sammeln sich (eine vom 31.08. stand neben der lebenden Anwesenheit
+// desselben Kontos, ohne Aktionen — eine Persona hat es gemeldet).
+// `presence.stale_days`, Vorgabe 7, 0 = nie. Wie bei object_expiry:
+// der Filter schränkt ein, die Schleife entscheidet.
+// =====================================================================
+cronAdd("presence_cleanup", "49 * * * *", () => {
+  const { einstellung } = require(`${__hooks}/gastkonten.js`)
+  const { jsonObject } = require(`${__hooks}/utf8.js`)
+  let tage = Number(einstellung($app, "presence.stale_days", 7))
+  if (!isFinite(tage) || tage <= 0) return
+  const grenzeIso = new Date(Date.now() - tage * 86400000).toISOString()
+  let weg = 0, uebersprungen = 0
+  try {
+    const kandidaten = $app.findRecordsByFilter("objects",
+      "type = 'player' && state.seenAt < {:t}", "created", 200, 0, { t: grenzeIso })
+    for (let i = 0; i < kandidaten.length; i++) {
+      let seen
+      try { seen = jsonObject(kandidaten[i].get("state"), {}).seenAt } catch (err) { uebersprungen++; continue }
+      if (typeof seen !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(seen) || seen >= grenzeIso) { uebersprungen++; continue }
+      try { $app.delete(kandidaten[i]); weg++ } catch (err) { uebersprungen++ }
+    }
+  } catch (err) {
+    console.log("[presence_cleanup] " + (err && err.message ? err.message : err))
+  }
+  if (weg || uebersprungen) {
+    console.log(`[presence_cleanup] ${weg} verwaiste Anwesenheit(en) älter als ${tage} Tage entfernt`
+      + (uebersprungen ? `, ${uebersprungen} übersprungen` : ""))
   }
 })
 
@@ -2521,9 +2997,13 @@ routerAdd("POST", "/api/proximity", (e) => {
 // Nachricht an deren KONTO (`objects.owner`) — der Agent erfährt über `object`,
 // welche seiner Figuren gemeint war. Für eine Direktnachricht bleibt das Feld leer.
 //
-// Ephemer wie `interact`: kein Datenbankschreibvorgang. Wer offline ist, bekommt
-// nichts — für Gespräche vor Ort richtig, für Direktnachrichten später zu wenig.
-// Dann kommt eine Ablage dazu, ohne dass sich der Client-Aufruf ändert.
+// Ephemer wie `interact`, SOLANGE JEMAND ZUHÖRT: kein Datenbankschreibvorgang.
+// Erreicht die Nachricht niemanden (`delivered === 0`), wandert sie ins
+// Postfach `chat_inbox` (seit 22.10.2026) — nur sie, und nur bis der Empfänger
+// sie abholt (AjnaClient.onChat holt beim Abonnieren ab und löscht). Ein
+// vollständiger Gesprächsmitschnitt entsteht so nicht: Was zugestellt wurde,
+// steht nirgends. Flüchtige Nachrichten (`ephemeral: true`) werden nie
+// abgelegt, auch nicht für einen abwesenden Empfänger.
 //
 // `ephemeral: true` — DIE BITTE, NICHTS AUFZUHEBEN. Der Absender kennzeichnet
 // damit Inhalte, die der Empfänger anzeigen, aber nicht speichern soll: von
@@ -2560,19 +3040,22 @@ routerAdd("POST", "/api/chat/send", (e) => {
     }
 
     const topic = "chat:" + to
+    const ephemeral = body.ephemeral === true
+    const objectId = typeof body.object === "string" ? body.object : null
+    const ts = new Date().toISOString()
     const message = new SubscriptionMessage({
       name: topic,
       data: JSON.stringify({
         from: user.id,               // serverseitig — nicht fälschbar
         to: to,
-        object: typeof body.object === "string" ? body.object : null,
+        object: objectId,
         text: text,
         meta: body.meta || null,     // z. B. Auswahlantworten
         // Immer gesetzt, nie undefined: Ein Empfänger soll `ephemeral === true`
         // prüfen können, ohne zwischen "nicht flüchtig" und "altes Feld fehlt"
         // raten zu müssen.
-        ephemeral: body.ephemeral === true,
-        ts: new Date().toISOString()
+        ephemeral: ephemeral,
+        ts: ts
       })
     })
 
@@ -2582,8 +3065,33 @@ routerAdd("POST", "/api/chat/send", (e) => {
       const c = clients[id]
       if (c.hasSubscription(topic)) { c.send(message); delivered++ }
     }
-    // delivered === 0 heisst: Empfänger gerade nicht verbunden.
-    return e.json(200, { ok: true, delivered: delivered })
+
+    // Niemand da → ins Postfach, sofern der Absender nichts dagegen hat und
+    // der Empfänger ein Konto ist. (`to` darf eine beliebige Kennung sein; ein
+    // Postfach gibt es nur für Konten — die Relation würde sonst scheitern.)
+    let stored = false
+    if (delivered === 0 && !ephemeral) {
+      try {
+        $app.findRecordById("users", to)
+        const col = $app.findCollectionByNameOrId("chat_inbox")
+        const rec = new Record(col)
+        rec.set("from", user.id)
+        rec.set("to", to)
+        rec.set("object", objectId || "")
+        rec.set("text", text)
+        rec.set("meta", body.meta || null)
+        rec.set("ts", ts)
+        $app.save(rec)
+        stored = true
+      } catch (err) {
+        // Kein Konto oder Ablage gescheitert: die Nachricht ist dann wirklich
+        // weg — das sagt `stored: false`, und der Client meldet es.
+        console.log("[chat.send] inbox: " + (err && err.message ? err.message : err))
+      }
+    }
+    // delivered === 0 heisst: Empfänger gerade nicht verbunden; `stored` sagt,
+    // ob die Nachricht auf ihn wartet.
+    return e.json(200, { ok: true, delivered: delivered, stored: stored })
   } catch (err) {
     console.log("[chat.send] error: " + (err && err.message ? err.message : err))
     return e.json(500, { error: "internal error" })

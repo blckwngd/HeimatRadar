@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/PrivacyPolicy.js @ f211733 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna client/core/PrivacyPolicy.js @ 58f7c7a
 //
 // PrivacyPolicy — was erfährt WELCHER Server über meinen Standort?
 //

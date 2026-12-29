@@ -45,7 +45,7 @@ const CHECK = process.argv.includes('--check')
 // ServerRegistry UND PrivacyPolicy nach — fehlt eine davon, stirbt der Import.
 // Die Liste wird unten gegen die echten Imports geprüft, damit ein neuer
 // Ajna-Import nicht unbemerkt durchrutscht.
-const VENDOR = ['AjnaClient.js', 'AjnaManager.js', 'ServerRegistry.js', 'PrivacyPolicy.js', 'aktionsReichweite.js']
+const VENDOR = ['AjnaClient.js', 'AjnaManager.js', 'ServerRegistry.js', 'PrivacyPolicy.js', 'aktionsReichweite.js', 'anchors.js']
 const VENDOR_DIR = path.join(ROOT, 'agents', 'vendor', 'ajna')
 
 const BROWSER_OUT = path.join(ROOT, 'pocketbase', 'pb_public', 'inc', 'heimatradar', 'AjnaClient.js')
@@ -74,6 +74,24 @@ const BROWSER_RULES = [
     replace: 'class AjnaClient {',
   },
 ]
+
+// Geschwister-Module, die AjnaClient.js importiert. Der Browser-Port ist EIN
+// klassisches Script, also werden sie eingebettet — jedes in einer eigenen
+// Funktion, damit seine Hilfsfunktionen nicht global werden.
+function inlineSiblings(text) {
+  return text.replace(/^import\s*\{([^}]*)\}\s*from\s+'\.\/([^']+)'[^\n]*\n/gm, (_, names, file) => {
+    const src = fs.readFileSync(path.join(SRC, file), 'utf8')
+    if (/^\s*import\s/m.test(src) || /^export\s+(default|\{|\*)/m.test(src)) {
+      die(`${file} lässt sich nicht einbetten (eigene Imports oder Sammel-Exporte).\n`
+        + '  → inlineSiblings() in tools/sync-ajna-lib.mjs erweitern.')
+    }
+    const body = src.replace(/^export\s+/gm, '').trimEnd()
+    const list = names.trim().replace(/\s+as\s+/g, ': ')
+    const own = names.split(',').map(n => n.trim().split(/\s+as\s+/)[0]).filter(Boolean).join(', ')
+    return `// Eingebettet aus Ajna client/core/${file}\n`
+      + `const { ${list} } = (() => {\n${body}\nreturn { ${own} }\n})()\n`
+  })
+}
 
 const BROWSER_TAIL = '\nif (typeof window !== \'undefined\') window.AjnaClient = AjnaClient\n'
 
@@ -147,6 +165,7 @@ for (const rule of BROWSER_RULES) {
   }
   browser = browser.replace(rule.find, rule.replace)
 }
+browser = inlineSiblings(browser)
 if (/^\s*(import|export)\s/m.test(browser)) {
   die('Im Browser-Port stehen noch import/export-Zeilen — Ajna hat neue eingeführt.\n'
     + '  → Regel in BROWSER_RULES ergänzen.')

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/auth-throttle.pb.js @ f211733 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna pocketbase/pb_hooks/auth-throttle.pb.js @ 58f7c7a
 //
 /// <reference path="../pb_data/types.d.ts" />
 

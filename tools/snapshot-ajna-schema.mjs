@@ -11,9 +11,13 @@
 //
 // Idempotent (deleteMissing = false): eine frische Instanz bekommt alles,
 // eine bestehende die fehlenden Collections und Felder — Datensätze bleiben.
-// Jeder Abzug bekommt einen neuen Zeitstempel im Dateinamen; frühere Abzüge
-// werden entfernt. So spielt eine bestehende Installation beim nächsten Start
+// Jeder Abzug bekommt einen neuen Dateinamen; frühere Abzüge werden entfernt. So spielt eine bestehende Installation beim nächsten Start
 // genau den neuen Abzug ein, eine frische nur diesen einen.
+//
+// REIHENFOLGE: PocketBase spielt Migrationen nach Dateinamen ab. Der Abzug muss
+// NACH der Legacy-Vorarbeit (1788850000) und VOR HeimatRadars eigenen
+// Migrationen (ab 1788900000) laufen, denn die brauchen das Schema. Deshalb die
+// feste Vorsilbe; der Zeitstempel dahinter macht den Namen nur neu.
 //
 // WAS NICHT MITKOMMT: Instanz-Einstellungen (Ratenbegrenzung, SMTP, appURL) —
 // die sind kein Schema. Ajna setzt sie in eigenen Migrationen; im Eigenbetrieb
@@ -35,6 +39,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MIGRATIONS = join(ROOT, 'pocketbase', 'pb_migrations')
 const AJNA = resolve(ROOT, process.env.AJNA_SRC || '../Ajna')
+const ORDER_PREFIX = '1788880000'   // siehe REIHENFOLGE oben
 const die = (msg) => { console.error(`\x1b[31m✗ ${msg}\x1b[0m`); process.exit(1) }
 
 // ─── Zugang wie der Agent: Umgebung schlägt agents/.env ─────────────────────
@@ -157,10 +162,11 @@ migrate((app) => {
 `
 
 // Frühere Abzüge raus: nur der jüngste soll laufen.
-const alte = readdirSync(MIGRATIONS).filter(f => /^\d+_ajna_schema\.js$/.test(f))
+const alte = readdirSync(MIGRATIONS).filter(f => /^\d+(_\d+)?_ajna_schema\.js$/.test(f))
 for (const f of alte) unlinkSync(join(MIGRATIONS, f))
-const file = join(MIGRATIONS, `${ts}_ajna_schema.js`)
+const name = `${ORDER_PREFIX}_${ts}_ajna_schema.js`
+const file = join(MIGRATIONS, name)
 writeFileSync(file, out)
-console.log(`\x1b[32m✓ ${namen.length} Collections abgezogen → pocketbase/pb_migrations/${ts}_ajna_schema.js\x1b[0m`)
+console.log(`\x1b[32m✓ ${namen.length} Collections abgezogen → pocketbase/pb_migrations/${name}\x1b[0m`)
 if (alte.length) console.log(`  entfernt: ${alte.join(', ')}`)
 console.log(`  ${namen.join(', ')}`)

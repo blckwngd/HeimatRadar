@@ -1,5 +1,5 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna pocketbase/pb_hooks/utf8.js @ f211733 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna pocketbase/pb_hooks/utf8.js @ 58f7c7a
 //
 /// <reference path="../pb_data/types.d.ts" />
 //

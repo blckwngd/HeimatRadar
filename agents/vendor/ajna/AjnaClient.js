@@ -1,12 +1,16 @@
 // ERZEUGT von tools/sync-ajna-lib.mjs — NICHT von Hand ändern.
-// Quelle: Ajna client/core/AjnaClient.js @ f211733 (+ nicht eingecheckte Änderungen)
+// Quelle: Ajna client/core/AjnaClient.js @ 58f7c7a
 //
 import PocketBase, { LocalAuthStore } from 'pocketbase'
+import { anchorOf } from './anchors.js'
 
 // Resilience: proaktiver Token-Refresh und Catch-up nach Realtime-Reconnect.
 // PB-Default-Token-Exp ist 7 Tage; 1h-Heartbeat lässt sehr viel Puffer und
 // merkt serverseitig revoked Tokens zeitnah. Catch-up-Poll ist Safety-Net,
 // falls PB_CONNECT mal nicht feuert oder ein SSE-Event verloren geht.
+// Erstabruf ohne die Kinder von Sammelobjekten, die „erst beim Aufklappen
+// laden" wollen. Wörtlich gleich mit containers.LAZY_FILTER (run-ui prüft das).
+const LAZY_FILTER = "parent = '' || parent.container.load != 'on_expand'"
 const TOKEN_REFRESH_INTERVAL_MS = 60 * 60 * 1000  // 1h
 const CATCHUP_POLL_INTERVAL_MS  = 30 * 1000       // 30s
 // Dedup-Fenster: ein PB_CONNECT-Trigger ignoriert refreshes, die innerhalb
@@ -392,7 +396,25 @@ export class AjnaClient {
     // Den Abbruch bloss abzufangen wäre schlimmer: Der Aufrufer liefe mit einer
     // LEEREN Objektliste weiter — ein Agent fand daraufhin sein eigenes Werkzeug
     // nicht und legte ein zweites an. Lieber gar nicht erst stornieren lassen.
-    const objects = await this.pb.collection('objects').getFullList({ requestKey: null })
+    //
+    // Kinder eines Sammelobjekts mit „erst beim Aufklappen laden" bleiben
+    // draussen (dieselbe Zeichenkette wie containers.LAZY_FILTER — hier
+    // wiederholt, weil Agenten diesen Client ohne die Oberfläche laden);
+    // loadChildren() holt sie, wenn der Spieler aufklappt.
+    // Ein Server ohne die Sammelobjekt-Felder (älteres Schema) antwortet auf den
+    // Filter mit 400 — dann ohne Filter laden und es sich für diesen Client merken,
+    // sonst spammt jeder Catch-up-Poll den Fehler (in der App gegen den
+    // Produktionsserver gesehen, 20.11.).
+    let objects
+    try {
+      objects = await this.pb.collection('objects').getFullList(this._lazyFilterOk === false ? { requestKey: null } : { requestKey: null, filter: LAZY_FILTER })
+    } catch (err) {
+      if (err?.status === 400 && this._lazyFilterOk !== false) {
+        this._lazyFilterOk = false
+        console.warn(`[ajna:${this.id}] Server kennt die Sammelobjekt-Felder nicht — Abruf ohne Filter`)
+        objects = await this.pb.collection('objects').getFullList({ requestKey: null })
+      } else throw err
+    }
     this.objectMap.clear()
     for (const o of objects) {
       this._rewriteRecord(o)
@@ -415,6 +437,41 @@ export class AjnaClient {
     return obj
   }
 
+  // ── Verankerung (docs/marker.md): Tag-Liste am Objekt ─────────────────
+  /** Current anchor as stored (normalised), or an empty one. */
+  anchorOf(id) {
+    const rec = this.getObjectById(id)
+    return anchorOf(rec) || { mode: 'fixed', tags: [], legacy: null }
+  }
+
+  /** Add a tag ({kind, dict, id, sizeM, pose?}) to the object's anchor. */
+  async addAnchorTag(id, tag) {
+    const rec = this.getObjectById(id)
+    const a = anchorOf(rec) || { mode: 'fixed', tags: [] }
+    const tags = [...a.tags, tag]
+    return this.updateObject(id, { state: { ...(rec?.state || {}), anchor: { mode: a.mode, tags } } })
+  }
+
+  /** Remove the tag at `index` — the others keep their poses (the object frame is the reference). */
+  async removeAnchorTag(id, index) {
+    const rec = this.getObjectById(id)
+    const a = anchorOf(rec)
+    if (!a) return rec
+    const tags = a.tags.filter((_, i) => i !== index)
+    const state = { ...(rec?.state || {}) }
+    if (tags.length) state.anchor = { mode: a.mode, tags }
+    else { delete state.anchor; delete state.marker }
+    return this.updateObject(id, { state })
+  }
+
+  /** 'fixed' (player snaps to the tag) or 'mobile' (object follows the tag). */
+  async setAnchorMode(id, mode) {
+    const rec = this.getObjectById(id)
+    const a = anchorOf(rec)
+    if (!a) throw new Error('Objekt hat keine Verankerung')
+    return this.updateObject(id, { state: { ...(rec?.state || {}), anchor: { mode: mode === 'mobile' ? 'mobile' : 'fixed', tags: a.tags } } })
+  }
+
   async updateObject(id, data) {
     const raw = this._toRaw(id)
     const obj = this._rewriteRecord(
@@ -424,12 +481,112 @@ export class AjnaClient {
     return obj
   }
 
-  async deleteObject(id) {
+  /**
+   * @param {string} id
+   * @param {{children?: 'delete'|'detach'}} [o]  ein Sammelobjekt mit Inhalt
+   *        braucht die Ansage — ohne sie antwortet der Server 409 has_children
+   */
+  async deleteObject(id, { children = null } = {}) {
     const raw = this._toRaw(id)
-    await this.pb.collection('objects').delete(raw)
+    await this.pb.collection('objects').delete(raw, children ? { query: { children } } : {})
     this.objectMap.delete(`${this.id}:${raw}`)
     this._emitObjectsChanged()
   }
+
+  /** Kinder eines Sammelobjekts nachladen — für „erst beim Aufklappen laden". */
+  async loadChildren(id) {
+    const raw = this._toRaw(id)
+    const kids = await this.pb.collection('objects').getFullList({ requestKey: null, filter: `parent = "${raw}"` })
+    for (const k of kids) { this._rewriteRecord(k); this.objectMap.set(k.id, k) }
+    this._emitObjectsChanged()
+    return kids
+  }
+
+  /**
+   * Einen ganzen Baum in einem Aufruf anlegen (POST /api/objects/tree,
+   * docs/sammelobjekte.md). `objects` sind gewöhnliche Objekte mit
+   * `children: [...]`; Wurzeln dürfen `parent` (rohe ID) tragen.
+   * @returns {Promise<{ok:boolean, count:number, objects:Array}>}
+   */
+  async createTree(objects) {
+    const res = await this.pb.send('/api/objects/tree', { method: 'POST', body: { objects } })
+    // refreshObjects, nicht loadObjects — das gibt es nur am Manager. Beim
+    // ersten Start des Directors stand die Truhe deshalb leer da.
+    await this.refreshObjects()
+    return res
+  }
+
+  // ── Sammelobjekte (docs/sammelobjekte.md) ─────────────────────────────
+  // Alles, was ein Agent oder die Oberfläche mit Sammelobjekten tut, läuft
+  // über diese Methoden — kein `updateObject({ parent })` von Hand.
+
+  /**
+   * Ein Objekt zum Sammelobjekt machen (`container: {}` oder mit Angaben
+   * badge/view/expanded/load) oder es wieder zum einfachen Objekt machen
+   * (`null`; geht nur, solange es leer ist — sonst 409 has_children).
+   */
+  async setContainer(id, container = {}) {
+    return this.updateObject(id, { container: container === null ? null : { ...container } })
+  }
+
+  /**
+   * „Hierin platzieren": `id` kommt in das Sammelobjekt `containerId`.
+   * Ohne Angabe bleibt es stehen, wo es steht (der Server rechnet den
+   * Versatz aus). `local` setzt den Versatz ausdrücklich ({east, north, up,
+   * heading} in Metern/Grad relativ zum Sammelobjekt); `lat`/`lon`/`altitude`
+   * setzen stattdessen eine neue Weltlage, aus der der Versatz folgt.
+   * Braucht `edit` auf beiden Objekten.
+   */
+  async placeInto(id, containerId, { local = null, lat, lon, altitude } = {}) {
+    const patch = { parent: this._toRaw(containerId) }
+    if (local) patch.local = { ...local }
+    else if (lat !== undefined && lon !== undefined) {
+      patch.lat = lat; patch.lon = lon
+      if (altitude !== undefined) patch.altitude = altitude
+    } else patch.local = { from: 'world' }
+    return this.updateObject(id, patch)
+  }
+
+  /** „Herausnehmen": eine Ebene höher (der Server macht das), die Weltlage bleibt. */
+  async takeOut(id) {
+    return this.updateObject(id, { parent: '' })
+  }
+
+  /** Den Versatz eines eingehängten Objekts ändern ({east, north, up, heading}). */
+  async setLocal(id, local) {
+    return this.updateObject(id, { local: { ...local } })
+  }
+
+  /** Das Sammelobjekt, in dem `id` hängt — aus dem Zwischenspeicher, oder null. */
+  parentOf(id) {
+    const rec = this.objectMap.get(this._composite(id))
+    const p = rec && rec.parent ? this._toRaw(rec.parent) : ''
+    return p ? (this.objectMap.get(`${this.id}:${p}`) || null) : null
+  }
+
+  /** Die direkten Kinder von `id` — aus dem Zwischenspeicher (nachladen: loadChildren). */
+  childrenOf(id) {
+    const raw = this._toRaw(id)
+    const kids = []
+    for (const o of this.objectMap.values()) if (o.parent && this._toRaw(o.parent) === raw) kids.push(o)
+    return kids
+  }
+
+  /** Alle Nachfahren von `id`, Ebene für Ebene — aus dem Zwischenspeicher. */
+  descendantsOf(id) {
+    const out = [], seen = new Set()
+    const queue = [this._toRaw(id)]
+    while (queue.length) {
+      const cur = queue.shift()
+      for (const k of this.childrenOf(cur)) {
+        if (seen.has(k.id)) continue
+        seen.add(k.id); out.push(k); queue.push(k.id)
+      }
+    }
+    return out
+  }
+
+  _composite(id) { return String(id).includes(':') ? id : `${this.id}:${id}` }
 
   async setAnimation(id, state) {
     return this.updateObject(id, { animation_state: state })
@@ -766,15 +923,41 @@ export class AjnaClient {
     return this.pb.send(`/api/objects/${raw}/interact`, { method: 'POST', body })
   }
 
-  /** Subscribed auf `interact:<rawId>`-Events. */
-  async onInteract(objectId, callback) {
+  /**
+   * Interaktionen an einem Objekt abonnieren.
+   *
+   * EIN Ereignis, ZWEI Themen (Server: /api/objects/{id}/interact):
+   *   `interact:<id>:owner` — die volle Fassung `{ action, source, ts, payload }`,
+   *     nur für den Betreiber des Objekts (Besitzer oder ACE-Recht `owner`);
+   *     der Realtime-Wächter lässt sonst niemanden darauf.
+   *   `interact:<id>` — `{ action, ts }` für alle, die das Objekt sehen;
+   *     `source` steht nur im Echo an den Auslöser selbst, damit sein Viewer
+   *     die Reaktion nicht doppelt zeigt. `payload` kommt hier nie an.
+   * Der Server stellt je Client genau EINE der beiden zu; wer beide Themen
+   * hält, bekommt die volle Fassung.
+   *
+   * `owner: true` (Vorgabe, für Agents) abonniert beide — ist das Konto nicht
+   * Betreiber, filtert der Wächter das Betreiber-Thema still heraus und es
+   * bleibt die öffentliche Fassung. Viewer, die je Weltobjekt ein Abo halten,
+   * setzen `owner: false` (AjnaManager.subscribeInteract): sie brauchen nur
+   * `action`, und jedes Betreiber-Thema kostete dem Wächter eine Abfrage.
+   *
+   * @param {string} objectId
+   * @param {(evt: {action:string, source?:string|null, ts:string, payload?:any}) => void} callback
+   * @param {{owner?: boolean}} [opts]
+   * @returns {Promise<() => void>} unsubscribe (für beide Themen)
+   */
+  async onInteract(objectId, callback, { owner = true } = {}) {
     const raw = this._toRaw(objectId)
-    return this.pb.realtime.subscribe(`interact:${raw}`, msg => {
+    const subscribe = (topic) => this.pb.realtime.subscribe(topic, msg => {
       let data
       try { data = typeof msg === 'string' ? JSON.parse(msg) : msg }
       catch { data = { action: '?', raw: msg } }
       callback(data)
     })
+    const offs = [await subscribe(`interact:${raw}`)]
+    if (owner) offs.push(await subscribe(`interact:${raw}:owner`))
+    return () => { for (const off of offs) { try { off() } catch {} } }
   }
 
   // ===================================================================
@@ -844,20 +1027,45 @@ export class AjnaClient {
    * @param {(msg: {from:string, to:string, object:string|null, text:string, meta:any, ephemeral:boolean, ts:string}) => void} callback
    * @returns {Promise<() => void>} unsubscribe
    */
-  async onChat(callback) {
+  async onChat(callback, { inbox = true } = {}) {
     const me = this.currentUserRaw()
     if (!me) throw new Error('onChat: not logged in')
     const topic = `chat:${me.id}`
-    return this.pb.realtime.subscribe(topic, (evt) => {
+    const deliver = (d, extra) => callback({
+      ...d,
+      // Objekt-Kontext in composite Form, damit Aufrufer ihn direkt
+      // gegen getObjectById() halten können.
+      object: d.object ? `${this.id}:${d.object}` : null,
+      _origin: this.id,
+      ...extra,
+    })
+    const off = await this.pb.realtime.subscribe(topic, (evt) => {
       try {
         const d = typeof evt === 'string' ? JSON.parse(evt) : evt
-        // Objekt-Kontext in composite Form, damit Aufrufer ihn direkt
-        // gegen getObjectById() halten können.
-        callback({ ...d, object: d.object ? `${this.id}:${d.object}` : null, _origin: this.id })
+        deliver(d, { stored: false })
       } catch (err) {
         console.warn('[chat] Ereignis nicht lesbar:', err?.message || err)
       }
     })
+    // POSTFACH LEEREN — nach dem Abo, nicht davor: Was zwischen Abholen und
+    // Abo einträfe, läge sonst unbemerkt bis zum nächsten Start. Jede Zeile
+    // wird nach der Übergabe gelöscht; der Empfänger ist der Einzige, der das
+    // darf (deleteRule). `stored: true` sagt dem Aufrufer, dass die Nachricht
+    // gewartet hat — ein Agent antwortet auf einen drei Stunden alten Gruß
+    // besser nicht, ein Spieler will ihn trotzdem lesen.
+    if (inbox) this._drainInbox(deliver).catch(err => console.warn('[chat] Postfach:', err?.message || err))
+    return off
+  }
+
+  async _drainInbox(deliver) {
+    const rows = await this.pb.collection('chat_inbox').getFullList({ sort: 'created' })
+    for (const r of rows) {
+      try {
+        deliver({ from: r.from, to: r.to, object: r.object || null, text: r.text,
+                  meta: r.meta ?? null, ephemeral: false, ts: r.ts || r.created }, { stored: true })
+      } catch (err) { console.warn('[chat] Postfach-Zeile:', err?.message || err) }
+      try { await this.pb.collection('chat_inbox').delete(r.id) } catch (err) { console.warn('[chat] Postfach löschen:', err?.message || err) }
+    }
   }
 
   /**
@@ -926,11 +1134,15 @@ export class AjnaClient {
     return this.pb.send(`/api/objects/${raw}/pickup`, { method: 'POST', body: {} })
   }
 
-  /** Getragenes Objekt an neuer Position wieder in die Welt setzen. */
-  async place(objectId, { lat, lon, altitude } = {}) {
+  /**
+   * Getragenes Objekt wieder in die Welt setzen — an einer Position oder,
+   * mit `parent` (ID eines Sammelobjekts), in dieses hinein; dann sitzt es
+   * am Sammelobjekt und lat/lon entfallen.
+   */
+  async place(objectId, { lat, lon, altitude, parent } = {}) {
     const raw = this._toRaw(objectId)
-    const body = { lat, lon }
-    if (altitude !== undefined) body.altitude = altitude
+    const body = parent ? { parent: this._toRaw(parent) } : { lat, lon }
+    if (!parent && altitude !== undefined) body.altitude = altitude
     return this.pb.send(`/api/objects/${raw}/place`, { method: 'POST', body })
   }
 
@@ -1112,6 +1324,63 @@ export class AjnaClient {
       sort: '-created'
     })
     return this._tagOriginList(list)
+  }
+
+  // ===================================================================
+  //  Freunde (Collection `friendships`, Paket 0c)
+  // ===================================================================
+  // Eine Freundschaft gibt genau eines her: das Konto als Gegenüber für
+  // `sendChat`, auch wenn es nicht in der Nähe ist. Keine Position, kein
+  // Zugriff. Die Zeilen tragen die Anzeigenamen (vom Server gestempelt),
+  // weil ein Konto fremde Nutzer nicht lesen darf.
+
+  /** Ein Konto über Handle oder E-Mail finden — nur bei genauer Übereinstimmung. */
+  async resolveUser(q) {
+    return this.pb.send(`/api/users/resolve?q=${encodeURIComponent(String(q || '').trim())}`, { method: 'GET' })
+  }
+
+  /** Alle Zeilen, an denen ich beteiligt bin (eingeladen, angenommen, abgelehnt). */
+  async listFriendships() {
+    if (!this.isLoggedIn()) return []
+    const list = await this.pb.collection('friendships').getFullList({ sort: '-updated' })
+    return this._tagOriginList(list)
+  }
+
+  /**
+   * Einladen. Antwortet der Server mit `reverse_accepted`, hatte die andere
+   * Seite schon eingeladen — dann ist man jetzt befreundet; der Aufrufer
+   * bekommt das als `{ accepted: true }` statt als Fehler.
+   */
+  async inviteFriend(userId) {
+    const me = this.currentUserRaw()
+    if (!me) throw new Error('inviteFriend: not logged in')
+    try {
+      const rec = await this.pb.collection('friendships').create({ from: me.id, to: this._toRaw(userId), status: 'invited' })
+      return { invited: true, record: this._tagOrigin(rec) }
+    } catch (err) {
+      const code = err?.response?.data?.code || err?.response?.code
+      if (code === 'reverse_accepted') return { accepted: true, id: err?.response?.data?.id || err?.response?.id }
+      if (code === 'already_friends') return { accepted: true, already: true }
+      throw err
+    }
+  }
+
+  /** Annehmen oder ablehnen — nur als eingeladene Seite. */
+  async respondFriendship(id, status) {
+    const raw = this._toRaw(id)
+    return this._tagOrigin(await this.pb.collection('friendships').update(raw, { status }))
+  }
+
+  /** Entfernen oder zurückziehen — beide Seiten dürfen. */
+  async removeFriendship(id) {
+    return this.pb.collection('friendships').delete(this._toRaw(id))
+  }
+
+  /** Änderungen an meinen Zeilen (Realtime, nach den Leseregeln gefiltert). */
+  async onFriendshipsChanged(callback) {
+    return this.pb.collection('friendships').subscribe('*', (e) => {
+      try { callback({ action: e.action, record: this._tagOrigin(e.record) }) } catch {}
+    })
   }
 
   // ===================================================================

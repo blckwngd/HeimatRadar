@@ -1,14 +1,14 @@
 /// <reference path="../pb_data/types.d.ts" />
 //
 // ERZEUGT von tools/snapshot-ajna-schema.mjs — NICHT von Hand ändern.
-// Quelle: Ajna-Instanz http://127.0.0.1:8094, Abzug vom 2026-10-20, Ajna-Repo @ 491255c
+// Quelle: Ajna-Instanz http://127.0.0.1:8099, Abzug vom 2026-12-29, Ajna-Repo @ 3629a68
 //
 // Ajnas Schema in einem Schritt, für den Eigenbetrieb von HeimatRadar. Macht
 // eine FRISCHE Instanz aus dem Leeren lauffähig; auf einer bestehenden ergänzt
 // es fehlende Collections und Felder (importCollections mit
 // deleteMissing = false — Datensätze bleiben unberührt).
 //
-// Collections: agent_manifests, agent_settings, effective_permissions, groups, object_permissions, objects, players, public_settings, quest_confirmations, quest_proofs, settings, users
+// Collections: agent_manifests, agent_settings, chat_inbox, effective_permissions, friendships, groups, object_permissions, objects, players, public_settings, quest_confirmations, quest_proofs, settings, users
 //
 // Neu abziehen, wenn Ajna sein Schema ändert: node tools/snapshot-ajna-schema.mjs
 
@@ -324,7 +324,7 @@ migrate((app) => {
       "listRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"view\") || ((@request.auth.id != \"\" && view_auth = true) || (@request.auth.id = \"\" && view_anon = true))",
       "viewRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"view\") || ((@request.auth.id != \"\" && view_auth = true) || (@request.auth.id = \"\" && view_anon = true))",
       "createRule": "@request.auth.id != \"\"",
-      "updateRule": "owner = @request.auth.id || (@collection.effective_permissions.object = id && @collection.effective_permissions.user = @request.auth.id && @collection.effective_permissions.rights ?~ \"edit\")",
+      "updateRule": "owner = @request.auth.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"edit\") || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"move\")",
       "deleteRule": "@request.auth.id = owner.id || (@collection.effective_permissions.object ?= id && @collection.effective_permissions.user ?= @request.auth.id && @collection.effective_permissions.rights ?~ \"owner\")",
       "name": "objects",
       "type": "base",
@@ -587,11 +587,72 @@ migrate((app) => {
           "required": false,
           "system": false,
           "type": "bool"
+        },
+        {
+          "cascadeDelete": false,
+          "collectionId": "pbc_592032537",
+          "help": "",
+          "hidden": false,
+          "id": "relation1032740943",
+          "maxSelect": 1,
+          "minSelect": 0,
+          "name": "parent",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "relation"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "json2346092776",
+          "maxSize": 0,
+          "name": "local",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "json"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "number45367233",
+          "max": null,
+          "min": null,
+          "name": "heading",
+          "onlyInt": false,
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "number"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "bool2296716645",
+          "name": "acl_break",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "bool"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "json3349343259",
+          "maxSize": 0,
+          "name": "container",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "json"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        "CREATE INDEX `idx_objects_parent` ON `objects` (`parent`)"
+      ],
       "created": "2026-02-18 11:45:41.397Z",
-      "updated": "2026-09-17 11:25:17.770Z",
+      "updated": "2026-11-05 08:03:36.316Z",
       "system": false
     },
     {
@@ -1762,6 +1823,261 @@ migrate((app) => {
       "updated": "2026-09-11 14:31:53.909Z",
       "system": false,
       "viewQuery": "SELECT id, key, value, updated FROM settings WHERE public = 1"
+    },
+    {
+      "id": "pbc_2178690610",
+      "listRule": "to = @request.auth.id",
+      "viewRule": "to = @request.auth.id",
+      "createRule": null,
+      "updateRule": null,
+      "deleteRule": "to = @request.auth.id",
+      "name": "chat_inbox",
+      "type": "base",
+      "fields": [
+        {
+          "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
+          "hidden": false,
+          "id": "text3208210256",
+          "max": 15,
+          "min": 15,
+          "name": "id",
+          "pattern": "^[a-z0-9]+$",
+          "presentable": false,
+          "primaryKey": true,
+          "required": true,
+          "system": true,
+          "type": "text"
+        },
+        {
+          "cascadeDelete": true,
+          "collectionId": "_pb_users_auth_",
+          "help": "",
+          "hidden": false,
+          "id": "relation3105530224",
+          "maxSelect": 1,
+          "minSelect": 0,
+          "name": "from",
+          "presentable": false,
+          "required": true,
+          "system": false,
+          "type": "relation"
+        },
+        {
+          "cascadeDelete": true,
+          "collectionId": "_pb_users_auth_",
+          "help": "",
+          "hidden": false,
+          "id": "relation3616002756",
+          "maxSelect": 1,
+          "minSelect": 0,
+          "name": "to",
+          "presentable": false,
+          "required": true,
+          "system": false,
+          "type": "relation"
+        },
+        {
+          "autogeneratePattern": "",
+          "help": "",
+          "hidden": false,
+          "id": "text2829954028",
+          "max": 64,
+          "min": 0,
+          "name": "object",
+          "pattern": "",
+          "presentable": false,
+          "primaryKey": false,
+          "required": false,
+          "system": false,
+          "type": "text"
+        },
+        {
+          "autogeneratePattern": "",
+          "help": "",
+          "hidden": false,
+          "id": "text999008199",
+          "max": 2000,
+          "min": 0,
+          "name": "text",
+          "pattern": "",
+          "presentable": false,
+          "primaryKey": false,
+          "required": true,
+          "system": false,
+          "type": "text"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "json3622966325",
+          "maxSize": 8192,
+          "name": "meta",
+          "presentable": false,
+          "required": false,
+          "system": false,
+          "type": "json"
+        },
+        {
+          "autogeneratePattern": "",
+          "help": "",
+          "hidden": false,
+          "id": "text3280375435",
+          "max": 40,
+          "min": 0,
+          "name": "ts",
+          "pattern": "",
+          "presentable": false,
+          "primaryKey": false,
+          "required": true,
+          "system": false,
+          "type": "text"
+        },
+        {
+          "hidden": false,
+          "id": "autodate2990389176",
+          "name": "created",
+          "onCreate": true,
+          "onUpdate": false,
+          "presentable": false,
+          "system": false,
+          "type": "autodate"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX `idx_chat_inbox_to` ON `chat_inbox` (`to`, `created`)"
+      ],
+      "created": "2026-10-22 07:47:08.842Z",
+      "updated": "2026-10-22 07:47:08.842Z",
+      "system": false
+    },
+    {
+      "id": "pbc_274306238",
+      "listRule": "from = @request.auth.id || to = @request.auth.id",
+      "viewRule": "from = @request.auth.id || to = @request.auth.id",
+      "createRule": "@request.auth.id != \"\" && from = @request.auth.id && status = \"invited\"",
+      "updateRule": "to = @request.auth.id",
+      "deleteRule": "from = @request.auth.id || to = @request.auth.id",
+      "name": "friendships",
+      "type": "base",
+      "fields": [
+        {
+          "autogeneratePattern": "[a-z0-9]{15}",
+          "help": "",
+          "hidden": false,
+          "id": "text3208210256",
+          "max": 15,
+          "min": 15,
+          "name": "id",
+          "pattern": "^[a-z0-9]+$",
+          "presentable": false,
+          "primaryKey": true,
+          "required": true,
+          "system": true,
+          "type": "text"
+        },
+        {
+          "cascadeDelete": true,
+          "collectionId": "_pb_users_auth_",
+          "help": "",
+          "hidden": false,
+          "id": "relation3105530224",
+          "maxSelect": 1,
+          "minSelect": 0,
+          "name": "from",
+          "presentable": false,
+          "required": true,
+          "system": false,
+          "type": "relation"
+        },
+        {
+          "cascadeDelete": true,
+          "collectionId": "_pb_users_auth_",
+          "help": "",
+          "hidden": false,
+          "id": "relation3616002756",
+          "maxSelect": 1,
+          "minSelect": 0,
+          "name": "to",
+          "presentable": false,
+          "required": true,
+          "system": false,
+          "type": "relation"
+        },
+        {
+          "help": "",
+          "hidden": false,
+          "id": "select2063623452",
+          "maxSelect": 1,
+          "name": "status",
+          "presentable": false,
+          "required": true,
+          "system": false,
+          "type": "select",
+          "values": [
+            "invited",
+            "accepted",
+            "declined"
+          ]
+        },
+        {
+          "autogeneratePattern": "",
+          "help": "",
+          "hidden": false,
+          "id": "text733324261",
+          "max": 120,
+          "min": 0,
+          "name": "from_name",
+          "pattern": "",
+          "presentable": false,
+          "primaryKey": false,
+          "required": false,
+          "system": false,
+          "type": "text"
+        },
+        {
+          "autogeneratePattern": "",
+          "help": "",
+          "hidden": false,
+          "id": "text3117248457",
+          "max": 120,
+          "min": 0,
+          "name": "to_name",
+          "pattern": "",
+          "presentable": false,
+          "primaryKey": false,
+          "required": false,
+          "system": false,
+          "type": "text"
+        },
+        {
+          "hidden": false,
+          "id": "autodate2990389176",
+          "name": "created",
+          "onCreate": true,
+          "onUpdate": false,
+          "presentable": false,
+          "system": false,
+          "type": "autodate"
+        },
+        {
+          "hidden": false,
+          "id": "autodate3332085495",
+          "name": "updated",
+          "onCreate": true,
+          "onUpdate": true,
+          "presentable": false,
+          "system": false,
+          "type": "autodate"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX `idx_friendships_pair` ON `friendships` (`from`, `to`)",
+        "CREATE INDEX `idx_friendships_to` ON `friendships` (`to`, `status`)"
+      ],
+      "created": "2026-10-23 08:42:50.601Z",
+      "updated": "2026-10-23 08:42:50.601Z",
+      "system": false
     }
   ]
 
