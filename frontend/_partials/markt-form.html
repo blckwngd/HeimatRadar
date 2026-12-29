@@ -1,0 +1,45 @@
+<section class="hr-schritt" data-schritt="ort">
+      <h3 data-i18n>Ort</h3>
+      <label><span data-i18n>Name des Flohmarkts</span>
+        <input type="text" name="name" maxlength="60"></label>
+      <div class="grid">
+        <label><span data-i18n>Postleitzahl</span>
+          <input type="text" name="zip" maxlength="10" autocomplete="off"></label>
+        <label><span data-i18n>Ort</span>
+          <input type="text" name="city" maxlength="60" autocomplete="off"></label>
+        <label><span data-i18n>Land</span>
+          <input type="text" name="country" maxlength="40" value="Deutschland"></label>
+      </div>
+      <label><span data-i18n>Gebiet</span>
+        <input type="text" name="area" maxlength="60">
+        <small data-i18n>(optional) steht auf der Karte beim Termin, sonst der Ort</small></label>
+      <label class="nurNeu" hidden><span data-i18n>Adresse der Website</span>
+        <input type="text" name="slug" maxlength="40" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <small id="slugVorschau"></small></label>
+    </section>
+
+    <section class="hr-schritt" data-schritt="termin">
+      <h3 data-i18n>Termin</h3>
+      <div class="grid">
+        <label><span data-i18n>Datum</span>
+          <input type="date" name="date"></label>
+        <label><span data-i18n>Beginn</span>
+          <input type="time" name="time_from" value="09:00"></label>
+        <label><span data-i18n>Ende</span>
+          <input type="time" name="time_to" value="16:00"></label>
+      </div>
+      <small data-i18n>Sieben Tage danach werden Stände und Kontaktdaten automatisch gelöscht.</small>
+    </section>
+
+    <section class="hr-schritt" data-schritt="kontakt">
+      <h3 data-i18n>Kontakt</h3>
+      <label><span data-i18n>E-Mail für Rückfragen</span>
+        <input type="email" name="contact_email" maxlength="100" autocomplete="off">
+        <small data-i18n>wird auf der Anmeldeseite veröffentlicht</small></label>
+      <label><span data-i18n>Telefon für Rückfragen</span>
+        <input type="tel" name="contact_phone" maxlength="30" autocomplete="off">
+        <small data-i18n>wird auf der Anmeldeseite veröffentlicht</small></label>
+      <label><span data-i18n>Verantwortlich für den Datenschutz</span>
+        <input type="text" name="controller" maxlength="160" autocomplete="off">
+        <small data-i18n>Name und Anschrift, steht im Datenschutzhinweis</small></label>
+    </section>

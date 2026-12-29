@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <script src="inc/heimatradar/markt.js"></script>
+  <title data-i18n>Flohmärkte</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n>Flohmärkte</h2>
+  <p id="keinZugang" class="hr-note" hidden data-i18n>Dafür fehlt dir die Berechtigung.</p>
+  <p id="fehler" class="hr-error" role="alert" hidden></p>
+  <p id="meldung" class="hr-note" role="status" hidden></p>
+
+  <article id="uebersicht" hidden>
+    <p id="listeLeer" hidden data-i18n>Es gibt noch keine weiteren Flohmärkte.</p>
+    <div id="listeTabelle" class="hr-table-wrap" hidden>
+      <table class="hr-table">
+        <thead><tr>
+          <th data-i18n>Name des Flohmarkts</th>
+          <th data-i18n>Datum</th>
+          <th data-i18n>Anmeldungen</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="liste"></tbody>
+      </table>
+    </div>
+    <button type="button" id="btnNeu" data-i18n>Neuen Flohmarkt anlegen</button>
+  </article>
+
+  <article id="assistent" hidden>
+    <progress id="fortschritt" value="1" max="5"></progress>
+    <form id="marktForm" class="hr-form" novalidate>
+    <!--#include markt-form-->
+
+    <section class="hr-schritt" data-schritt="team">
+      <h3 data-i18n>Organisation</h3>
+      <label><span data-i18n>E-Mail-Adressen der Organisator:innen, eine je Zeile</span>
+        <textarea name="team" rows="4" autocapitalize="none" spellcheck="false"></textarea>
+        <small data-i18n>Sie sehen die Anmeldungen, geben sie frei und bekommen die Benachrichtigungen.</small></label>
+    </section>
+
+    <section class="hr-schritt" data-schritt="pruefen">
+      <h3 data-i18n>Prüfen und anlegen</h3>
+      <dl id="zusammenfassung"></dl>
+    </section>
+
+    <div class="hr-actions">
+      <button type="button" id="btnZurueck" class="secondary outline" data-i18n>Zurück</button>
+      <button type="submit" id="btnWeiter" data-i18n>Weiter</button>
+      <button type="submit" id="btnAnlegen" hidden data-i18n>Flohmarkt anlegen</button>
+    </div>
+    </form>
+  </article>
+
+  <article id="fertig" hidden>
+    <h3 data-i18n>Der Flohmarkt ist angelegt.</h3>
+    <p><a id="fertigLink" href="#"></a></p>
+    <p data-i18n>Die Organisator:innen haben eine Mail mit ihrem Zugang bekommen.</p>
+    <p id="fertigOhneOrt" class="hr-error" hidden data-i18n>Der Ort wurde auf der Karte nicht gefunden. Bitte Postleitzahl und Ort in den Einstellungen prüfen.</p>
+    <p id="fertigTeam" class="hr-error" hidden></p>
+    <button type="button" id="btnFertig" class="secondary" data-i18n>Zur Übersicht</button>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  // Assistent für weitere Flohmärkte. Anlegen, Rechte und Seiten macht der
+  // Agent (Auftrag `create`); diese Seite sammelt nur die Angaben.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => HR_I18N.t(s, w)
+    const $ = (id) => document.getElementById(id)
+    if (!client.isLoggedIn()) { window.location.href = 'login.html?weiter=flohmaerkte'; return }
+    if (!await client.istBetreiber()) { $('keinZugang').hidden = false; return }
+
+    const form = $('marktForm')
+    const schritte = [...form.querySelectorAll('.hr-schritt')]
+    const wurzel = new URL('.', location.href).href
+    let aktuell = 0, slugVonHand = false
+    form.querySelector('.nurNeu').hidden = false
+
+    const fehler = (text) => { $('fehler').textContent = text || ''; $('fehler').hidden = !text }
+    const zeige = (id) => { for (const x of ['uebersicht', 'assistent', 'fertig']) $(x).hidden = x !== id }
+    const adressen = () => marktFeld(form, 'team').value.split(/[\s,;]+/).filter(Boolean)
+
+    async function uebersicht() {
+      zeige('uebersicht')
+      const r = await client.runJob('list')
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      const body = $('liste')
+      body.textContent = ''
+      for (const m of r.markets) {
+        const tr = document.createElement('tr')
+        const zelle = (inhalt, titel) => {
+          const td = document.createElement('td')
+          td.append(inhalt)
+          if (titel) td.dataset.label = t(titel)
+          tr.append(td)
+          return td
+        }
+        const link = (text, href) => { const a = document.createElement('a'); a.href = href; a.textContent = text; return a }
+        zelle(link(m.name, m.slug + '/karte.html'))
+        zelle(m.date, 'Datum')
+        zelle(String(m.stalls), 'Anmeldungen').className = 'hr-col-anzahl'
+        const aktion = zelle(link(t('Einstellungen'), m.slug + '/einstellungen.html'))
+        if (!m.stalls) {
+          const weg = document.createElement('button')
+          weg.type = 'button'; weg.className = 'hr-mini secondary outline'; weg.textContent = t('entfernen')
+          weg.addEventListener('click', async () => {
+            if (!confirm(t('„{name}“ entfernen? Die Website dieses Flohmarkts wird gelöscht.', { name: m.name }))) return
+            weg.disabled = true
+            const e = await client.runJob('remove', { market: m.slug })
+            fehler(e.ok ? '' : auftragFehler(e.code))
+            await uebersicht()
+          })
+          aktion.append(' ', weg)
+        }
+        body.append(tr)
+      }
+      $('listeLeer').hidden = r.markets.length > 0
+      $('listeTabelle').hidden = r.markets.length === 0
+    }
+
+    function schritt(n) {
+      aktuell = Math.max(0, Math.min(schritte.length - 1, n))
+      schritte.forEach((s, i) => { s.hidden = i !== aktuell })
+      const letzter = aktuell === schritte.length - 1
+      $('fortschritt').value = aktuell + 1
+      $('btnWeiter').hidden = letzter
+      $('btnAnlegen').hidden = !letzter
+      if (letzter) zusammenfassen()
+      schritte[aktuell].querySelector('input, textarea')?.focus()
+    }
+
+    function zusammenfassen() {
+      const m = marktLesen(form)
+      const zeilen = [
+        ['Name des Flohmarkts', m.name],
+        ['Ort', `${m.zip} ${m.city}, ${m.country}`],
+        ['Adresse der Website', wurzel + marktFeld(form, 'slug').value + '/'],
+        ['Termin', `${m.date.split('-').reverse().join('.')}, ${m.time_from}–${m.time_to}`],
+        ['Kontakt', `${m.contact_email}, ${m.contact_phone}`],
+        ['Verantwortlich für den Datenschutz', m.controller],
+        ['Organisation', adressen().join(', ')],
+      ]
+      const dl = $('zusammenfassung')
+      dl.textContent = ''
+      for (const [titel, wert] of zeilen) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd')
+        dt.textContent = t(titel); dd.textContent = wert
+        dl.append(dt, dd)
+      }
+    }
+
+    /** Leere Pflichtfelder gleich hier melden, alles Weitere prüft der Agent. */
+    function lueckenIm(abschnitt) {
+      const errors = {}
+      for (const el of abschnitt.querySelectorAll('[name]')) {
+        if (!el.value.trim() && !['area', 'country'].includes(el.name)) errors[el.name] = 'missing'
+        else if (!el.checkValidity()) errors[el.name] = 'invalid'
+      }
+      return errors
+    }
+
+    const slugZeigen = () => { $('slugVorschau').textContent = wurzel + (marktFeld(form, 'slug').value || '…') + '/' }
+    marktFeld(form, 'slug').addEventListener('input', () => { slugVonHand = true; slugZeigen() })
+    marktFeld(form, 'city').addEventListener('input', (ev) => {
+      if (!slugVonHand) { marktFeld(form, 'slug').value = slugVorschlag(ev.target.value); slugZeigen() }
+    })
+
+    $('btnNeu').addEventListener('click', () => { form.reset(); slugVonHand = false; slugZeigen(); fehler(''); marktFehler(form); zeige('assistent'); schritt(0) })
+    $('btnZurueck').addEventListener('click', () => { if (aktuell) schritt(aktuell - 1); else uebersicht() })
+    $('btnFertig').addEventListener('click', uebersicht)
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault()
+      fehler('')
+      if (aktuell < schritte.length - 1) {
+        const luecke = marktFehler(form, lueckenIm(schritte[aktuell]))
+        if (luecke) luecke.focus(); else schritt(aktuell + 1)
+        return
+      }
+      const btn = $('btnAnlegen')
+      btn.disabled = true; btn.ariaBusy = 'true'
+      try {
+        const r = await client.runJob('create', { data: { ...marktLesen(form), slug: marktFeld(form, 'slug').value.trim(), team: adressen() } })
+        if (!r.ok) {
+          fehler(auftragFehler(r.code))
+          const feld = marktFehler(form, r.errors)
+          if (feld) { schritt(schritte.findIndex(s => s.contains(feld))); feld.focus() }
+          return
+        }
+        $('fertigLink').href = r.slug + '/karte.html'
+        $('fertigLink').textContent = wurzel + r.slug + '/'
+        $('fertigOhneOrt').hidden = r.place_found
+        $('fertigTeam').hidden = !r.failed.length
+        $('fertigTeam').textContent = t('Nicht aufgenommen: {liste}', { liste: r.failed.join(', ') })
+        zeige('fertig')
+      } catch (e) {
+        console.error('Anlegen fehlgeschlagen:', e)
+        fehler(auftragFehler(''))
+      } finally { btn.disabled = false; btn.ariaBusy = 'false' }
+    })
+
+    await uebersicht()
+  })
+</script>
+
+</body>
+</html>

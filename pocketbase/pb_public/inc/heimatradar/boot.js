@@ -27,7 +27,9 @@
 
   async function loadConfig() {
     try {
-      const r = await fetch(BASE + 'config.json', { cache: 'no-cache' })
+      // Neben der SEITE, nicht neben der Bibliothek: Weitere Flohmärkte liegen
+      // in eigenen Ordnern und teilen sich inc/.
+      const r = await fetch('config.json', { cache: 'no-cache' })
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return Object.assign({}, FALLBACK, await r.json())
     } catch (err) {
@@ -57,6 +59,8 @@
     HR.config = config
     HR.client = new HeimatRadarClient({
       pocketbase_uri: config.pocketbase_uri || window.location.origin,
+      market: config.market || '',
+      orga_gruppe: config.orga_gruppe || '',
     })
     HR.client.checkLoginState()
     fillLanguageSelect(config)
@@ -69,6 +73,7 @@
       datum: config.event_datum, zeit: config.event_zeit, gebiet: config.event_gebiet,
       ort: config.event_ort, plz: config.event_plz, land: config.event_land,
       mail: config.kontakt_mail, telefon: config.kontakt_telefon,
+      verantwortlich: config.kontakt_verantwortlich || config.kontakt_mail,
     }
     Promise.resolve().then(() => window.HR_setzePlatzhalter?.(werte))
     // Den Menüpunkt „Anmeldungen" nur Mitgliedern der Orga-Gruppe zeigen. Das
@@ -79,6 +84,13 @@
       HR.client.istOrganisator().then(ja => {
         if (!ja) return
         for (const el of document.getElementsByClassName('isOrga')) el.style.display = ''
+      }).catch(() => {})
+      HR.client.istBetreiber().then(ja => {
+        if (!ja) return
+        for (const el of document.getElementsByClassName('isBetreiber')) {
+          el.style.display = ''
+          el.href = BASE + 'flohmaerkte.html'   // gibt es nur an der Wurzel
+        }
       }).catch(() => {})
     }
     return HR

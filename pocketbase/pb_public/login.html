@@ -49,6 +49,8 @@
          die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
          Link kann also nicht serverseitig entschieden werden. -->
     <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <!-- Nur für die Betreiber-Gruppe; das Ziel setzt boot.js. -->
+    <a href="#" class="isBetreiber" style="display:none" data-page="flohmaerkte" data-i18n>Flohmärkte</a>
     <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
@@ -101,7 +103,10 @@
     }
 
     const doLogin = (email, password) =>
-      client.ajna.login(email, password).then(() => { window.location.href = 'registrierung.html' })
+      client.ajna.login(email, password).then(() => { 
+        const weiter = new URLSearchParams(location.search).get('weiter')
+        window.location.href = (['orga', 'einstellungen', 'flohmaerkte'].includes(weiter) ? weiter : 'registrierung') + '.html'
+      })
 
     form.addEventListener('submit', (e) => {
       e.preventDefault()

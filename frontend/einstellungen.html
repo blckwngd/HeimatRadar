@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <!--#include head-->
+  <script src="inc/heimatradar/markt.js"></script>
+  <title data-i18n>Einstellungen</title>
+</head>
+<body>
+
+<main class="container">
+  <!--#include nav-->
+
+  <h2 data-i18n>Einstellungen</h2>
+  <p id="keinZugang" class="hr-note" hidden data-i18n>Dafür fehlt dir die Berechtigung.</p>
+  <p id="fehler" class="hr-error" role="alert" hidden></p>
+  <p id="meldung" class="hr-note" role="status" hidden></p>
+
+  <article id="angaben" hidden>
+    <form id="marktForm" class="hr-form" novalidate>
+    <!--#include markt-form-->
+    <button type="submit" id="btnSpeichern" data-i18n>Speichern</button>
+    </form>
+  </article>
+
+  <article id="team" hidden>
+    <h3 data-i18n>Organisation</h3>
+    <div class="hr-table-wrap"><table class="hr-table"><tbody id="teamListe"></tbody></table></div>
+    <form id="teamForm" class="hr-form" novalidate>
+      <label><span data-i18n>Person per E-Mail-Adresse aufnehmen</span>
+        <input type="email" name="team" maxlength="100" autocomplete="off"></label>
+      <button type="submit" class="secondary" data-i18n>Aufnehmen</button>
+    </form>
+  </article>
+
+  <!--#include footer-->
+</main>
+
+<script>
+  // Termin, Kontakt und Organisation eines Flohmarkts. Schreiben darf der
+  // Agent; er prüft, ob der Auftrag aus der Organisation dieses Ortes kommt.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => HR_I18N.t(s, w)
+    const $ = (id) => document.getElementById(id)
+    if (!client.isLoggedIn()) { window.location.href = 'login.html?weiter=einstellungen'; return }
+    if (!await client.istOrganisator() && !await client.istBetreiber()) { $('keinZugang').hidden = false; return }
+
+    const form = $('marktForm')
+    const fehler = (text) => { $('fehler').textContent = text || ''; $('fehler').hidden = !text; if (text) $('meldung').hidden = true }
+    const melde = (text) => { fehler(''); $('meldung').textContent = t(text); $('meldung').hidden = false }
+
+    async function auftrag(command, params) {
+      try { return await client.runJob(command, params) }
+      catch (e) { console.error(command, e); return { ok: false, code: '' } }
+    }
+
+    // Der Haupt-Flohmarkt steht in config.js auf dem Server; hier gibt es für
+    // ihn nur die Organisation.
+    if (client.market) {
+      let markt = (await client.ajna.publicSettings())['heimatradar.market.' + client.market]
+      if (typeof markt === 'string') markt = JSON.parse(markt)
+      marktFuellen(form, markt || {})
+      $('angaben').hidden = false
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        const btn = $('btnSpeichern')
+        btn.disabled = true; btn.ariaBusy = 'true'
+        const r = await auftrag('update', { data: marktLesen(form) })
+        btn.disabled = false; btn.ariaBusy = 'false'
+        marktFehler(form, r.errors)?.focus()
+        if (!r.ok) return fehler(auftragFehler(r.code))
+        melde('Gespeichert.')
+        if (!r.place_found) fehler(t('Der Ort wurde auf der Karte nicht gefunden. Bitte Postleitzahl und Ort in den Einstellungen prüfen.'))
+      })
+    }
+
+    async function team() {
+      const r = await auftrag('team_list')
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      const body = $('teamListe')
+      body.textContent = ''
+      for (const p of r.team) {
+        const tr = document.createElement('tr')
+        const wer = document.createElement('td'), stand = document.createElement('td'), aktion = document.createElement('td')
+        wer.textContent = p.email
+        stand.textContent = p.active ? '' : t('Passwort noch nicht festgelegt')
+        const weg = document.createElement('button')
+        weg.type = 'button'; weg.className = 'hr-mini secondary outline'; weg.textContent = t('entfernen')
+        weg.addEventListener('click', async () => {
+          if (!confirm(t('{wer} aus der Organisation entfernen?', { wer: p.email }))) return
+          weg.disabled = true
+          const e = await auftrag('team_remove', { member: p.id })
+          fehler(e.ok ? '' : auftragFehler(e.code))
+          await team()
+        })
+        aktion.append(weg)
+        tr.append(wer, stand, aktion)
+        body.append(tr)
+      }
+      $('team').hidden = false
+    }
+
+    $('teamForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault()
+      const f = ev.target, btn = f.querySelector('button')
+      btn.disabled = true
+      const r = await auftrag('team_add', { email: marktFeld(f, 'team').value.trim() })
+      btn.disabled = false
+      marktFehler(f, r.errors)
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      f.reset()
+      melde('Aufgenommen. Die Person bekommt eine Mail mit ihrem Zugang.')
+      await team()
+    })
+
+    await team()
+  })
+</script>
+
+</body>
+</html>

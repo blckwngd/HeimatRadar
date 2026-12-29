@@ -99,6 +99,8 @@ module.exports = {
   kontakt_mail: "info@example.org",
   /** Telefonnummer für Rückfragen. Leer lassen, wenn es keine gibt. */
   kontakt_telefon: "01234/567890",
+  /** Verantwortlich im Sinne der DSGVO, mit Anschrift — steht im Datenschutzhinweis. */
+  kontakt_verantwortlich: "Musterverein e.V., Musterweg 1, 12345 Musterstadt",
   /** Bearbeiten eigener Einträge per Login aktivieren? */
   enable_entry_edit: true,
 

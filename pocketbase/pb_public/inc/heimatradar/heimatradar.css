@@ -337,3 +337,7 @@ a.hr-mini:hover, a.hr-mini:focus {
 .hr-kontaktblock dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0; }
 .hr-kontaktblock dt { font-weight: 600; opacity: 0.75; }
 .hr-kontaktblock dd { margin: 0; word-break: break-word; }
+
+/* Assistent und Einstellungen eines Flohmarkts */
+.hr-schritt[hidden] { display: none; }
+.hr-feldfehler { color: #b3261e; }

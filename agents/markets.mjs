@@ -1,0 +1,149 @@
+// markets.mjs — mehrere Flohmärkte auf EINER Instanz: Eingaben prüfen,
+// Konfiguration ableiten, Verfallsdatum rechnen. Reine Funktionen ohne
+// PocketBase, damit sie sich testen lassen (tools/markets.test.mjs).
+//
+// WAS EIN FLOHMARKT IST: ein `settings`-Datensatz `heimatradar.market.<slug>`
+// (öffentlich lesbar, nur der Agent kann ihn schreiben), eine Ajna-Gruppe für
+// seine Organisation und ein Ordner `pb_public/<slug>/` mit erzeugten Seiten.
+// Der HAUPT-Flohmarkt hat den leeren Slug: Er steht weiter in
+// pb_hooks/config.js und agents/.env und liegt an der Wurzel der Website.
+//
+// PERSÖNLICHES GEHÖRT NICHT IN DIESEN DATENSATZ. Er ist für jeden lesbar; an
+// wen Benachrichtigungen gehen, ergibt sich deshalb aus der Gruppe.
+
+export const MARKET_KEY_PREFIX = 'heimatradar.market.'
+export const ROOT_STATE_KEY = 'heimatradar.root'
+
+/** Ordner und Seitennamen, die ein Slug nicht verdecken darf. */
+export const RESERVED_SLUGS = new Set(['inc', 'lang', 'api', 'static', 'assets', 'admin', 'www',
+  'index', 'karte', 'registrierung', 'registriert', 'login', 'druck', 'konto', 'orga', 'freigabe',
+  'flohmaerkte', 'einstellungen', 'root', 'de', 'en', 'tr', 'pl', 'uk'])
+
+/** „Bad Hönningen" → „bad-hoenningen" */
+export function slugify(text) {
+  return String(text || '').toLowerCase()
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '')
+}
+
+export function slugProblem(slug) {
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/.test(String(slug || ''))) return 'format'
+  if (RESERVED_SLUGS.has(slug)) return 'reserved'
+  return null
+}
+
+/** Deutsches oder ISO-Datum → Date (lokale Mitternacht). null bei Unsinn. */
+export function parseDate(text) {
+  const s = String(text || '').trim()
+  let y, m, d
+  let hit = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/)
+  if (hit) [, d, m, y] = hit
+  else if ((hit = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [, y, m, d] = hit
+  else return null
+  const date = new Date(Number(y), Number(m) - 1, Number(d))
+  // 31.02. rollt sonst still in den März.
+  return date.getMonth() === Number(m) - 1 && date.getDate() === Number(d) ? date : null
+}
+
+/** Ende des n-ten Tages nach der Veranstaltung. null, wenn abgeschaltet oder unlesbar. */
+export function expiryOf(eventDate, days) {
+  const n = Number(days), date = parseDate(eventDate)
+  if (!Number.isFinite(n) || n <= 0 || !date) return null
+  date.setDate(date.getDate() + n + 1)
+  return date
+}
+
+const EMAIL = /^[^\s@<>"'(),;:\\]+@[^\s@<>"'(),;:\\]+\.[A-Za-z0-9-]{2,}$/
+export const isEmail = (s) => typeof s === 'string' && s.length <= 100 && EMAIL.test(s)
+
+/**
+ * Text aus einem Formular. Spitze Klammern und Anführungszeichen sind
+ * VERBOTEN, nicht maskiert: Die Werte landen in erzeugten Seiten und über
+ * i18n.js in innerHTML, und alle Flohmärkte teilen sich eine Herkunft — ein
+ * eingeschleustes Script könnte Anmeldungen der anderen Orte mitlesen.
+ * Geschweifte Klammern sind die Platzhalter-Schreibweise der Sprachdateien.
+ */
+function text(value, max) {
+  const s = String(value ?? '').replace(/\s+/g, ' ').trim()
+  return s.length > max || /[<>"`{}\\\u0000-\u001f]/.test(s) ? null : s
+}
+
+/**
+ * Angaben aus dem Assistenten prüfen.
+ * @returns {{ok: boolean, value: object, errors: Object<string,string>}}
+ *          errors: Feld → Code (missing | invalid | past)
+ */
+export function validateMarket(data, now = new Date()) {
+  const d = data && typeof data === 'object' ? data : {}
+  const errors = {}, value = {}
+  const take = (field, max, required) => {
+    const s = text(d[field], max)
+    if (s === null) errors[field] = 'invalid'
+    else if (!s && required) errors[field] = 'missing'
+    else value[field] = s
+  }
+  take('name', 60, true)
+  take('city', 60, true)
+  take('country', 40, false)
+  if (value.country === '') value.country = 'Deutschland'
+  take('area', 60, false)
+  if (value.area === '') value.area = value.city
+  take('controller', 160, true)
+
+  value.zip = String(d.zip ?? '').trim()
+  if (!value.zip) errors.zip = 'missing'
+  else if (!/^[A-Za-z0-9 -]{3,10}$/.test(value.zip)) errors.zip = 'invalid'
+
+  const date = parseDate(d.date)
+  if (!d.date) errors.date = 'missing'
+  else if (!date) errors.date = 'invalid'
+  else if (date.getTime() + 86400000 <= now.getTime()) errors.date = 'past'
+  else value.date = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`
+
+  const time = /^([01]?\d|2[0-3]):([0-5]\d)$/
+  for (const f of ['time_from', 'time_to']) {
+    const s = String(d[f] ?? '').trim()
+    if (!s) errors[f] = 'missing'
+    else if (!time.test(s)) errors[f] = 'invalid'
+    else value[f] = s.padStart(5, '0')
+  }
+  if (value.time_from && value.time_to && value.time_from >= value.time_to) errors.time_to = 'invalid'
+
+  value.contact_email = String(d.contact_email ?? '').trim()
+  if (!value.contact_email) errors.contact_email = 'missing'
+  else if (!isEmail(value.contact_email)) errors.contact_email = 'invalid'
+  value.contact_phone = String(d.contact_phone ?? '').trim()
+  if (!value.contact_phone) errors.contact_phone = 'missing'
+  else if (!/^\+?[0-9 ()/-]{3,30}$/.test(value.contact_phone)) errors.contact_phone = 'invalid'
+
+  return { ok: Object.keys(errors).length === 0, value, errors }
+}
+
+/** „09:00", „16:30" → „9-16:30 Uhr", wie es in der Hauptkonfiguration steht. */
+export function timeText(from, to) {
+  const short = (s) => { const [h, m] = s.split(':'); return Number(h) + (m === '00' ? '' : ':' + m) }
+  return `${short(from)}-${short(to)} Uhr`
+}
+
+/**
+ * Website-Konfiguration eines Flohmarkts: technische Vorgaben (Sprachen,
+ * Gruppierung, Freigabepflicht) vom Haupt-Flohmarkt, alles Örtliche von hier.
+ */
+export function siteConfig(rootConfig, market) {
+  return {
+    ...rootConfig,
+    initial_page: 'karte',
+    initial_coords: market.coords || rootConfig.initial_coords,
+    event_plz: market.zip, event_ort: market.city, event_land: market.country,
+    event_datum: market.date,
+    event_zeit: timeText(market.time_from, market.time_to),
+    event_gebiet: market.area,
+    kontakt_mail: market.contact_email,
+    kontakt_telefon: market.contact_phone,
+    kontakt_verantwortlich: market.controller,
+    market: market.slug,
+    market_name: market.name,
+    orga_gruppe: market.group,
+  }
+}

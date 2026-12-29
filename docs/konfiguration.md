@@ -17,6 +17,7 @@ wichtigsten:
 |---|---|
 | `event_plz`, `event_ort`, `event_land` | Ort der Veranstaltung — Teilnehmende geben nur Straße und Hausnummer an |
 | `initial_coords`, `initial_zoom` | Startausschnitt der Karte (die Karte passt sich an die Stände an, sobald welche da sind) |
+| `kontakt_verantwortlich` | Verantwortlich im Sinne der DSGVO, mit Anschrift; steht im Datenschutzhinweis (fehlt es, steht dort `kontakt_mail`) |
 | `languages`, `initial_page` | angebotene Sprachen (mitgeliefert: `de`, `en`, `tr`, `pl`, `uk`; Türkisch, Polnisch und Ukrainisch sind maschinell übersetzt und noch nicht gegengelesen); Startseite (`karte` oder `registrierung`) |
 | `requireEntryValidation` | müssen Einträge erst freigegeben werden? (`true` — sonst sind sie sofort öffentlich) |
 | `enable_entry_edit` | dürfen Teilnehmende ihre Stände nach Login bearbeiten? |
@@ -93,7 +94,7 @@ ist **mobil gebaut**: Freigaben passieren zwischendurch.
 2. **`ORGA_GRUPPE` setzen** in `agents/.env` (oder über `npm run setup`) — auf
    genau diesen Namen.
 3. **Agent neu starten.** Er sucht die Gruppe, trägt ihr auf jedem Stand
-   `view` + `edit` und die Interaktion `contact` ein (auch rückwirkend für den
+   `view` + `edit` ein (auch rückwirkend für den
    Bestand; eine bestehende Berechtigung wird ergänzt, nicht ersetzt) und
    veröffentlicht die Gruppenkennung als Einstellung
    `heimatradar.orga_gruppe`.
@@ -107,29 +108,20 @@ der niemand ist.
 ### Wer hat den Stand eingetragen?
 
 Die Spalte „Eingetragen von" zeigt Name, Mailadresse, Telefonnummer und den
-Kommentar aus der Anmeldung. Das geht **nicht** über die `users`-Collection —
-dort gilt weiterhin `id = @request.auth.id`, niemand sieht ein fremdes Konto.
-Ajna hat dafür einen eigenen, engen Zugang:
+Kommentar aus der Anmeldung. Die Angaben stehen in einem **eigenen Datensatz je
+Stand** (`type: fleamarket-contact`), nicht am Konto: Ein Konto gilt für alle
+Flohmärkte einer Instanz, und jede Organisation soll nur sehen, was ihr
+mitgeteilt wurde. Lesen dürfen ihn die eintragende Person und die Orga-Gruppe
+dieses Flohmarkts, er wird nie öffentlich.
 
-```
-GET /api/objects/{id}/owner?app=heimatradar
-```
+Ajnas Zugang `GET /api/objects/{id}/owner` (Interaktion `contact`) benutzt
+HeimatRadar nicht mehr; der Agent nimmt das Recht bei älteren Ständen zurück und
+übernimmt deren Kontaktdaten beim Start in eigene Datensätze.
 
-Freigeschaltet ist er für den Besitzer selbst und für jeden, dem eine
-Berechtigung die Interaktion `contact` zuspricht — das trägt der Agent der
-Orga-Gruppe ein. **Nur benannte Subjekte zählen:** eine Berechtigung für
-`everyone` oder `authenticated` gibt keine Kontaktdaten frei, auch wenn
-`contact` darin steht. Sonst würde ein Haken an der falschen Stelle die
-Adressen aller Teilnehmer öffentlich machen.
-
-`?app=heimatradar` liefert zusätzlich nur den HeimatRadar-Abschnitt aus
-`app_data`, nicht das ganze Feld — dort stehen die Daten aller Anwendungen
-über diesen Menschen.
-
-Die Namen werden **nach** der Tabelle nachgeladen, höchstens vier Abrufe
-gleichzeitig. Die Liste steht also sofort, die Spalte füllt sich tröpfchenweise.
-Wer nicht in der Gruppe ist, bekommt 403 und sieht einen Strich — die Seite
-funktioniert weiter.
+| | Kontaktdaten |
+|---|---|
+| ohne Erinnerungswunsch | weg, sobald der Stand weg ist |
+| mit Erinnerungswunsch | gekürzt auf Name und E-Mail, höchstens 5 Jahre |
 
 ### Superuser-Logins für Verwalter? Nicht nötig
 

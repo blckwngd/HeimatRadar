@@ -119,7 +119,7 @@
       <!-- Sachstand September 2026: Geocoding über Google, Konto auf dem Server,
            Passwort-Mail, Selbstlöschung über die Konto-Seite. Juristische
            Prüfung liegt beim Verein. -->
-      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und ggf. auf Flyern und Plakaten veröffentlicht, damit Besucher:innen den Stand finden; für die Anzeige auf der Karte wird die Adresse einmalig an den Geocoding-Dienst von Google übermittelt. Name, E-Mail-Adresse, Telefonnummer und Kommentar werden nicht veröffentlicht. Für deinen Eintrag entsteht ein Konto auf unserem Server; mit E-Mail-Adresse erhältst du daraus eine Mail zur Vergabe eines Passworts. Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von 7 Tagen nach der Veranstaltung. Du kannst deine Stände und dein Konto jederzeit selbst löschen (Seite „Konto“) oder die Löschung bei uns beantragen. Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du jederzeit widerrufen kannst. Verantwortlich ist ReThink e.V., Hauptstraße 127, 56566 Neuwied. Eine Weitergabe an Dritte zu anderen Zwecken findet nicht statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
+      <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und ggf. auf Flyern und Plakaten veröffentlicht, damit Besucher:innen den Stand finden; für die Anzeige auf der Karte wird die Adresse einmalig an den Geocoding-Dienst von Google übermittelt. Name, E-Mail-Adresse, Telefonnummer und Kommentar werden nicht veröffentlicht. Für deinen Eintrag entsteht ein Konto auf unserem Server; mit E-Mail-Adresse erhältst du daraus eine Mail zur Vergabe eines Passworts. Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von 7 Tagen nach der Veranstaltung. Du kannst deine Stände und dein Konto jederzeit selbst löschen (Seite „Konto“) oder die Löschung bei uns beantragen. Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du jederzeit widerrufen kannst. Verantwortlich ist {verantwortlich}. Eine Weitergabe an Dritte zu anderen Zwecken findet nicht statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
     </section>
 
     <p id="regError" class="hr-error" role="alert" hidden></p>
@@ -151,22 +151,18 @@
     /**
      * Kontaktdaten des Teilnehmers über dem Formular anzeigen (nur Verwalter).
      *
-     * Die Daten kommen NICHT aus `users` — dort sieht jedes Konto nur sich
-     * selbst. Ajna gibt sie über einen eigenen, engen Zugang heraus, den die
-     * Interaktion `contact` in der Berechtigung der Orga-Gruppe freischaltet.
-     * Fehlt sie (ältere Instanz, Agent nie gelaufen), kommt `null` zurück und
-     * der Block bleibt weg — dann fehlt eine Bequemlichkeit, nicht die Seite.
+     * Eigener Datensatz je Stand; lesen darf ihn nur die Gruppe dieses
+     * Flohmarkts. Fehlt er, bleibt der Block weg.
      */
     async function zeigeKontakt(standId) {
-      const k = await client.getEintragender(standId)
+      const k = await client.getContact(standId)
       if (!k) return
-      const hr = (k.app_data && k.app_data.heimatradar) || {}
       const zeilen = [
-        [HR_I18N.t('Name'), hr.name || k.name || k.username || '', null],
+        [HR_I18N.t('Name'), k.name || '', null],
         [HR_I18N.t('E-Mail'), k.email || '', k.email ? 'mailto:' + k.email : null],
-        [HR_I18N.t('Telefon'), k.telefon || '',
-          k.telefon ? 'tel:' + String(k.telefon).replace(/[^\d+]/g, '') : null],
-        [HR_I18N.t('Kommentar'), hr.kommentar || '', null],
+        [HR_I18N.t('Telefon'), k.phone || '',
+          k.phone ? 'tel:' + String(k.phone).replace(/[^\d+]/g, '') : null],
+        [HR_I18N.t('Kommentar'), k.comment || '', null],
       ].filter(z => z[1])
       if (!zeilen.length) return
       const liste = document.getElementById('kontaktFremdListe')
@@ -211,6 +207,12 @@
     // Bis die Auskunft da ist (oder wenn sie ausfällt), gilt das strengere
     // Ende: Adresse Pflicht — der Server sagt im Zweifel ohnehin 403.
     ;(async () => {
+      // Zuerst der eigene Flohmarkt: Er kann geschlossen sein, während andere
+      // auf derselben Instanz noch annehmen. Bearbeiten bleibt möglich.
+      if (!new URLSearchParams(location.search).get('stand') && !await client.signupOpen().catch(() => true)) {
+        for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
+        return fail('Anmeldungen sind derzeit nicht möglich.')
+      }
       let regel = { guests: true, requireEmail: true }
       try { regel = await client.ajna.signupPolicy() }
       catch (e) { console.warn('[registrierung] Anmelderegel der Instanz nicht lesbar: ' + (e && e.message || e)) }
@@ -242,11 +244,15 @@
         const emailEl = document.getElementById('email')
         emailEl.value = me.email || ''
         emailEl.readOnly = true         // E-Mail = Login-Identität; Ändern kommt später
-        document.getElementById('phone').value = me.telefon || ''
-        document.getElementById('kommentar').value = hr.kommentar || ''
+        // Beim Bearbeiten die Angaben zu DIESEM Stand, sonst die letzten —
+        // ohne Kommentar, der galt dem anderen Stand.
+        const k = (standParam ? await client.getContact(standParam) : await client.getLastContact()) || {}
+        if (k.name) document.getElementById('name').value = k.name
+        document.getElementById('phone').value = k.phone || me.telefon || ''
+        document.getElementById('kommentar').value = standParam ? (k.comment || '') : ''
         document.getElementById('inputTeilnahme').checked = true
         document.getElementById('inputDatenschutz').checked = true
-        document.getElementById('inputErinnerung').checked = hr.erinnerung === true
+        document.getElementById('inputErinnerung').checked = (standParam ? k.reminder : (k.reminder ?? hr.erinnerung)) === true
       }
       if (!standParam) {
         document.getElementById('noteNew').hidden = false
@@ -318,13 +324,14 @@
       }
     })
 
-    const standDaten = (f) => ({
-      type: 'hofflohmarkt-stand',
-      state: { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl,
+    const standDaten = (f) => ({ strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl,
                icon: 'store', source: 'heimatradar',
                // Ohne Freigabepflicht gleich verifiziert — der Agent veröffentlicht dann sofort.
-               verifiziert: !config.requireEntryValidation },
-    })
+               verifiziert: !config.requireEntryValidation })
+
+    // Was nur die Organisation DIESES Flohmarkts erfährt.
+    const kontaktDaten = (f, email) => ({ name: f.name, email: email || '', phone: f.telefon,
+      comment: f.kommentar, reminder: f.erinnerung })
 
     async function saveLoggedIn(f) {
       const me = client.ajna.currentUser()
@@ -336,12 +343,12 @@
       // geändert. `users.updateRule` lässt ohnehin nur das eigene Konto zu —
       // also werden die Felder bei fremden Ständen gar nicht angeboten.
       if (!fremderStand) {
-        // App-eigene Nutzerdaten liegen namensgetrennt in app_data — so bleibt
-        // die users-Collection über alle Ajna-Anwendungen hinweg dieselbe.
-        // users.name bleibt unangetastet (bei Ajna eindeutig, siehe oben).
+        // Am Konto bleibt nur der Name, zum Vorbelegen; alles Übrige steht beim
+        // Stand. users.name bleibt unangetastet (bei Ajna eindeutig, siehe oben).
         const appData = me.app_data || {}
-        appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name, kommentar: f.kommentar, erinnerung: f.erinnerung })
-        await client.ajna.updateCurrentUser({ telefon: f.telefon, app_data: appData })
+        appData.heimatradar = Object.assign({}, appData.heimatradar, { name: f.name })
+        await client.ajna.updateCurrentUser({ app_data: appData })
+        if (editId) await client.saveContact(editId, kontaktDaten(f, me.email))
       }
 
       if (editId) {
@@ -358,7 +365,7 @@
           { strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl })
         await client.ajna.updateObject(editId, { state: st })
       } else {
-        await client.ajna.createObject(standDaten(f))
+        await client.createEntry(standDaten(f), { ...kontaktDaten(f, me.email), consent_at: new Date().toISOString() })
       }
       window.location.href = editId ? 'registriert.html?was=geaendert' : 'registriert.html?was=neu'
     }
@@ -383,11 +390,8 @@
       const key = zufall(24)
       const daten = {
         password: key, passwordConfirm: key, emailVisibility: false,
-        telefon: f.telefon,
-        // erinnerung = Wunsch nach der Erinnerungsmail im nächsten Jahr;
-        // einwilligung = wann Teilnahme und Datenschutzhinweis zugesagt wurden.
-        app_data: { heimatradar: { name: f.name, kommentar: f.kommentar, erinnerung: f.erinnerung,
-                                   einwilligung: new Date().toISOString(), angelegt_von_hr: true } },
+        // Telefon, Kommentar und Erinnerungswunsch stehen beim Stand, nicht am Konto.
+        app_data: { heimatradar: { name: f.name, angelegt_von_hr: true } },
       }
       if (f.email) daten.email = f.email
       // users.name ist bei Ajna eindeutig → erzeugter Handle nach Ajnas
@@ -401,7 +405,10 @@
           const d = (e && e.response && e.response.data) || {}
           if ((d.name && d.name.code === 'validation_not_unique') || (d.username && d.username.code === 'validation_not_unique')) continue
           if (d.email && d.email.code === 'validation_not_unique') {
-            return fail('Mit dieser E-Mail-Adresse wurde bereits ein Stand angemeldet. Pro Adresse ist nur eine Anmeldung möglich. Für Änderungen oder weitere Stände kontaktiere uns bitte per Mail.')
+            // Das Konto kann von einem anderen Ort stammen — anmelden genügt dann.
+            // Die Mail hilft, wenn noch nie ein Passwort vergeben wurde.
+            try { await pb.collection('users').requestPasswordReset(f.email) } catch (_) { /* nur ein Angebot */ }
+            return fail('Zu dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich damit an, um einen Stand einzutragen oder zu ändern. Wir haben dir eine Mail geschickt, mit der du ein neues Passwort festlegen kannst.')
           }
           if (e.status === 429) return fail('Zu viele Anmeldungen von diesem Anschluss. Bitte versuche es in einer Stunde noch einmal.')
           // Ajnas Gastkonten-Regeln (settings signup.*) antworten 403 mit Code.
@@ -418,7 +425,7 @@
       const kennung = f.email || user.username || user.name
       await client.ajna.login(kennung, key)
       try {
-        await client.ajna.createObject(standDaten(f))
+        await client.createEntry(standDaten(f), { ...kontaktDaten(f, f.email), consent_at: new Date().toISOString() })
       } catch (e) {
         // Konto ohne Stand wäre eine Leiche — wieder wegräumen (das eigene
         // Konto darf man löschen), dann den Fehler zeigen.

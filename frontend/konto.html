@@ -115,14 +115,17 @@
     document.getElementById('kontoLeer').hidden = staende.length > 0
     document.getElementById('kontoTabelle').hidden = staende.length === 0
 
-    // Konto löschen: erst die eigenen Stände (Ajna löscht sie nicht mit),
+    // Konto löschen: erst Kontaktdaten und Stände, auch die an anderen Orten
+    // (Ajna löscht sie nicht mit),
     // dann das Konto, dann abmelden.
     document.getElementById('btnKontoLoeschen').addEventListener('click', async (ev) => {
       if (!confirm(t('Konto und alle Stände wirklich löschen? Das lässt sich nicht rückgängig machen.'))) return
       ev.target.disabled = true
       const err = document.getElementById('kontoError')
       try {
-        for (const o of staende) await client.ajna.deleteObject(o.id)
+        const alles = await client.getEverythingOfMine()
+        alles.sort((a, b) => a.type.localeCompare(b.type))   // fleamarket-contact vor hofflohmarkt-stand
+        for (const o of alles) await client.ajna.deleteObject(o.id)
         await client.pb.collection('users').delete(me.id)
         client.ajna.logout()
         window.location.href = 'karte.html'

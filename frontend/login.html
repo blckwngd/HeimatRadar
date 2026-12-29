@@ -47,7 +47,10 @@
     }
 
     const doLogin = (email, password) =>
-      client.ajna.login(email, password).then(() => { window.location.href = 'registrierung.html' })
+      client.ajna.login(email, password).then(() => { 
+        const weiter = new URLSearchParams(location.search).get('weiter')
+        window.location.href = (['orga', 'einstellungen', 'flohmaerkte'].includes(weiter) ? weiter : 'registrierung') + '.html'
+      })
 
     form.addEventListener('submit', (e) => {
       e.preventDefault()

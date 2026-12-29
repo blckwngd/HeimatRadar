@@ -12,7 +12,7 @@
     "build:check": "node ../tools/build-pages.mjs --check",
     "sync-ajna": "node ../tools/sync-ajna-lib.mjs",
     "sync-ajna:check": "node ../tools/sync-ajna-lib.mjs --check",
-    "test": "node --test ../tools/build-pages.test.mjs ../tools/lang.test.mjs"
+    "test": "node --test ../tools/build-pages.test.mjs ../tools/lang.test.mjs ../tools/markets.test.mjs"
   },
   "dependencies": {
     "eventsource": "^4.1.0",

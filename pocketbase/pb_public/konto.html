@@ -49,6 +49,8 @@
          die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
          Link kann also nicht serverseitig entschieden werden. -->
     <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <!-- Nur für die Betreiber-Gruppe; das Ziel setzt boot.js. -->
+    <a href="#" class="isBetreiber" style="display:none" data-page="flohmaerkte" data-i18n>Flohmärkte</a>
     <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
@@ -169,14 +171,17 @@
     document.getElementById('kontoLeer').hidden = staende.length > 0
     document.getElementById('kontoTabelle').hidden = staende.length === 0
 
-    // Konto löschen: erst die eigenen Stände (Ajna löscht sie nicht mit),
+    // Konto löschen: erst Kontaktdaten und Stände, auch die an anderen Orten
+    // (Ajna löscht sie nicht mit),
     // dann das Konto, dann abmelden.
     document.getElementById('btnKontoLoeschen').addEventListener('click', async (ev) => {
       if (!confirm(t('Konto und alle Stände wirklich löschen? Das lässt sich nicht rückgängig machen.'))) return
       ev.target.disabled = true
       const err = document.getElementById('kontoError')
       try {
-        for (const o of staende) await client.ajna.deleteObject(o.id)
+        const alles = await client.getEverythingOfMine()
+        alles.sort((a, b) => a.type.localeCompare(b.type))   // fleamarket-contact vor hofflohmarkt-stand
+        for (const o of alles) await client.ajna.deleteObject(o.id)
         await client.pb.collection('users').delete(me.id)
         client.ajna.logout()
         window.location.href = 'karte.html'

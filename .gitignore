@@ -21,3 +21,7 @@ pocketbase/pb_public/inc/heimatradar/lang/de.js
 # Server-Installation (install.sh / tools/installer.mjs)
 /ajna/
 /.installer.json
+
+# Seiten weiterer Flohmärkte: erzeugt der Agent aus den Einstellungen
+/pocketbase/pb_public/*/
+!/pocketbase/pb_public/inc/

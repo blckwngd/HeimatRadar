@@ -95,8 +95,25 @@ window.HR_setzePlatzhalter = setzePlatzhalter
  */
 function uebersetzteWerte() {
   const w = { ...platzhalter }
-  for (const k of ['zeit', 'gebiet']) if (w[k]) w[k] = t(w[k])
+  for (const k of ['zeit', 'gebiet']) {
+    if (!w[k]) continue
+    const wert = w[k]
+    w[k] = t(wert)
+    if (k === 'zeit' && w[k] === wert) w[k] = uhrzeit(wert)
+  }
   return w
+}
+
+/** „10-15:30 Uhr" ohne Katalogeintrag: in der Schreibweise der Sprache. */
+function uhrzeit(text) {
+  const m = String(text).match(/^(\d{1,2})(?::(\d{2}))?-(\d{1,2})(?::(\d{2}))? Uhr$/)
+  if (!m || sprache() === 'de') return text
+  const eine = (h, min = '00') => {
+    if (sprache() === 'en') return `${h % 12 || 12}${min === '00' ? '' : ':' + min} ${h < 12 ? 'am' : 'pm'}`
+    return sprache() === 'tr' ? `${String(h).padStart(2, '0')}.${min}` : `${h}:${min}`
+  }
+  const zwischen = sprache() === 'en' ? ' – ' : '–'
+  return eine(Number(m[1]), m[2]) + zwischen + eine(Number(m[3]), m[4])
 }
 
 /** Alle markierten Stellen auf die aktive Sprache umstellen. */

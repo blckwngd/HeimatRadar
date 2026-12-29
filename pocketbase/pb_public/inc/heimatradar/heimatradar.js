@@ -538,7 +538,7 @@ function initHeimatRadar(client, config) {
 
   let initialFitDone = false
   const render = (objects) => {
-    const staende = objects.filter(o => o.type === 'hofflohmarkt-stand').map(toStand)
+    const staende = objects.filter(o => o.type === STAND_TYPE && client.inMarket(o)).map(toStand)
     staende.sort(compareStreetAddress)
     hrStands = staende
 
@@ -652,12 +652,29 @@ function toggleFullscreen() {
 // HeimatRadar-Fassade über den Ajna-Client (Browser-Port). Objekt-, Realtime-
 // und Auth-Operationen laufen über this.ajna; this.pb bleibt Escape-Hatch für
 // das, was die Bibliothek nicht abdeckt (Nutzerprofil).
+const STAND_TYPE = 'hofflohmarkt-stand'
+const CONTACT_TYPE = 'fleamarket-contact'   // Kontaktdaten zu einem Stand, nie öffentlich
+const JOB_TYPE = 'fleamarket-job'           // Auftrag an den Agenten
+
 class HeimatRadarClient {
 
   constructor(config) {
     this.config = config
     this.ajna = new AjnaClient({ id: 'hr', url: config.pocketbase_uri })
     this.pb = this.ajna.pb
+    this.market = config.market || ''      // leer = Haupt-Flohmarkt
+  }
+
+  /** Gehört das Objekt zu diesem Flohmarkt? */
+  inMarket(o) { return String((o.state && o.state.market) || '') === this.market }
+
+  /** Filter für PocketBase. Für den Haupt-Flohmarkt sortiert erst inMarket() aus: Dort fehlt das Feld. */
+  _marketFilter(type) {
+    return `type = "${type}"` + (this.market ? ` && state.market = "${this.market}"` : '')
+  }
+
+  async _list(filter) {
+    return this.pb.collection('objects').getFullList({ filter, requestKey: null })
   }
 
   /** Alle eigenen Stände, nach Straße sortiert — für Konto und Bearbeitung. */
@@ -676,9 +693,9 @@ class HeimatRadarClient {
     //
     // Kennungen sind roh, nicht zusammengesetzt — siehe getAllEntries().
     const items = await this.pb.collection('objects').getFullList({
-      filter: `type = "hofflohmarkt-stand" && owner = ${JSON.stringify(me.id)}`,
+      filter: this._marketFilter(STAND_TYPE) + ` && owner = ${JSON.stringify(me.id)}`,
       requestKey: null,
-    })
+    }).then(l => l.filter(o => this.inMarket(o)))
     const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
     return items.sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
   }
@@ -724,10 +741,7 @@ class HeimatRadarClient {
    * aber mit einer aus `getObjects()` VERGLEICHT, muss sie vorher gleichmachen.
    */
   async getAllEntries() {
-    const items = await this.pb.collection('objects').getFullList({
-      filter: 'type = "hofflohmarkt-stand"',
-      requestKey: null,
-    })
+    const items = (await this._list(this._marketFilter(STAND_TYPE))).filter(o => this.inMarket(o))
     const adresse = (o) => ({ strasse: (o.state && o.state.strasse) || '', hausnummer: (o.state && o.state.hausnummer) || '' })
     return items.sort((a, b) => compareStreetAddress(adresse(a), adresse(b)))
   }
@@ -754,12 +768,28 @@ class HeimatRadarClient {
   }
 
   async _istOrganisatorJetzt(me) {
+    // Weitere Flohmärkte tragen ihre Gruppe in der config.json.
+    if (this.market) return this._inGroup(this.config.orga_gruppe, me)
+    return this._inGroupOfSetting('heimatradar.orga_gruppe', me)
+  }
+
+  /** Darf ich neue Flohmärkte anlegen? */
+  async istBetreiber() {
+    const me = this.ajna.currentUser()
+    return me ? this._inGroupOfSetting('heimatradar.betreiber_gruppe', me) : false
+  }
+
+  async _inGroupOfSetting(key, me) {
     try {
-      const s = await this.pb.collection('settings')
-        .getFirstListItem('key = "heimatradar.orga_gruppe"')
-      const gid = String(s?.value || '')
-      if (!gid) return false
-      const g = await this.pb.collection('groups').getOne(gid)
+      const s = await this.pb.collection('settings').getFirstListItem(`key = "${key}"`, { requestKey: null })
+      return this._inGroup(String(s?.value || ''), me)
+    } catch (_) { return false }
+  }
+
+  async _inGroup(gid, me) {
+    if (!gid) return false
+    try {
+      const g = await this.pb.collection('groups').getOne(gid, { requestKey: null })
       return (g.members || []).some(m => String(m) === String(me.id))
     } catch (_) {
       // Kein Eintrag, keine Gruppe, kein Leserecht — in jedem Fall: nein.
@@ -784,30 +814,105 @@ class HeimatRadarClient {
     if (!rawId) return null
     try {
       const o = await this.pb.collection('objects').getOne(rawId, { requestKey: null })
-      return (o && o.type === 'hofflohmarkt-stand') ? o : null
+      return (o && o.type === STAND_TYPE && this.inMarket(o)) ? o : null
     } catch (_) { return null }
   }
 
   /**
-   * Wer hat diesen Stand eingetragen? Gibt `{name, email, telefon, …}` oder
-   * `null`.
+   * Kontaktdaten zu einem Stand: `{name, email, phone, comment, reminder}` oder `null`.
    *
-   * Nicht über `users`: dort sieht jedes Konto nur sich selbst. Ajna hat dafür
-   * einen eigenen, engen Zugang — erlaubt ist er, wer in einer ACE die
-   * Interaktion `contact` zugesprochen bekommt, und genau das trägt der Agent
-   * der Orga-Gruppe ein. Fehlt das Recht, antwortet der Server 403, und hier
-   * wird daraus `null`: die Liste bleibt benutzbar, nur ohne Namen.
-   *
-   * `app: 'heimatradar'` holt zusätzlich den eigenen Abschnitt aus `app_data`
-   * (der bei der Anmeldung angegebene Name, Kommentar, Erinnerungswunsch) —
-   * und nur diesen, nicht die Daten anderer Anwendungen.
+   * Eigener Datensatz je Stand, nicht das Konto: Ein Konto gilt für alle
+   * Flohmärkte der Instanz, und jede Organisation soll nur sehen, was IHR
+   * mitgeteilt wurde. Lesen dürfen ihn die eintragende Person und die Gruppe
+   * dieses Flohmarkts; fehlt das Recht, ist die Liste leer.
    */
-  async getEintragender(rawId) {
-    if (!rawId) return null
-    const id = String(rawId).replace(/^[^:]+:/, '')
+  async getContact(rawStall) {
+    const k = await this._contactRecord(rawStall)
+    return k ? k.state : null
+  }
+
+  async _contactRecord(rawStall) {
+    const id = String(rawStall || '').replace(/^[^:]+:/, '')
+    if (!/^[a-z0-9]{15}$/.test(id)) return null
+    try { return (await this._list(`type = "${CONTACT_TYPE}" && state.stall = "${id}"`))[0] || null }
+    catch (_) { return null }
+  }
+
+  /** Kontaktdaten aller Stände dieses Flohmarkts: rohe Stand-ID → Angaben. */
+  async getContacts() {
+    const liste = await this._list(this._marketFilter(CONTACT_TYPE))
+    return new Map(liste.filter(k => this.inMarket(k)).map(k => [k.state.stall, k.state]))
+  }
+
+  /** Meine zuletzt angegebenen Kontaktdaten — zum Vorbelegen des Formulars. */
+  async getLastContact() {
+    const me = this.ajna.currentUser()
+    if (!me) return null
+    const liste = await this._list(`type = "${CONTACT_TYPE}" && owner = "${me.id}"`).catch(() => [])
+    liste.sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
+    return liste[0]?.state || null
+  }
+
+  /**
+   * Stand samt Kontaktdaten anlegen. Der Kontakt zuerst: Der Agent verschickt
+   * die Benachrichtigung, sobald der Stand da ist, und braucht ihn dafür.
+   */
+  async createEntry(state, contact) {
+    const zeichen = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    const id = [...crypto.getRandomValues(new Uint32Array(15))].map(x => zeichen[x % 36]).join('')
+    const objects = this.pb.collection('objects')
+    const k = await objects.create({ type: CONTACT_TYPE, state: { ...contact, market: this.market, stall: id } })
     try {
-      return await this.ajna.getObjectOwner(id, { app: 'heimatradar' })
-    } catch (_) { return null }
+      return await this.ajna.createObject({ id, type: STAND_TYPE, state: { ...state, market: this.market } })
+    } catch (err) {
+      await objects.delete(k.id).catch(() => {})
+      throw err
+    }
+  }
+
+  /** Kontaktdaten zum eigenen Stand ändern (Felder, die der Agent pflegt, bleiben). */
+  async saveContact(rawStall, contact) {
+    const id = String(rawStall).replace(/^[^:]+:/, '')
+    const k = await this._contactRecord(id)
+    const state = { ...(k ? k.state : {}), ...contact, market: this.market, stall: id }
+    const objects = this.pb.collection('objects')
+    return k ? objects.update(k.id, { state }) : objects.create({ type: CONTACT_TYPE, state })
+  }
+
+  /** Alles, was ich auf dieser Instanz eingetragen habe — über alle Flohmärkte. */
+  async getEverythingOfMine() {
+    const me = this.ajna.currentUser()
+    if (!me) return []
+    return this._list(`owner = "${me.id}" && (type = "${CONTACT_TYPE}" || type = "${STAND_TYPE}")`)
+  }
+
+  /** Nimmt dieser Flohmarkt Anmeldungen an? */
+  async signupOpen() {
+    const s = await this.ajna.publicSettings()
+    let v = s[this.market ? 'heimatradar.market.' + this.market : 'heimatradar.root']
+    if (typeof v === 'string') { try { v = JSON.parse(v) } catch (_) { v = null } }
+    return !v || v.signup_open !== false
+  }
+
+  /**
+   * Einen Auftrag vom Agenten ausführen lassen und auf das Ergebnis warten.
+   *
+   * Als eigener Datensatz, nicht als Kommando: Den Kommandokanal kann jedes
+   * angemeldete Konto mitlesen, und hier stehen Adressen drin. Der Datensatz
+   * ist nur für mich und den Agenten sichtbar.
+   * @returns {Promise<{ok: boolean, code: string}>} code 'timeout', wenn der Agent nicht läuft
+   */
+  async runJob(command, params = {}) {
+    const objects = this.pb.collection('objects')
+    const job = await objects.create({ type: JOB_TYPE, state: { market: this.market, ...params, command } })
+    try {
+      for (let i = 0; i < 45; i++) {
+        await new Promise(r => setTimeout(r, i < 5 ? 400 : 1000))
+        const { state } = await objects.getOne(job.id, { requestKey: null })
+        if (state && state.done) return state
+      }
+      return { ok: false, code: 'timeout' }
+    } finally { objects.delete(job.id).catch(() => {}) }
   }
 
   isLoggedIn() { return this.ajna.isLoggedIn() }

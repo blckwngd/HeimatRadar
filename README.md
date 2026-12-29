@@ -31,7 +31,10 @@ Aushang mit QR-Code am Bäcker.
   Konto samt Ständen löschen. Kein Anruf bei der Orga nötig.
 - **Datensparsam.** Öffentlich sind nur Straße, Hausnummer, Angebot und
   Anzahl. Name, E-Mail und Telefon sieht nur die Verwaltung.
-- **Mehrsprachig.** Deutsch und Englisch, eigene Formulierungen ohne
+- **Mehrere Orte, eine Installation.** Weitere Flohmärkte per Assistent im
+  Browser, jeder mit eigener Organisation und getrennten Teilnehmerdaten
+  ([Anleitung](docs/mehrere-flohmaerkte.md)).
+- **Mehrsprachig.** Deutsch, Englisch, Türkisch, Polnisch und Ukrainisch, eigene Formulierungen ohne
   Programmieren.
 - **Ein Server, ein Befehl.** Installer für Debian/Ubuntu mit automatischem
   HTTPS, Diensten, täglicher Sicherung und Zugangsdaten.

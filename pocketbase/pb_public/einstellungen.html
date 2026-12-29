@@ -1,0 +1,220 @@
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/einstellungen.html — NICHT hier ändern.
+     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
+<!DOCTYPE html>
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico">
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
+       eines fremden Webspace läuft und nicht nur an der Wurzel. -->
+  <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
+  <script src="inc/pocketbase/pocketbase.umd.js"></script>
+  <script src="inc/heimatradar/AjnaClient.js"></script>
+  <script src="inc/heimatradar/heimatradar.js"></script>
+  <script type="module" src="inc/heimatradar/i18n.js"></script>
+  <script src="inc/heimatradar/boot.js"></script>
+  <script src="inc/heimatradar/markt.js"></script>
+  <title data-i18n>Einstellungen</title>
+</head>
+<body>
+
+<main class="container">
+  <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
+     ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
+     `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
+     hält aber seinen Platz — auf dem Handy waren das gemessene 104 px Leere
+     unter dem Logo, die die Karte unter den Falz schoben. -->
+<nav class="hr-nav">
+  <a class="hr-brand" href="karte.html">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="#50AA11" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill-rule="evenodd" d="M3.1 11.2a.5.5 0 0 1 .4-.2H6a.5.5 0 0 1 0 1H3.75L1.5 15h13l-2.25-3H10a.5.5 0 0 1 0-1h2.5a.5.5 0 0 1 .4.2l3 4a.5.5 0 0 1-.4.8H.5a.5.5 0 0 1-.4-.8z"/>
+      <path fill-rule="evenodd" d="M4 4a4 4 0 1 1 4.5 3.969V13.5a.5.5 0 0 1-1 0V7.97A4 4 0 0 1 4 3.999z"/>
+    </svg>
+    <strong>HeimatRadar</strong>
+  </a>
+  <input type="checkbox" id="navToggle" class="hr-burger-input">
+  <label for="navToggle" class="hr-burger" aria-label="Menü" data-i18n-attr="aria-label">
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+  </label>
+  <div class="hr-navlinks">
+    <a href="karte.html" data-page="karte" data-i18n>Karte</a>
+    <a href="registrierung.html" data-page="registrierung" data-i18n>Stand anmelden</a>
+    <a href="konto.html" class="isLoggedIn" style="display:none" data-page="konto" data-i18n>Konto</a>
+    <!-- Nur für Mitglieder der Orga-Gruppe. Eingeblendet von boot.js, sobald
+         die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
+         Link kann also nicht serverseitig entschieden werden. -->
+    <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <!-- Nur für die Betreiber-Gruppe; das Ziel setzt boot.js. -->
+    <a href="#" class="isBetreiber" style="display:none" data-page="flohmaerkte" data-i18n>Flohmärkte</a>
+    <a href="#" class="isLoggedIn" style="display:none" data-i18n
+       onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
+    <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
+       data-i18n>Einloggen</a>
+    <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
+         Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
+    <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</nav>
+
+  <h2 data-i18n>Einstellungen</h2>
+  <p id="keinZugang" class="hr-note" hidden data-i18n>Dafür fehlt dir die Berechtigung.</p>
+  <p id="fehler" class="hr-error" role="alert" hidden></p>
+  <p id="meldung" class="hr-note" role="status" hidden></p>
+
+  <article id="angaben" hidden>
+    <form id="marktForm" class="hr-form" novalidate>
+    <section class="hr-schritt" data-schritt="ort">
+      <h3 data-i18n>Ort</h3>
+      <label><span data-i18n>Name des Flohmarkts</span>
+        <input type="text" name="name" maxlength="60"></label>
+      <div class="grid">
+        <label><span data-i18n>Postleitzahl</span>
+          <input type="text" name="zip" maxlength="10" autocomplete="off"></label>
+        <label><span data-i18n>Ort</span>
+          <input type="text" name="city" maxlength="60" autocomplete="off"></label>
+        <label><span data-i18n>Land</span>
+          <input type="text" name="country" maxlength="40" value="Deutschland"></label>
+      </div>
+      <label><span data-i18n>Gebiet</span>
+        <input type="text" name="area" maxlength="60">
+        <small data-i18n>(optional) steht auf der Karte beim Termin, sonst der Ort</small></label>
+      <label class="nurNeu" hidden><span data-i18n>Adresse der Website</span>
+        <input type="text" name="slug" maxlength="40" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <small id="slugVorschau"></small></label>
+    </section>
+
+    <section class="hr-schritt" data-schritt="termin">
+      <h3 data-i18n>Termin</h3>
+      <div class="grid">
+        <label><span data-i18n>Datum</span>
+          <input type="date" name="date"></label>
+        <label><span data-i18n>Beginn</span>
+          <input type="time" name="time_from" value="09:00"></label>
+        <label><span data-i18n>Ende</span>
+          <input type="time" name="time_to" value="16:00"></label>
+      </div>
+      <small data-i18n>Sieben Tage danach werden Stände und Kontaktdaten automatisch gelöscht.</small>
+    </section>
+
+    <section class="hr-schritt" data-schritt="kontakt">
+      <h3 data-i18n>Kontakt</h3>
+      <label><span data-i18n>E-Mail für Rückfragen</span>
+        <input type="email" name="contact_email" maxlength="100" autocomplete="off">
+        <small data-i18n>wird auf der Anmeldeseite veröffentlicht</small></label>
+      <label><span data-i18n>Telefon für Rückfragen</span>
+        <input type="tel" name="contact_phone" maxlength="30" autocomplete="off">
+        <small data-i18n>wird auf der Anmeldeseite veröffentlicht</small></label>
+      <label><span data-i18n>Verantwortlich für den Datenschutz</span>
+        <input type="text" name="controller" maxlength="160" autocomplete="off">
+        <small data-i18n>Name und Anschrift, steht im Datenschutzhinweis</small></label>
+    </section>
+    <button type="submit" id="btnSpeichern" data-i18n>Speichern</button>
+    </form>
+  </article>
+
+  <article id="team" hidden>
+    <h3 data-i18n>Organisation</h3>
+    <div class="hr-table-wrap"><table class="hr-table"><tbody id="teamListe"></tbody></table></div>
+    <form id="teamForm" class="hr-form" novalidate>
+      <label><span data-i18n>Person per E-Mail-Adresse aufnehmen</span>
+        <input type="email" name="team" maxlength="100" autocomplete="off"></label>
+      <button type="submit" class="secondary" data-i18n>Aufnehmen</button>
+    </form>
+  </article>
+
+  <footer class="hr-footer">
+  <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
+</footer>
+</main>
+
+<script>
+  // Termin, Kontakt und Organisation eines Flohmarkts. Schreiben darf der
+  // Agent; er prüft, ob der Auftrag aus der Organisation dieses Ortes kommt.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => HR_I18N.t(s, w)
+    const $ = (id) => document.getElementById(id)
+    if (!client.isLoggedIn()) { window.location.href = 'login.html?weiter=einstellungen'; return }
+    if (!await client.istOrganisator() && !await client.istBetreiber()) { $('keinZugang').hidden = false; return }
+
+    const form = $('marktForm')
+    const fehler = (text) => { $('fehler').textContent = text || ''; $('fehler').hidden = !text; if (text) $('meldung').hidden = true }
+    const melde = (text) => { fehler(''); $('meldung').textContent = t(text); $('meldung').hidden = false }
+
+    async function auftrag(command, params) {
+      try { return await client.runJob(command, params) }
+      catch (e) { console.error(command, e); return { ok: false, code: '' } }
+    }
+
+    // Der Haupt-Flohmarkt steht in config.js auf dem Server; hier gibt es für
+    // ihn nur die Organisation.
+    if (client.market) {
+      let markt = (await client.ajna.publicSettings())['heimatradar.market.' + client.market]
+      if (typeof markt === 'string') markt = JSON.parse(markt)
+      marktFuellen(form, markt || {})
+      $('angaben').hidden = false
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        const btn = $('btnSpeichern')
+        btn.disabled = true; btn.ariaBusy = 'true'
+        const r = await auftrag('update', { data: marktLesen(form) })
+        btn.disabled = false; btn.ariaBusy = 'false'
+        marktFehler(form, r.errors)?.focus()
+        if (!r.ok) return fehler(auftragFehler(r.code))
+        melde('Gespeichert.')
+        if (!r.place_found) fehler(t('Der Ort wurde auf der Karte nicht gefunden. Bitte Postleitzahl und Ort in den Einstellungen prüfen.'))
+      })
+    }
+
+    async function team() {
+      const r = await auftrag('team_list')
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      const body = $('teamListe')
+      body.textContent = ''
+      for (const p of r.team) {
+        const tr = document.createElement('tr')
+        const wer = document.createElement('td'), stand = document.createElement('td'), aktion = document.createElement('td')
+        wer.textContent = p.email
+        stand.textContent = p.active ? '' : t('Passwort noch nicht festgelegt')
+        const weg = document.createElement('button')
+        weg.type = 'button'; weg.className = 'hr-mini secondary outline'; weg.textContent = t('entfernen')
+        weg.addEventListener('click', async () => {
+          if (!confirm(t('{wer} aus der Organisation entfernen?', { wer: p.email }))) return
+          weg.disabled = true
+          const e = await auftrag('team_remove', { member: p.id })
+          fehler(e.ok ? '' : auftragFehler(e.code))
+          await team()
+        })
+        aktion.append(weg)
+        tr.append(wer, stand, aktion)
+        body.append(tr)
+      }
+      $('team').hidden = false
+    }
+
+    $('teamForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault()
+      const f = ev.target, btn = f.querySelector('button')
+      btn.disabled = true
+      const r = await auftrag('team_add', { email: marktFeld(f, 'team').value.trim() })
+      btn.disabled = false
+      marktFehler(f, r.errors)
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      f.reset()
+      melde('Aufgenommen. Die Person bekommt eine Mail mit ihrem Zugang.')
+      await team()
+    })
+
+    await team()
+  })
+</script>
+
+</body>
+</html>

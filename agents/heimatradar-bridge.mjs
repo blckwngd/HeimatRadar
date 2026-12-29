@@ -24,11 +24,14 @@
 
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
+import { MARKET_KEY_PREFIX, ROOT_STATE_KEY, slugProblem, validateMarket, siteConfig, parseDate, expiryOf, isEmail }
+  from './markets.mjs'
+import { readHookConfig, writeMarketPages, removeMarketPages } from '../tools/build-pages.mjs'
 
 if (typeof globalThis.EventSource !== 'function') globalThis.EventSource = EventSource
 
@@ -63,6 +66,9 @@ const cfg = {
   // Name einer Ajna-GRUPPE, deren Mitglieder die Anmeldungen sehen und
   // freigeben dürfen (Seite orga.html). Leer = keine Orga-Sicht.
   orgaGruppe:    process.env.ORGA_GRUPPE || '',
+  // Name der Gruppe, deren Mitglieder neue Flohmärkte anlegen dürfen
+  // (Seite flohmaerkte.html). Leer = nur der Haupt-Flohmarkt.
+  operatorGroup: process.env.BETREIBER_GRUPPE || '',
   publicBaseUrl: process.env.PUBLIC_BASE_URL || 'http://127.0.0.1:8090',
   smtp: {
     host:   process.env.SMTP_HOST || '',
@@ -75,6 +81,8 @@ const cfg = {
 }
 
 const TYPE = 'hofflohmarkt-stand'
+const CONTACT_TYPE = 'fleamarket-contact'   // Kontaktdaten zu EINEM Stand, nie öffentlich
+const JOB_TYPE = 'fleamarket-job'           // Auftrag aus Assistent und Einstellungen
 const SOURCE = 'heimatradar'   // Agent-Name: Ziel von /api/agents/heimatradar/command
 const log = (...a) => console.log(`[${new Date().toISOString()}]`, ...a)
 const die = (m) => { console.error('✗ ' + m); process.exit(1) }
@@ -112,9 +120,9 @@ async function sendMail(to, subject, html) {
 }
 
 // ── Geocoding (Google Maps) ────────────────────────────────────────────────
-async function geocode(strasse, hausnummer) {
+async function geocode(strasse, hausnummer, place) {
   if (!cfg.gmapsKey) { log('[geo] kein GOOGLE_MAPS_API_KEY — übersprungen'); return null }
-  const addr = `${strasse} ${hausnummer}, ${cfg.eventPlz} ${cfg.eventOrt}, ${cfg.eventLand}`
+  const addr = `${strasse} ${hausnummer}, ${place.zip} ${place.city}, ${place.country}`
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addr)}&key=${cfg.gmapsKey}`
   try {
     const data = await (await fetch(url)).json()
@@ -135,6 +143,20 @@ async function geocode(strasse, hausnummer) {
     log(`[geo] ${data.status}: ${data.error_message || ''}`)
     return null
   } catch (e) { log('[geo] Fehler: ' + (e?.message || e)); return null }
+}
+
+/** Kartenmitte für einen Ort: Google, sonst OpenStreetMap. null = nicht gefunden. */
+async function geocodePlace({ zip, city, country }) {
+  const hit = cfg.gmapsKey ? await geocode('', '', { zip, city, country }) : null
+  if (hit) return [hit.lat, hit.lon]
+  try {
+    const q = encodeURIComponent(`${zip} ${city}, ${country}`)
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`, {
+      headers: { 'User-Agent': 'HeimatRadar (https://github.com/blckwngd/HeimatRadar)' }, signal: AbortSignal.timeout(10000),
+    })
+    const t = (await r.json())?.[0]
+    return t ? [Number(t.lat), Number(t.lon)] : null
+  } catch (e) { log('[geo] Ort nicht gefunden: ' + (e?.message || e)); return null }
 }
 
 /** Entfernung in km (Haversine) — nur für die Plausibilitätsprüfung. */
@@ -160,9 +182,9 @@ function distanzKm(lat1, lon1, lat2, lon2) {
 const MIN_FUER_MITTE = 5
 const ADR_MAX_KM = parseFloat(process.env.ADR_MAX_KM || '15')
 
-function mitteAusBestand() {
-  const punkte = ajna.getObjects().filter(o => o.type === TYPE && hasCoords(o))
-  if (punkte.length < MIN_FUER_MITTE) return null
+function mitteAusBestand(market) {
+  const punkte = stallsOf(market.slug).filter(hasCoords)
+  if (punkte.length < MIN_FUER_MITTE) return market.coords ? { lat: market.coords[0], lon: market.coords[1] } : null
   const median = (xs) => {
     const s = [...xs].sort((a, b) => a - b)
     const m = Math.floor(s.length / 2)
@@ -205,17 +227,6 @@ async function publish(objectId) {
 //
 // AUCH UNFREIGEGEBENE STÄNDE bekommen eines: eine Anmeldung, die niemand
 // bearbeitet hat, soll genauso wenig ewig liegen bleiben.
-let verfallIso = null         // fertiger Zeitpunkt oder null (= abgeschaltet)
-
-/** Deutsches oder ISO-Datum → Date (lokale Mitternacht). null bei Unsinn. */
-function lesDatum(text) {
-  const s = String(text || '').trim()
-  let m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/)
-  if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]))
-  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  return null
-}
 
 /**
  * Den Verfallszeitpunkt aus der Website-Konfiguration bestimmen.
@@ -224,33 +235,14 @@ function lesDatum(text) {
  * Datenschutzhinweis sagt „innerhalb von 7 Tagen", nicht „am siebten Tag um
  * null Uhr". Also Termin + (n + 1) Tage, lokale Mitternacht.
  */
-async function bestimmeVerfall() {
-  let cfgDatei = null
-  try {
-    const pfad = resolve(__dirname, '..', 'pocketbase', 'pb_hooks', 'config.js')
-    if (!existsSync(pfad)) { log('[verfall] pb_hooks/config.js nicht gefunden — kein Verfallsdatum'); return null }
-    cfgDatei = readFileSync(pfad, 'utf8')
-  } catch (err) { log('[verfall] config.js nicht lesbar: ' + (err?.message || err)); return null }
-
-  let werte
-  try {
-    // Dynamischer Import, kein require: dieser Agent ist ein ES-Modul.
-    // `parseHookConfig` ist derselbe Leser, den der Seitengenerator benutzt —
-    // damit kann die Auswertung nicht auseinanderlaufen.
-    const { parseHookConfig } = await import(
-      pathToFileURL(resolve(__dirname, '..', 'tools', 'build-pages.mjs')).href)
-    werte = parseHookConfig(cfgDatei)
-  } catch (err) { log('[verfall] config.js nicht auswertbar: ' + (err?.message || err)); return null }
-
+function bestimmeVerfall(werte) {
   const tage = Number(werte.event_aufraeumen_tage)
   if (!isFinite(tage) || tage <= 0) { log('[verfall] abgeschaltet (event_aufraeumen_tage ≤ 0)'); return null }
-  const termin = lesDatum(werte.event_datum)
-  if (!termin) {
+  const ende = expiryOf(werte.event_datum, tage)
+  if (!ende) {
     log(`[verfall] event_datum "${werte.event_datum}" nicht lesbar (erwartet TT.MM.JJJJ oder JJJJ-MM-TT) — kein Verfallsdatum`)
     return null
   }
-  const ende = new Date(termin.getTime())
-  ende.setDate(ende.getDate() + tage + 1)
 
   // EIN BEREITS ABGELAUFENES DATUM WIRD NICHT GESCHRIEBEN.
   //
@@ -276,13 +268,169 @@ async function bestimmeVerfall() {
 }
 
 /** Das Verfallsdatum in einen Stand eintragen, falls es dort fehlt oder abweicht. */
-async function ensureExpiry(rec) {
-  if (!verfallIso) return false
+async function ensureExpiry(rec, market) {
+  const iso = market.expiryIso
+  if (!iso) return false
   const st = stateOf(rec)
-  if (st.expires_at === verfallIso) return false
-  const id = rec.id.includes(':') ? rec.id : `${ajna.defaultClient.id}:${rec.id}`
-  await ajna.updateObject(id, { state: { ...st, expires_at: verfallIso } })
+  if (st.expires_at === iso) return false
+  await ajna.updateObject(composite(rec.id), { state: { ...st, expires_at: iso } })
   return true
+}
+
+// ── Mehrere Flohmärkte ─────────────────────────────────────────────────────
+//
+// Jeder Stand gehört zu genau EINEM Flohmarkt (`state.market`, leer = der
+// Haupt-Flohmarkt). Daran hängt, welche Gruppe ihn sieht, wohin die Mail geht
+// und wann er verfällt.
+//
+// WARUM DIE ZUGEHÖRIGKEIT FESTGEHALTEN WIRD (`pinned`): Die Orga-Gruppe darf
+// `state` schreiben. Ohne Festhalten könnte sie einen Stand mit einer einzigen
+// Änderung auf die Karte eines anderen Ortes setzen. Maßgeblich ist deshalb die
+// Berechtigung, die dieser Agent beim Anlegen vergeben hat: Sie liegt
+// außerhalb dessen, was die Gruppe ändern darf, und übersteht einen Neustart.
+const ROOT_SLUG = ''
+const markets = new Map()   // slug → { slug, name, group, expiryIso, signupOpen, zip, city, country, coords, data }
+const pinned = new Map()    // rohe Stand-ID → slug
+let rootConfig = {}
+
+const composite = (id) => (String(id).includes(':') ? String(id) : `${ajna.defaultClient.id}:${id}`)
+const jsonValue = (v) => {
+  if (typeof v !== 'string') return v
+  try { return JSON.parse(v) } catch { return v }
+}
+
+function registerMarket(data) {
+  const slug = data.slug
+  const end = expiryOf(data.date, data.cleanup_days ?? 7)
+  markets.set(slug, {
+    slug, name: data.name, group: data.group,
+    expiryIso: end && end.getTime() > Date.now() ? end.toISOString() : null,
+    signupOpen: data.signup_open !== false,
+    zip: data.zip, city: data.city, country: data.country, coords: data.coords || null,
+    data,
+  })
+  return markets.get(slug)
+}
+
+/** Alle weiteren Flohmärkte aus den Instanz-Einstellungen lesen und ihre Seiten erzeugen. */
+async function loadMarkets() {
+  const list = await ajna.pb.collection('settings').getFullList({ filter: `key ~ "${MARKET_KEY_PREFIX}%"` })
+  for (const row of list) {
+    const data = jsonValue(row.value)
+    const slug = String(row.key).slice(MARKET_KEY_PREFIX.length)
+    if (!data || data.slug !== slug || slugProblem(slug) || !data.group) {
+      log(`⚠ [markt] Einstellung ${row.key} ist unvollständig — übersprungen`); continue
+    }
+    const m = registerMarket(data)
+    try { buildPages(m) } catch (err) { log(`⚠ [markt] ${slug}: Seiten nicht erzeugt (${err?.message || err})`) }
+    log(`[markt] ${slug}: "${m.name}" am ${data.date}, Anmeldung ${m.signupOpen ? 'offen' : 'geschlossen'}`
+      + (m.expiryIso ? '' : ' — Termin vorbei, kein Verfallsdatum'))
+  }
+}
+
+function buildPages(market) {
+  const n = writeMarketPages(market.slug, siteConfig(rootConfig, market.data))
+  if (n) log(`[markt] ${market.slug}: ${n} Seite(n) erzeugt`)
+}
+
+async function putSetting(key, value, note) {
+  const col = ajna.pb.collection('settings')
+  const row = await col.getFirstListItem(`key = ${JSON.stringify(key)}`).catch(() => null)
+  if (row) return col.update(row.id, { value, public: true })
+  return col.create({ key, value, public: true, note })
+}
+
+async function saveMarket(data) {
+  await putSetting(MARKET_KEY_PREFIX + data.slug, data, 'Flohmarkt, verwaltet vom HeimatRadar-Agenten — Änderungen über einstellungen.html.')
+  const m = registerMarket(data)
+  buildPages(m)
+  return m
+}
+
+const stallsOf = (slug) => ajna.getObjects().filter(o => o.type === TYPE
+  && (pinned.get(rawId(o.id)) ?? String(stateOf(o).market || ROOT_SLUG)) === slug)
+
+/** Zu welchem Flohmarkt gehört der Stand? null = zu keinem bekannten. */
+async function marketOf(rec) {
+  const raw = rawId(rec.id)
+  const claimed = String(stateOf(rec).market || ROOT_SLUG)
+  if (!pinned.has(raw)) {
+    const groups = new Set((await ajna.listPermissions(rec.id))
+      .filter(a => a.subject_type === 'group').map(a => String(a.subject)))
+    const byGroup = [...markets.values()].filter(m => m.group && groups.has(String(m.group)))
+    const own = byGroup.find(m => m.slug === claimed) || byGroup[0]
+    pinned.set(raw, own ? own.slug : claimed)
+  }
+  const market = markets.get(pinned.get(raw))
+  if (!market) { log(`[markt] Stand ${raw}: unbekannter Flohmarkt "${pinned.get(raw)}" — bleibt unbearbeitet`); return null }
+  if (claimed !== market.slug) {
+    log(`[markt] Stand ${raw}: Zugehörigkeit auf "${market.slug || 'Haupt-Flohmarkt'}" zurückgesetzt`)
+    const st = { ...stateOf(rec), market: market.slug }
+    await ajna.updateObject(composite(rec.id), { state: st })
+    rec.state = st
+  }
+  return market
+}
+
+// ── Kontaktdaten je Stand ──────────────────────────────────────────────────
+//
+// WARUM NICHT AM KONTO: Ein Konto gilt für die ganze Instanz. Wer an zwei
+// Orten teilnimmt, dessen Telefonnummer und Kommentar sähen sonst beide
+// Organisationen. Deshalb liegt zu jedem Stand ein eigener Datensatz; lesen
+// dürfen ihn die teilnehmende Person und die Gruppe DIESES Flohmarkts.
+const REMINDER_YEARS = 5   // Zusage aus dem Datenschutzhinweis
+
+function contactExpiry(market, reminder) {
+  if (!reminder) return market.expiryIso
+  const d = parseDate(market.data?.date) || new Date()
+  d.setFullYear(d.getFullYear() + REMINDER_YEARS)
+  return d.toISOString()
+}
+
+async function contactsFor(rawStall, owner) {
+  return ajna.pb.collection('objects').getFullList({
+    filter: `type = "${CONTACT_TYPE}" && state.stall = "${rawStall}"` + (owner ? ` && owner = "${owner}"` : ''),
+  })
+}
+
+/** Kontaktdatensatz sicherstellen: anlegen (Altbestand), Gruppe berechtigen, Frist setzen. */
+async function ensureContact(rec, market) {
+  if (!rec.owner) return null
+  const raw = rawId(rec.id)
+  let contact = (await contactsFor(raw, rec.owner))[0] || null
+  if (!contact) {
+    // Stände aus der Zeit davor: Die Angaben stehen noch am Konto.
+    const owner = await ownerOf(rec)
+    const hr = owner?.app_data?.heimatradar || {}
+    contact = await ajna.pb.collection('objects').create({
+      type: CONTACT_TYPE, owner: rec.owner,
+      state: {
+        market: market.slug, stall: raw, name: hr.name || '', email: owner?.email || '',
+        phone: owner?.telefon || '', comment: hr.kommentar || '', reminder: hr.erinnerung === true,
+        consent_at: hr.einwilligung || '',
+      },
+    })
+    log(`[kontakt] ${raw}: aus dem Konto übernommen`)
+  }
+  if (market.group) await ensureGroupAce(contact.id, market.group, ['view'])
+  const st = stateOf(contact), expires = contactExpiry(market, st.reminder === true)
+  if ((st.expires_at || null) !== expires || (st.market || '') !== market.slug) {
+    contact = await ajna.pb.collection('objects').update(contact.id,
+      { state: { ...st, market: market.slug, expires_at: expires || '' } })
+  }
+  return contact
+}
+
+/** Der Stand ist weg: Kontaktdaten löschen, oder für die Erinnerung auf Name und E-Mail kürzen. */
+async function settleContact(contact) {
+  const st = stateOf(contact)
+  if (st.reminder !== true || !st.email) { await ajna.pb.collection('objects').delete(contact.id); return 'deleted' }
+  if (st.kept_since) return 'kept'
+  await ajna.pb.collection('objects').update(contact.id, { state: {
+    market: st.market || '', stall: st.stall || '', name: st.name || '', email: st.email, reminder: true,
+    consent_at: st.consent_at || '', kept_since: new Date().toISOString(), expires_at: st.expires_at || '',
+  } })
+  return 'kept'
 }
 
 // ── Die Orga-Gruppe ────────────────────────────────────────────────────────
@@ -306,22 +454,24 @@ async function ensureExpiry(rec) {
 // Bestätigungsmail) macht weiterhin dieser Agent. Damit bleibt alles
 // Nebenwirkende an einer Stelle, und ein Helferkonto kann keine fremden
 // Rechte verteilen.
-let orgaGruppeId = null
+let operatorGroupId = null
 
 /** Gruppe nach Namen suchen. null, wenn keine konfiguriert oder keine da ist. */
-async function findeOrgaGruppe() {
-  if (!cfg.orgaGruppe) return null
+async function findeGruppe(name) {
+  if (!name) return null
   try {
+    // Jedes Konto darf Gruppen anlegen, auch gleichnamige. Deshalb zählt die
+    // ÄLTESTE — wer den Namen nachmacht, kommt damit nicht an fremde Stände.
     const liste = await ajna.pb.collection('groups').getList(1, 2, {
-      filter: `name = ${JSON.stringify(cfg.orgaGruppe)}`,
+      filter: `name = ${JSON.stringify(name)}`, sort: 'created',
     })
     if (!liste.items.length) {
-      log(`[orga] Gruppe "${cfg.orgaGruppe}" gibt es nicht — die Orga-Sicht bleibt leer. `
+      log(`[orga] Gruppe "${name}" gibt es nicht. `
         + 'Anlegen: Verwaltung → Collections → groups (name, members).')
       return null
     }
     if (liste.items.length > 1) {
-      log(`[orga] mehrere Gruppen heissen "${cfg.orgaGruppe}" — nehme die erste (${liste.items[0].id}).`)
+      log(`[orga] mehrere Gruppen heissen "${name}" — nehme die älteste (${liste.items[0].id}).`)
     }
     return liste.items[0].id
   } catch (err) {
@@ -345,69 +495,46 @@ async function findeOrgaGruppe() {
  * Gruppen durchsuchen, sondern fragt genau eine ab.
  */
 const SETTING_ORGA = 'heimatradar.orga_gruppe'
+const SETTING_OPERATORS = 'heimatradar.betreiber_gruppe'
 
-async function veroeffentlicheOrgaGruppe(gruppenId) {
+async function publishGroup(key, id, note) {
   try {
-    const vorhanden = await ajna.pb.collection('settings')
-      .getFirstListItem(`key = ${JSON.stringify(SETTING_ORGA)}`).catch(() => null)
-    const wert = gruppenId || ''
-    if (vorhanden) {
-      // Nur schreiben, wenn sich etwas ändert — jedes Schreiben ist ein Event.
-      if (String(vorhanden.value ?? '') === String(wert)) return
-      await ajna.pb.collection('settings').update(vorhanden.id, { value: wert, public: true })
-    } else {
-      await ajna.pb.collection('settings').create({
-        key: SETTING_ORGA, value: wert, public: true,
-        note: 'Gruppe, deren Mitglieder in orga.html die Anmeldungen sehen und freigeben. Gesetzt vom HeimatRadar-Agenten (ORGA_GRUPPE).',
-      })
-    }
-    log(`[orga] Gruppenkennung veröffentlicht (${SETTING_ORGA} = ${wert || '—'})`)
+    const row = await ajna.pb.collection('settings').getFirstListItem(`key = ${JSON.stringify(key)}`).catch(() => null)
+    // Nur schreiben, wenn sich etwas ändert — jedes Schreiben ist ein Event.
+    if (row ? String(row.value ?? '') === String(id || '') : !id) return
+    await putSetting(key, id || '', note)
+    log(`[orga] Gruppenkennung veröffentlicht (${key} = ${id || '—'})`)
   } catch (err) {
-    log(`[orga] Gruppenkennung nicht veröffentlicht (${err?.message || err}) — orga.html bleibt leer`)
+    log(`[orga] Gruppenkennung ${key} nicht veröffentlicht (${err?.message || err})`)
   }
 }
 
-/** Der Orga-Gruppe view+edit auf einen Stand geben, falls noch nicht da. */
 // Was die Organisation an einem Stand darf. `view` + `edit`, nicht `owner`:
 // Rechte weitergeben soll sie nicht.
 //
-// `contact` ist eine Interaktion, kein Recht — damit gibt Ajna über
-// `GET /api/objects/{id}/owner` Name, Mail und Telefon des eintragenden Kontos
-// heraus. Ohne das sieht die Orga-Sicht nur den Stand und nicht den Menschen
-// dahinter; `users.viewRule` bleibt zu („nur das eigene Konto"), und das soll
-// so bleiben. Ajna wertet `contact` absichtlich NUR bei benannten Subjekten
-// aus — eine `everyone`-ACE würde nichts freigeben.
+// Die Interaktion `contact` (Ajna gibt damit Mail und Telefon des KONTOS
+// heraus) bekommt sie nicht mehr: Kontaktdaten liegen je Stand in einem eigenen
+// Datensatz. Bei älteren Ständen wird sie zurückgenommen.
 const ORGA_RECHTE = ['view', 'edit']
-const ORGA_AKTIONEN = ['contact']
 
-async function ensureOrgaAce(objectId) {
-  if (!orgaGruppeId) return false
-  const aces = await ajna.listPermissions(objectId)
-  const da = aces.find(a => a.subject_type === 'group'
-    && String(a.subject) === String(orgaGruppeId))
+async function ensureGroupAce(objectId, group, rights) {
+  if (!group) return false
+  const aces = await ajna.listPermissions(composite(objectId))
+  const da = aces.find(a => a.subject_type === 'group' && String(a.subject) === String(group))
   if (!da) {
-    await ajna.addPermission(objectId, {
-      subject_type: 'group', subject: orgaGruppeId,
-      rights: ORGA_RECHTE.slice(), interact_actions: ORGA_AKTIONEN.slice(),
-    })
+    await ajna.addPermission(composite(objectId), { subject_type: 'group', subject: group, rights: rights.slice(), interact_actions: [] })
     return true
   }
-  // Bestand nachziehen statt neu anlegen: (object, subject_type, subject) ist
-  // eindeutig, und die ACEs der ersten Stände kannten `contact` noch nicht.
-  const rechte = Array.isArray(da.rights) ? da.rights : []
-  const aktionen = Array.isArray(da.interact_actions) ? da.interact_actions : []
-  const fehltRecht = ORGA_RECHTE.filter(r => !rechte.includes(r))
-  const fehltAktion = aktionen.includes('*')
-    ? [] : ORGA_AKTIONEN.filter(a => !aktionen.includes(a))
-  if (!fehltRecht.length && !fehltAktion.length) return false
-  await ajna.updatePermission(da.id, {
-    rights: [...rechte, ...fehltRecht],
-    interact_actions: [...aktionen, ...fehltAktion],
-  })
+  // Bestand nachziehen statt neu anlegen: (object, subject_type, subject) ist eindeutig.
+  const have = Array.isArray(da.rights) ? da.rights : []
+  const actions = Array.isArray(da.interact_actions) ? da.interact_actions : []
+  const missing = rights.filter(r => !have.includes(r))
+  if (!missing.length && !actions.includes('contact')) return false
+  await ajna.updatePermission(da.id, { rights: [...have, ...missing], interact_actions: actions.filter(a => a !== 'contact') })
   return true
 }
-async function setCoords(objectId, strasse, hausnummer) {
-  const c = await geocode(strasse, hausnummer)
+async function setCoords(market, objectId, strasse, hausnummer) {
+  const c = await geocode(strasse, hausnummer, market)
   if (!c) return false
   await ajna.moveObject(objectId, c.lat, c.lon)
   log(`[geo] ${objectId} → ${c.lat}, ${c.lon}${c.partial ? ' (partial_match!)' : ''}`)
@@ -415,7 +542,7 @@ async function setCoords(objectId, strasse, hausnummer) {
   // Plausibilität vermerken, NICHT entscheiden. Ein Stand wird deswegen nicht
   // abgewiesen — ein Tippfehler ist kein Grund, jemanden auszuschliessen. Er
   // landet in der Orga-Sicht unter „Adresse prüfen", und ein Mensch sieht hin.
-  const mitte = mitteAusBestand()
+  const mitte = mitteAusBestand(market)
   const weit = mitte ? distanzKm(mitte.lat, mitte.lon, c.lat, c.lon) : null
   const unklar = c.partial || (weit !== null && weit > ADR_MAX_KM)
   const grund = c.partial
@@ -457,29 +584,41 @@ const addrCache = new Map()
 
 // ── Mail-Inhalte ───────────────────────────────────────────────────────────
 function esc(s) { return ('' + (s ?? '')).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])) }
-// Der Name der Person steht in app_data.heimatradar.name: users.name ist bei
-// Ajna eindeutig und trägt bei Anmeldungen über die Website nur einen
-// erzeugten Handle (gast-…). Ältere Konten (frühere Server-Route) haben den
-// Namen noch in users.name.
-const personName = (owner) => owner?.app_data?.heimatradar?.name || owner?.name || ''
-function adminMailHtml(st, owner, acceptUrl, rejectUrl) {
-  return `<h2>Neuer Hofflohmarkt-Eintrag</h2>
+const label = (market) => (market.name ? ` (${market.name})` : '')
+function adminMailHtml(market, st, contact, acceptUrl, rejectUrl) {
+  const c = stateOf(contact)
+  return `<h2>Neuer Hofflohmarkt-Eintrag${esc(label(market))}</h2>
 <ul>
-  <li><b>Name:</b> ${esc(personName(owner))}</li>
+  <li><b>Name:</b> ${esc(c.name)}</li>
   <li><b>Adresse:</b> ${esc(st.strasse)} ${esc(st.hausnummer)}</li>
   <li><b>Angebot:</b> ${esc(st.angebot)}</li>
   <li><b>Anzahl Stände:</b> ${esc(st.anzahl)}</li>
-  <li><b>E-Mail:</b> ${esc(owner?.email)}</li>
-  <li><b>Telefon:</b> ${esc(owner?.telefon)}</li>
-  <li><b>Kommentar:</b> ${esc(owner?.app_data?.heimatradar?.kommentar)}</li>
+  <li><b>E-Mail:</b> ${esc(c.email)}</li>
+  <li><b>Telefon:</b> ${esc(c.phone)}</li>
+  <li><b>Kommentar:</b> ${esc(c.comment)}</li>
 </ul>
 <p><a href="${esc(acceptUrl)}">✅ Annehmen</a> &nbsp;|&nbsp; <a href="${esc(rejectUrl)}">❌ Ablehnen</a></p>`
 }
-function confirmMailHtml(st, owner) {
+function confirmMailHtml(market, st, contact) {
   return `<h2>Deine Teilnahme ist bestätigt</h2>
-<p>Hallo ${esc(personName(owner))},</p>
+<p>Hallo ${esc(stateOf(contact).name)},</p>
 <p>dein Stand in der <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b> ist jetzt auf der Karte sichtbar.</p>
-<p><a href="${esc(seite('karte.html'))}">Zur Karte</a></p>`
+<p><a href="${esc(seite('karte.html', market))}">Zur Karte</a></p>`
+}
+/** Wer bekommt die Benachrichtigungen? Haupt-Flohmarkt: ADMIN_EMAIL, sonst die Mitglieder der Gruppe. */
+async function recipientsOf(market) {
+  if (market.slug === ROOT_SLUG) return cfg.adminEmail ? [cfg.adminEmail] : []
+  const mails = []
+  for (const id of await membersOf(market.group)) {
+    const u = await ajna.pb.collection('users').getOne(id).catch(() => null)
+    if (u?.email) mails.push(u.email)
+  }
+  return mails
+}
+async function notify(market, subject, html) {
+  const to = await recipientsOf(market)
+  if (!to.length) log(`[mail] ${market.slug || 'Haupt-Flohmarkt'}: niemand zu benachrichtigen — "${subject}"`)
+  for (const mail of to) await sendMail(mail, subject, html)
 }
 async function ownerOf(rec) {
   return rec.owner ? await ajna.pb.collection('users').getOne(rec.owner).catch(() => null) : null
@@ -499,8 +638,9 @@ async function ownerOf(rec) {
 const AKTIONEN = ['annehmen', 'ablehnen']
 
 /** Adresse einer Frontend-Seite — PUBLIC_BASE_URL ist, wo die Website liegt. */
-function seite(name) {
-  return new URL(name, cfg.publicBaseUrl.replace(/\/?$/, '/')).href
+function seite(name, market = null) {
+  const dir = market?.slug ? market.slug + '/' : ''
+  return new URL(dir + name, cfg.publicBaseUrl.replace(/\/?$/, '/')).href
 }
 function freigabeToken(aktion, raw) {
   return createHmac('sha256', cfg.adminToken).update(`${aktion}:${raw}`).digest('base64url').slice(0, 32)
@@ -535,8 +675,8 @@ function nachweisGueltig(aktion, raw, p) {
   verbraucht.set(antwort, jetzt + NACHWEIS_FENSTER_MS)
   return true
 }
-function freigabeUrl(aktion, raw) {
-  const u = new URL(seite('freigabe.html'))
+function freigabeUrl(aktion, raw, market) {
+  const u = new URL(seite('freigabe.html', market))
   u.searchParams.set('id', raw)
   u.searchParams.set('aktion', aktion)
   u.searchParams.set('token', freigabeToken(aktion, raw))
@@ -607,27 +747,36 @@ async function kommando(evt) {
 // BERECHTIGT IST, WER IN DER ORGA-GRUPPE IST. Der Server setzt `source` auf die
 // Konto-Kennung des Absenders (anonyme Aufrufe haben keine) — darauf lässt sich
 // bauen, anders als auf Angaben aus der Nutzlast.
-async function istOrgaMitglied(userId) {
-  if (!userId || !orgaGruppeId) return false
-  try {
-    const g = await ajna.pb.collection('groups').getOne(orgaGruppeId)
-    return (g.members || []).some(m => String(m) === String(userId))
-  } catch (err) { log('[orga] Mitgliedschaft nicht prüfbar: ' + (err?.message || err)); return false }
+async function membersOf(group) {
+  if (!group) return []
+  try { return ((await ajna.pb.collection('groups').getOne(group)).members || []).map(String) }
+  catch (err) { log('[orga] Gruppe nicht lesbar: ' + (err?.message || err)); return [] }
+}
+async function isMember(userId, market) {
+  return !!userId && !!market && (await membersOf(market.group)).includes(String(userId))
+}
+async function isOperator(userId) {
+  return !!userId && (await membersOf(operatorGroupId)).includes(String(userId))
+}
+/** Flohmarkt eines Kommandos — nur, wenn der Absender zu dessen Organisation gehört. */
+async function marketOfCommand(evt) {
+  const market = markets.get(String(evt?.payload?.market || ROOT_SLUG))
+  return await isMember(evt?.source, market) ? market : null
 }
 
 /** Adressen aller freigegebenen Stände sammeln und an die Orga-Adresse mailen. */
 async function onAdressen(evt) {
-  if (!await istOrgaMitglied(evt?.source)) { log('[adressen] abgewiesen (nicht in der Orga-Gruppe)'); return }
-  if (!cfg.adminEmail) { log('[adressen] keine ADMIN_EMAIL gesetzt — nichts zu tun'); return }
+  const market = await marketOfCommand(evt)
+  if (!market) { log('[adressen] abgewiesen (nicht in der Orga-Gruppe)'); return }
 
-  const freigegeben = ajna.getObjects().filter(o => o.type === TYPE && stateOf(o).verifiziert)
+  const freigegeben = stallsOf(market.slug).filter(o => stateOf(o).verifiziert)
   const adressen = []
   const ohne = []
   for (const rec of freigegeben) {
-    const owner = await ownerOf(rec)
+    const contact = stateOf(await ensureContact(rec, market))
     const st = stateOf(rec)
     const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
-    if (owner?.email) adressen.push(owner.email)
+    if (contact.email) adressen.push(contact.email)
     else ohne.push(wo || rawId(rec.id))
   }
   const eindeutig = [...new Set(adressen)].sort()
@@ -641,20 +790,31 @@ async function onAdressen(evt) {
 ${ohne.length ? `<p><b>Ohne E-Mail-Adresse (${ohne.length}):</b> ${esc(ohne.join(' · '))}<br>
 <small>Das sind Gastkonten ohne Adresse — sie bekommen keine Rundmail.</small></p>` : ''}
 <p><small>Zum Versenden ins <b>BCC</b> setzen, nicht ins An-Feld: sonst sehen alle Teilnehmer die Adressen der anderen.</small></p>`
-  await sendMail(cfg.adminEmail, `Adressliste (${eindeutig.length} Stände)`, html)
-  log(`[adressen] ${eindeutig.length} Adresse(n) an ${cfg.adminEmail}${ohne.length ? `, ${ohne.length} ohne Adresse` : ''}`)
+  await notify(market, `Adressliste${label(market)}: ${eindeutig.length} Adressen`, html)
+  log(`[adressen] ${market.slug || 'Haupt-Flohmarkt'}: ${eindeutig.length} Adresse(n) verschickt${ohne.length ? `, ${ohne.length} ohne Adresse` : ''}`)
 }
 
-/** Anmeldung öffnen oder schliessen — Ajnas Einstellung `signup.guests`. */
+/**
+ * Anmeldung öffnen oder schliessen — je Flohmarkt.
+ *
+ * Ajnas `signup.guests` gilt für die GANZE Instanz: Damit schlösse ein Ort
+ * alle anderen mit. Geschlossen wird deshalb nur der eigene Vermerk. Öffnen am
+ * Haupt-Flohmarkt schaltet die Instanz-Einstellung mit ein, falls sie aus ist —
+ * so wurde sie früher geschlossen.
+ */
 async function onAnmeldung(evt) {
-  if (!await istOrgaMitglied(evt?.source)) { log('[anmeldung] abgewiesen (nicht in der Orga-Gruppe)'); return }
+  const market = await marketOfCommand(evt)
+  if (!market) { log('[anmeldung] abgewiesen (nicht in der Orga-Gruppe)'); return }
   const an = evt?.payload?.an === true
   try {
-    const vorhanden = await ajna.pb.collection('settings')
-      .getFirstListItem('key = "signup.guests"').catch(() => null)
-    if (vorhanden) await ajna.pb.collection('settings').update(vorhanden.id, { value: an, public: true })
-    else await ajna.pb.collection('settings').create({ key: 'signup.guests', value: an, public: true })
-    log(`[anmeldung] Anmeldung ohne Login jetzt ${an ? 'AN' : 'AUS'} (settings signup.guests)`)
+    if (market.slug === ROOT_SLUG) {
+      await putSetting(ROOT_STATE_KEY, { signup_open: an }, 'Haupt-Flohmarkt: Anmeldung offen? Gesetzt über orga.html.')
+      market.signupOpen = an
+      if (an) await putSetting('signup.guests', true)
+    } else {
+      await saveMarket({ ...market.data, signup_open: an })
+    }
+    log(`[anmeldung] ${market.slug || 'Haupt-Flohmarkt'}: Anmeldung jetzt ${an ? 'AN' : 'AUS'}`)
   } catch (err) { log('[anmeldung] nicht geändert: ' + (err?.message || err)) }
 }
 
@@ -671,8 +831,8 @@ async function onAnmeldung(evt) {
 // Das tut dieser Knopf.
 //
 //   Stände                      werden gelöscht (die Veranstaltung ist vorbei)
-//   ohne Erinnerungswunsch      Wegwerf-Konto ganz weg; sonst Adresse, Telefon,
-//                               Name und Kommentar aus dem Konto entfernt
+//   ohne Erinnerungswunsch      Kontaktdaten weg, Wegwerf-Konto ganz weg
+//   Teilnahme an anderem Ort    Konto bleibt, nur die Daten von hier gehen
 //   mit Erinnerungswunsch       Name und E-Mail BLEIBEN (dafür ist die
 //                               Erinnerung da), Telefon und Kommentar gehen
 //
@@ -684,36 +844,32 @@ async function onAnmeldung(evt) {
 const bereinigungsMarken = new Map()   // marke → { ts, zahlen }
 const MARKE_TTL_MS = 10 * 60 * 1000
 
-/** Wer hängt an den Ständen, und was wäre mit wem zu tun? */
-async function bereinigungPlanen() {
-  const staende = ajna.getObjects().filter(o => o.type === TYPE)
-  const besitzer = new Map()   // userId → { rec, erinnerung, wegwerf, weitere }
-  for (const st of staende) {
-    if (!st.owner || besitzer.has(st.owner)) continue
-    let owner = null
-    try { owner = await ajna.pb.collection('users').getOne(st.owner) } catch (err) { /* schon weg */ }
-    if (!owner) continue
-    const hr = owner.app_data?.heimatradar || {}
-    // Weitere Objekte BELIEBIGEN Typs: ein Konto, das dieselbe Ajna-Instanz
-    // auch für etwas anderes benutzt, wird nicht gelöscht.
-    let weitere = 0
-    try {
-      const r = await ajna.pb.collection('objects').getList(1, 1, {
-        filter: `owner = "${owner.id}" && type != "${TYPE}"`,
-      })
-      weitere = r.totalItems
-    } catch (err) { weitere = 1 }   // im Zweifel: nicht löschen
-    besitzer.set(owner.id, {
-      rec: owner,
-      erinnerung: hr.erinnerung === true,
-      wegwerf: (owner.guest === true || hr.angelegt_von_hr === true) && weitere === 0,
-      weitere,
+/** Wer hängt an den Ständen DIESES Flohmarkts, und was wäre mit wem zu tun? */
+async function bereinigungPlanen(market) {
+  const staende = stallsOf(market.slug)
+  const kontakte = (await ajna.pb.collection('objects').getFullList({ filter: `type = "${CONTACT_TYPE}"` }))
+    .filter(k => String(stateOf(k).market || ROOT_SLUG) === market.slug && !stateOf(k).kept_since)
+  const eigene = new Set([...staende.map(s => rawId(s.id)), ...kontakte.map(k => k.id)])
+  const personen = new Map()   // userId → { rec, erinnerung, wegwerf, nochHier }
+  for (const o of [...staende, ...kontakte]) {
+    if (!o.owner || personen.has(o.owner)) continue
+    const rec = await ajna.pb.collection('users').getOne(o.owner).catch(() => null)
+    if (!rec) continue
+    // Alles Übrige dieses Kontos, auch Stände an anderen Orten: Dann bleibt es.
+    // Lässt es sich nicht feststellen, bleibt es ebenfalls.
+    let uebrig = null
+    try { uebrig = (await ajna.pb.collection('objects').getFullList({ filter: `owner = "${rec.id}"`, fields: 'id,type' })).filter(x => !eigene.has(x.id)) }
+    catch (err) { log('[bereinigen] ' + (err?.message || err)) }
+    personen.set(rec.id, {
+      rec,
+      erinnerung: kontakte.some(k => k.owner === rec.id && stateOf(k).reminder === true && stateOf(k).email),
+      wegwerf: (rec.guest === true || rec.app_data?.heimatradar?.angelegt_von_hr === true) && !!uebrig && uebrig.length === 0,
+      nochHier: !uebrig || uebrig.some(x => x.type === TYPE || x.type === CONTACT_TYPE),
     })
   }
-  const werte = [...besitzer.values()]
+  const werte = [...personen.values()]
   return {
-    staende,
-    besitzer: werte,
+    staende, kontakte, besitzer: werte,
     zahlen: {
       staende: staende.length,
       konten: werte.length,
@@ -732,14 +888,15 @@ async function onBereinigen(evt) {
     return ajna.sendChat(p.antwort.slice(0, 64), { text, meta: { ok, code, zahlen } })
       .catch(err => log('[bereinigen] Antwort nicht zustellbar: ' + (err?.message || err)))
   }
-  if (!await istOrgaMitglied(evt?.source)) return antwort(false, 'abgewiesen', 'Nicht berechtigt.')
+  const market = await marketOfCommand(evt)
+  if (!market) return antwort(false, 'abgewiesen', 'Nicht berechtigt.')
 
-  const plan = await bereinigungPlanen()
+  const plan = await bereinigungPlanen(market)
 
   // Schritt 1: zählen, nichts tun.
   if (p.bestaetigt !== true) {
     const marke = randomUUID().replace(/-/g, '')
-    bereinigungsMarken.set(marke, { ts: Date.now(), zahlen: plan.zahlen })
+    bereinigungsMarken.set(marke, { ts: Date.now(), market: market.slug })
     for (const [k, v] of bereinigungsMarken) if (Date.now() - v.ts > MARKE_TTL_MS) bereinigungsMarken.delete(k)
     log(`[bereinigen] Probelauf: ${JSON.stringify(plan.zahlen)}`)
     return antwort(true, 'probe', 'Probelauf', { ...plan.zahlen, marke })
@@ -747,7 +904,7 @@ async function onBereinigen(evt) {
 
   // Schritt 2: nur mit gültiger Marke aus dem Probelauf.
   const eintrag = bereinigungsMarken.get(String(p.marke || ''))
-  if (!eintrag || Date.now() - eintrag.ts > MARKE_TTL_MS) {
+  if (!eintrag || eintrag.market !== market.slug || Date.now() - eintrag.ts > MARKE_TTL_MS) {
     return antwort(false, 'marke', 'Der Probelauf ist abgelaufen — bitte erneut prüfen.')
   }
   bereinigungsMarken.delete(String(p.marke))
@@ -757,31 +914,26 @@ async function onBereinigen(evt) {
     try { await ajna.deleteObject(st.id); addrCache.delete(st.id); staendeWeg++ }
     catch (err) { log(`[bereinigen] Stand ${st.id}: ${err?.message || err}`) }
   }
+  for (const k of plan.kontakte) {
+    try { await settleContact(k) } catch (err) { if (err?.status !== 404) log(`[bereinigen] Kontakt ${k.id}: ${err?.message || err}`) }
+  }
   for (const b of plan.besitzer) {
-    const hr = { ...(b.rec.app_data?.heimatradar || {}) }
     try {
       if (!b.erinnerung && b.wegwerf) {
         await ajna.pb.collection('users').delete(b.rec.id)
         kontenWeg++
-      } else if (!b.erinnerung) {
-        // Konto bleibt (es ist keins zum Wegwerfen), die Daten gehen. Die
-        // E-Mail-Adresse ist die Login-Kennung und bleibt deshalb stehen —
-        // ohne sie käme niemand mehr an sein eigenes Konto.
-        delete hr.name; delete hr.kommentar; delete hr.erinnerung
-        await ajna.pb.collection('users').update(b.rec.id, {
-          telefon: '', app_data: { ...(b.rec.app_data || {}), heimatradar: hr },
-        })
-        kontenGeleert++
-      } else {
-        // Erinnerung gewünscht: Name und Adresse bleiben, alles Übrige geht.
-        delete hr.kommentar
-        hr.aufbewahrt_fuer = 'erinnerung'
-        hr.aufbewahrt_seit = new Date().toISOString()
-        await ajna.pb.collection('users').update(b.rec.id, {
-          telefon: '', app_data: { ...(b.rec.app_data || {}), heimatradar: hr },
-        })
-        kontenBehalten++
+        continue
       }
+      if (b.erinnerung) kontenBehalten++; else kontenGeleert++
+      // Angaben am Konto selbst (Altbestand, Vorbelegung des Formulars) nur
+      // entfernen, wenn die Person an keinem anderen Ort mehr teilnimmt. Die
+      // E-Mail-Adresse ist die Login-Kennung und bleibt.
+      if (b.nochHier) continue
+      const hr = { ...(b.rec.app_data?.heimatradar || {}) }
+      delete hr.name; delete hr.kommentar; delete hr.erinnerung
+      await ajna.pb.collection('users').update(b.rec.id, {
+        telefon: '', app_data: { ...(b.rec.app_data || {}), heimatradar: hr },
+      })
     } catch (err) { log(`[bereinigen] Konto ${b.rec.id}: ${err?.message || err}`) }
   }
 
@@ -881,64 +1033,266 @@ async function ensureAppearance(rec) {
   return true
 }
 
+/** Ereignisse je Stand nacheinander — zwei gleichzeitige schalteten sonst doppelt frei. */
+const running = new Map()
+function inOrder(id, fn) {
+  const next = (running.get(id) || Promise.resolve()).catch(() => {}).then(fn)
+  running.set(id, next)
+  const done = () => { if (running.get(id) === next) running.delete(id) }
+  next.then(done, done)
+  return next
+}
+
 // ── Event-Handler ───────────────────────────────────────────────────────────
 async function onNewEntry(rec) {
   log(`[event] neuer Eintrag ${rec.id}`)
+  const market = await marketOf(rec)
+  if (!market) return
   const st = stateOf(rec)
   // Cache VOR dem Geocoding setzen: das von moveObject ausgelöste Update-Event
   // soll nicht erneut als "Adresse geändert" gewertet werden (Doppel-Geocoding).
   addrCache.set(rec.id, addrKey(rec))
-  if (st.strasse && st.hausnummer) await setCoords(rec.id, st.strasse, st.hausnummer)
+  if (st.strasse && st.hausnummer) await setCoords(market, rec.id, st.strasse, st.hausnummer)
   await ensureAppearance(rec)
   // SOFORT, nicht erst bei der Freigabe: die Orga-Sicht lebt davon, die noch
   // NICHT freigegebenen Stände zu sehen.
-  if (await ensureOrgaAce(rec.id)) log(`[orga] ${rec.id} für die Orga-Gruppe sichtbar`)
-  await ensureExpiry(rec)
+  if (await ensureGroupAce(rec.id, market.group, ORGA_RECHTE)) log(`[orga] ${rec.id} für die Orga-Gruppe sichtbar`)
+  const contact = await ensureContact(rec, market)
+  await ensureExpiry(await fresh(rec), market)
   // Ohne Freigabepflicht (requireEntryValidation=false) legt die Website den
   // Stand schon als verifiziert an — dann sofort veröffentlichen.
-  if (st.verifiziert) await onVerified(rec, { withMail: true })
+  if (st.verifiziert) await onVerified(rec, { withMail: true, market })
 
   const raw = rawId(rec.id)
-  const accept = freigabeUrl('annehmen', raw)
-  const reject = freigabeUrl('ablehnen', raw)
+  const accept = freigabeUrl('annehmen', raw, market)
+  const reject = freigabeUrl('ablehnen', raw, market)
   if (!mailer) {
     log(`[admin] DRY-RUN — Annehmen: ${accept}`)
     log(`[admin] DRY-RUN — Ablehnen: ${reject}`)
   }
-  if (cfg.adminEmail) await sendMail(cfg.adminEmail, 'Neuer Hofflohmarkt-Eintrag', adminMailHtml(st, await ownerOf(rec), accept, reject))
+  await notify(market, 'Neuer Hofflohmarkt-Eintrag' + label(market), adminMailHtml(market, st, contact, accept, reject))
 }
+
+/** Aktuelle Fassung aus dem Zwischenspeicher — `rec` ist nach dem Geocoding überholt. */
+const fresh = (rec) => ajna.getObjects().find(o => o.id === rec.id) || rec
 
 async function onUpdate(rec) {
   // ZUERST: abgelehnt heisst weg. Alles Weitere an einem Stand, der gleich
   // gelöscht wird, wäre vergeudet — und ein Geocoding-Aufruf dafür kostet
   // Google-Kontingent.
   if (stateOf(rec).abgelehnt === true) { await ablehnen(rec); return }
+  const market = await marketOf(rec)
+  if (!market) return
   // Symbol/Angebot können sich beim Bearbeiten ändern → Darstellung nachziehen.
   await ensureAppearance(rec)
   // Deckt den Fall ab, dass jemand den Termin verschiebt: beim nächsten
   // Anfassen eines Standes zieht das Datum mit. `ensureExpiry` schreibt nur bei
   // Abweichung, löst hier also keine Schleife aus.
-  await ensureExpiry(rec)
+  await ensureExpiry(rec, market)
   // Adresse geändert → neu geocoden
   const key = addrKey(rec)
   if (key && addrCache.get(rec.id) !== key) {
     const st = stateOf(rec)
     log(`[event] Adresse geändert ${rec.id} → neu geocoden`)
-    await setCoords(rec.id, st.strasse, st.hausnummer)
     addrCache.set(rec.id, key)
+    await setCoords(market, rec.id, st.strasse, st.hausnummer)
   }
   // Verifiziert → öffentlich freischalten
-  if (stateOf(rec).verifiziert) await onVerified(rec, { withMail: true })
+  if (stateOf(rec).verifiziert) await onVerified(rec, { withMail: true, market })
 }
 
-async function onVerified(rec, { withMail }) {
+async function onVerified(rec, { withMail, market }) {
   if (await hasEveryoneViewAce(rec.id)) return
   await publish(rec.id)
   log(`[ace] ${rec.id} öffentlich freigeschaltet (everyone:view)`)
-  if (withMail) {
-    const owner = await ownerOf(rec)
-    if (owner?.email) await sendMail(owner.email, 'Deine Teilnahme ist bestätigt', confirmMailHtml(stateOf(rec), owner))
+  if (!withMail) return
+  const contact = await ensureContact(rec, market)
+  const to = stateOf(contact).email || (await ownerOf(rec))?.email
+  if (to) await sendMail(to, 'Deine Teilnahme ist bestätigt', confirmMailHtml(market, stateOf(rec), contact))
+}
+
+/** Stand gelöscht — zurückgezogen oder verfallen. */
+async function onStallDeleted(rec) {
+  const raw = rawId(rec.id)
+  pinned.delete(raw); addrCache.delete(rec.id)
+  for (const k of await contactsFor(raw)) await settleContact(k).catch(err => { if (err?.status !== 404) throw err })
+}
+
+/** Kontaktdaten geändert: Der Erinnerungswunsch bestimmt die Aufbewahrungsfrist. */
+async function onContactUpdated(rec) {
+  const st = stateOf(rec)
+  if (st.kept_since) return
+  const stall = ajna.getObjects().find(o => o.type === TYPE && rawId(o.id) === st.stall && o.owner === rec.owner)
+  const market = stall && await marketOf(stall)
+  if (market) await ensureContact(stall, market)
+}
+
+// ── Aufträge aus Assistent und Einstellungen ───────────────────────────────
+//
+// WARUM EIN DATENSATZ UND KEIN KOMMANDO: Der Kommandokanal `agent:heimatradar`
+// ist für jedes angemeldete Konto mitlesbar; im Auftrag stehen aber die
+// Adressen der Organisator:innen. Ein eigener Datensatz ohne Berechtigungen ist
+// nur für seinen Besitzer und diesen Agenten sichtbar, und den Besitzer setzt
+// beim Anlegen der Server — daran hängt, was der Auftrag darf.
+const JOB_TTL_MS = 10 * 60 * 1000
+let jobQueue = Promise.resolve()
+
+function onJob(rec) {
+  jobQueue = jobQueue.then(() => runJob(rec)).catch(err => log('[auftrag] Fehler: ' + (err?.message || err)))
+  return jobQueue
+}
+
+async function runJob(rec) {
+  const raw = rawId(rec.id), st = stateOf(rec), command = String(st.command || '')
+  if (st.done) return
+  let result
+  try { result = await JOBS[command]?.(rec.owner, st) || { ok: false, code: 'unknown' } }
+  catch (err) {
+    log(`[auftrag] ${command}: ${err?.message || err}`)
+    result = { ok: false, code: 'failed' }
   }
+  log(`[auftrag] ${command} ${st.market || ''}: ${result.ok ? 'ok' : result.code}`)
+  // Der Auftrag selbst wird überschrieben: Adressen sollen nicht liegen bleiben.
+  await ajna.pb.collection('objects').update(raw, { state: { command, done: true, ...result } })
+    .catch(err => { if (err?.status !== 404) log('[auftrag] Ergebnis nicht ablegbar: ' + (err?.message || err)) })
+  setTimeout(() => ajna.pb.collection('objects').delete(raw).catch(() => {}), JOB_TTL_MS).unref()
+}
+
+const denied = { ok: false, code: 'denied' }
+/** Flohmarkt eines Auftrags, wenn der Auftraggeber ihn verwalten darf. */
+async function managedMarket(userId, st) {
+  const market = markets.get(String(st.market || ROOT_SLUG))
+  if (!market?.group) return null
+  return (await isMember(userId, market) || await isOperator(userId)) ? market : null
+}
+
+const JOBS = {
+  async list(userId) {
+    if (!await isOperator(userId)) return denied
+    return { ok: true, code: 'list', markets: [...markets.values()].filter(m => m.slug).map(m => ({
+      slug: m.slug, name: m.name, date: m.data.date, signup_open: m.signupOpen, stalls: stallsOf(m.slug).length,
+    })) }
+  },
+
+  async create(userId, st) {
+    if (!await isOperator(userId)) return denied
+    const { ok, value, errors } = validateMarket(st.data)
+    const slug = String(st.data?.slug || '')
+    const problem = slugProblem(slug) || (markets.has(slug) ? 'taken' : null)
+    if (problem) errors.slug = problem
+    const team = [...new Set((Array.isArray(st.data?.team) ? st.data.team : []).map(m => String(m).trim().toLowerCase()).filter(Boolean))]
+    if (!team.length) errors.team = 'missing'
+    else if (team.length > 10 || !team.every(isEmail)) errors.team = 'invalid'
+    if (!ok || problem || errors.team) return { ok: false, code: 'fields', errors }
+
+    const coords = await geocodePlace(value)
+    const group = await ajna.pb.collection('groups').create({ name: `HeimatRadar ${slug}`, members: [] })
+    let market
+    try {
+      market = await saveMarket({ slug, ...value, coords, group: group.id, signup_open: true, cleanup_days: 7, created_at: new Date().toISOString() })
+    } catch (err) {
+      // Halb angelegt wäre schlimmer als gar nicht: alles wieder wegräumen.
+      markets.delete(slug)
+      const row = await ajna.pb.collection('settings').getFirstListItem(`key = "${MARKET_KEY_PREFIX}${slug}"`).catch(() => null)
+      if (row) await ajna.pb.collection('settings').delete(row.id).catch(() => {})
+      await ajna.pb.collection('groups').delete(group.id).catch(() => {})
+      try { removeMarketPages(slug) } catch { /* nichts geschrieben */ }
+      throw err
+    }
+    const failed = []
+    for (const mail of team) await addToTeam(market, mail).catch(err => { log('[team] ' + (err?.message || err)); failed.push(mail) })
+    return { ok: true, code: 'created', slug, url: seite('karte.html', market), place_found: !!coords, failed }
+  },
+
+  async update(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market || market.slug === ROOT_SLUG) return denied
+    const { ok, value, errors } = validateMarket(st.data)
+    if (!ok) return { ok: false, code: 'fields', errors }
+    const moved = value.zip !== market.zip || value.city !== market.city || value.country !== market.country
+    const coords = moved || !market.coords ? await geocodePlace(value) : market.coords
+    const next = await saveMarket({ ...market.data, ...value, coords })
+    for (const rec of stallsOf(next.slug)) {
+      await ensureExpiry(rec, next)
+      await ensureContact(rec, next)
+    }
+    return { ok: true, code: 'saved', place_found: !!coords }
+  },
+
+  async team_list(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market) return denied
+    const team = []
+    for (const id of await membersOf(market.group)) {
+      const u = await ajna.pb.collection('users').getOne(id).catch(() => null)
+      if (u) team.push({ id, email: u.email || u.name, active: u.verified === true })
+    }
+    return { ok: true, code: 'team', team }
+  },
+
+  async team_add(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market) return denied
+    const email = String(st.email || '').trim().toLowerCase()
+    if (!isEmail(email)) return { ok: false, code: 'fields', errors: { team: 'invalid' } }
+    await addToTeam(market, email)
+    return { ok: true, code: 'team_added' }
+  },
+
+  async team_remove(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market) return denied
+    const members = await membersOf(market.group), rest = members.filter(id => id !== String(st.member))
+    if (!rest.length) return { ok: false, code: 'last_member' }
+    if (rest.length !== members.length) await ajna.pb.collection('groups').update(market.group, { members: rest })
+    return { ok: true, code: 'team_removed' }
+  },
+
+  /** Nur leere Flohmärkte: Erst bereinigen, dann entfernen. */
+  async remove(userId, st) {
+    const market = markets.get(String(st.market || ''))
+    if (!market?.slug || !await isOperator(userId)) return denied
+    const contacts = (await ajna.pb.collection('objects').getFullList({ filter: `type = "${CONTACT_TYPE}"` }))
+      .filter(k => String(stateOf(k).market || '') === market.slug)
+    if (stallsOf(market.slug).length || contacts.length) return { ok: false, code: 'not_empty' }
+    const row = await ajna.pb.collection('settings').getFirstListItem(`key = "${MARKET_KEY_PREFIX}${market.slug}"`)
+    await ajna.pb.collection('settings').delete(row.id)
+    markets.delete(market.slug)
+    await ajna.pb.collection('groups').delete(market.group).catch(err => log('[markt] Gruppe: ' + (err?.message || err)))
+    removeMarketPages(market.slug)
+    return { ok: true, code: 'removed' }
+  },
+}
+
+/**
+ * Eine Person per E-Mail-Adresse in die Organisation aufnehmen.
+ *
+ * EIN KONTO MIT UNBESTÄTIGTER ADRESSE BEKOMMT EIN NEUES PASSWORT. Konten legt
+ * jeder ohne Nachweis an; wer sich vorab mit der Adresse einer Organisatorin
+ * angemeldet hat, bekäme sonst ihre Rechte. Mit neuem Passwort kommt nur noch
+ * hinein, wer die Passwort-Mail empfängt.
+ */
+async function addToTeam(market, email) {
+  const users = ajna.pb.collection('users')
+  let user = await users.getFirstListItem(ajna.pb.filter('email = {:e}', { e: email })).catch(err => {
+    if (err?.status === 404) return null
+    throw err
+  })
+  const password = randomBytes(24).toString('base64url')
+  if (!user) {
+    user = await users.create({ email, emailVisibility: false, password, passwordConfirm: password,
+      name: 'orga-' + randomBytes(4).toString('hex'), guest: false })
+  } else if (user.verified !== true) {
+    user = await users.update(user.id, { password, passwordConfirm: password })
+  }
+  const members = await membersOf(market.group)
+  if (!members.includes(user.id)) await ajna.pb.collection('groups').update(market.group, { members: [...members, user.id] })
+  if (user.verified !== true) await users.requestPasswordReset(email).catch(err => log('[team] Passwort-Mail: ' + (err?.message || err)))
+  await sendMail(email, 'Du organisierst mit' + label(market), `<h2>Willkommen in der Organisation${esc(label(market))}</h2>
+<p>Hier siehst du die Anmeldungen und gibst sie frei:<br><a href="${esc(seite('orga.html', market))}">${esc(seite('orga.html', market))}</a></p>
+${user.verified === true ? '<p>Melde dich mit deinem bestehenden Konto an.</p>'
+    : '<p>In einer zweiten Mail bekommst du einen Link, mit dem du dein Passwort festlegst. Danach meldest du dich mit dieser E-Mail-Adresse an.</p>'}`)
+  log(`[team] ${market.slug || 'Haupt-Flohmarkt'}: Mitglied ${user.id} aufgenommen`)
 }
 
 // ── Boot-Sweep (ohne Mail, um Re-Sends bei Neustart zu vermeiden) ──────────
@@ -949,15 +1303,28 @@ async function bootSweep() {
   for (const rec of all) {
     try {
       addrCache.set(rec.id, addrKey(rec))
+      const market = await marketOf(rec)
+      if (!market) continue
       const st = stateOf(rec)
-      if (!hasCoords(rec) && st.strasse && st.hausnummer) await setCoords(rec.id, st.strasse, st.hausnummer)
-      await ensureAppearance(rec)     // holt Bestandsdaten nach
+      if (!hasCoords(rec) && st.strasse && st.hausnummer) await setCoords(market, rec.id, st.strasse, st.hausnummer)
+      await ensureAppearance(fresh(rec))     // holt Bestandsdaten nach
       // Deckt den Bestand ab: Stände, die vor der Orga-Gruppe angelegt wurden,
       // und die Zeit, in der der Agent nicht lief.
-      if (await ensureOrgaAce(rec.id)) nachgetragen++
-      if (await ensureExpiry(rec)) verfallNachgetragen++
-      if (st.verifiziert) await onVerified(rec, { withMail: false })
+      if (await ensureGroupAce(rec.id, market.group, ORGA_RECHTE)) nachgetragen++
+      await ensureContact(rec, market)
+      if (await ensureExpiry(fresh(rec), market)) verfallNachgetragen++
+      if (st.verifiziert) await onVerified(rec, { withMail: false, market })
     } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
+  }
+  // Kontaktdaten, deren Stand verschwand, während der Agent nicht lief. Zehn
+  // Minuten Abstand: Das Formular legt den Kontakt VOR dem Stand an.
+  const vorhanden = new Set(all.map(o => rawId(o.id)))
+  const alt = (o) => Date.now() - Date.parse(String(o.created).replace(' ', 'T')) > JOB_TTL_MS
+  for (const o of await ajna.pb.collection('objects').getFullList({ filter: `type = "${CONTACT_TYPE}" || type = "${JOB_TYPE}"` })) {
+    try {
+      if (o.type === JOB_TYPE) { if (alt(o) || stateOf(o).done) await ajna.pb.collection('objects').delete(o.id); continue }
+      if (!vorhanden.has(stateOf(o).stall) && alt(o)) await settleContact(o)
+    } catch (e) { log(`[sweep] ${o.id} Fehler: ${e?.message || e}`) }
   }
   if (nachgetragen) log(`[orga] ${nachgetragen} Stand/Stände für die Orga-Gruppe nachgetragen`)
   if (verfallNachgetragen) log(`[verfall] ${verfallNachgetragen} Stand/Stände mit Verfallsdatum versehen`)
@@ -977,9 +1344,11 @@ async function main() {
     log(`[cfg] Anmeldung ohne Login: ${regel.guests ? 'an' : 'AUS'} · E-Mail: ${regel.requireEmail ? 'Pflicht' : 'optional'} (Instanz-Einstellung signup.*)`)
   } catch (err) { log(`[cfg] Anmelderegel der Instanz nicht lesbar (${err?.message || err}) — Formular nimmt Ajnas Vorgaben an`) }
 
-  verfallIso = await bestimmeVerfall()
-  if (verfallIso) {
-    log(`[cfg] Verfallsdatum der Stände: ${verfallIso} (aus config.js: event_datum + event_aufraeumen_tage)`)
+  rootConfig = readHookConfig() || {}
+  if (!Object.keys(rootConfig).length) log('⚠ [cfg] pb_hooks/config.js nicht gefunden — kein Verfallsdatum')
+  const rootExpiry = bestimmeVerfall(rootConfig)
+  if (rootExpiry) {
+    log(`[cfg] Verfallsdatum der Stände: ${rootExpiry} (aus config.js: event_datum + event_aufraeumen_tage)`)
     // DAS DATUM ALLEIN RÄUMT NICHTS AUF, und dafür gibt es ZWEI Gründe —
     // beide müssen geprüft werden:
     //
@@ -1017,11 +1386,23 @@ async function main() {
     }
   }
 
-  orgaGruppeId = await findeOrgaGruppe()
+  const orgaGruppeId = await findeGruppe(cfg.orgaGruppe)
   log(`[cfg] Orga-Gruppe: ${cfg.orgaGruppe
     ? (orgaGruppeId ? `"${cfg.orgaGruppe}" (${orgaGruppeId})` : `"${cfg.orgaGruppe}" — NICHT GEFUNDEN`)
     : 'keine (ORGA_GRUPPE leer) — orga.html bleibt leer'}`)
-  await veroeffentlicheOrgaGruppe(orgaGruppeId)
+  await publishGroup(SETTING_ORGA, orgaGruppeId, 'Gruppe, deren Mitglieder in orga.html die Anmeldungen sehen und freigeben. Gesetzt vom HeimatRadar-Agenten (ORGA_GRUPPE).')
+  operatorGroupId = await findeGruppe(cfg.operatorGroup)
+  await publishGroup(SETTING_OPERATORS, operatorGroupId, 'Gruppe, deren Mitglieder Flohmärkte anlegen. Gesetzt vom HeimatRadar-Agenten (BETREIBER_GRUPPE).')
+  log(`[cfg] Betreiber-Gruppe: ${operatorGroupId ? `"${cfg.operatorGroup}"` : 'keine — neue Flohmärkte lassen sich nicht anlegen'}`)
+
+  const rootState = await ajna.pb.collection('settings').getFirstListItem(`key = "${ROOT_STATE_KEY}"`).catch(() => null)
+  markets.set(ROOT_SLUG, {
+    slug: ROOT_SLUG, name: '', group: orgaGruppeId, expiryIso: rootExpiry,
+    signupOpen: jsonValue(rootState?.value)?.signup_open !== false,
+    zip: cfg.eventPlz, city: cfg.eventOrt, country: cfg.eventLand, coords: null,
+    data: { date: rootConfig.event_datum },
+  })
+  await loadMarkets()
 
   await ajna.refreshObjects()   // lädt Objekte + aktiviert das Realtime-Abo (Ajna)
   await bootSweep()
@@ -1029,9 +1410,17 @@ async function main() {
   // Collection-weite Realtime-Events MIT Action über die Ajna-Lib.
   ajna.onObjectEvent(async (rec, action) => {
     try {
+      if (rec?.type === JOB_TYPE) { if (action === 'create') await onJob(rec); return }
+      if (rec?.type === CONTACT_TYPE) { if (action === 'update') await onContactUpdated(rec); return }
       if (!rec || rec.type !== TYPE) return
-      if (action === 'create') await onNewEntry(rec)
-      else if (action === 'update') await onUpdate(rec)
+      await inOrder(rec.id, () => {
+        if (action === 'delete') return onStallDeleted(rec)
+        // Beim Drankommen zählt der neueste Stand: Der Agent schreibt `state` als
+        // Ganzes zurück und würfe sonst eine jüngere Änderung weg.
+        const now = ajna.getObjects().find(o => o.id === rec.id)
+        if (!now) return
+        return action === 'create' ? onNewEntry(now) : onUpdate(now)
+      })
     } catch (err) { log('[event] Fehler: ' + (err?.message || err)) }
   })
 

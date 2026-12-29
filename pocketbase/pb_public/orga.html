@@ -49,6 +49,8 @@
          die Mitgliedschaft geprüft ist — die Prüfung braucht eine Abfrage, der
          Link kann also nicht serverseitig entschieden werden. -->
     <a href="orga.html" class="isOrga" style="display:none" data-page="orga" data-i18n>Anmeldungen</a>
+    <!-- Nur für die Betreiber-Gruppe; das Ziel setzt boot.js. -->
+    <a href="#" class="isBetreiber" style="display:none" data-page="flohmaerkte" data-i18n>Flohmärkte</a>
     <a href="#" class="isLoggedIn" style="display:none" data-i18n
        onclick="event.preventDefault();HR.client.logout()">ausloggen</a>
     <a href="login.html" class="isNotLoggedIn" style="display:none" data-page="login"
@@ -87,6 +89,7 @@
         <button type="button" id="btnSammelFreigabe" class="secondary" disabled>
           <span data-i18n>Ausgewählte freigeben</span> (<span id="zahlAuswahl">0</span>)</button>
         <button type="button" id="btnAdressen" class="secondary outline" data-i18n>Adressen für Rundmail</button>
+        <a href="einstellungen.html" role="button" class="secondary outline" data-i18n>Einstellungen</a>
       </div>
 
       <div id="orgaTabelle" class="hr-table-wrap">
@@ -225,21 +228,15 @@
     }
 
     // ── Kontaktdaten der Eintragenden ──────────────────────────────────────
-    // Ein Standard-Ajna gibt fremde Konten nicht über `users` heraus
-    // (`viewRule` ist „nur ich selbst"). Es gibt dafür einen engen Zugang, den
-    // nur freischaltet, wer in einer ACE die Interaktion `contact` hat — der
-    // Agent trägt sie der Orga-Gruppe ein. Fehlt sie, kommt `null` zurück und
-    // die Spalte bleibt leer; die Liste funktioniert weiter.
-    const kontakte = new Map()        // raw → Antwort oder null
-    const offeneKontakte = new Map()  // raw → Zelle, die noch wartet
+    // Ein eigener Datensatz je Stand, lesbar nur für die Gruppe dieses
+    // Flohmarkts. EIN Abruf für alle, nach dem Zeichnen der Tabelle.
+    let kontakte = new Map()          // raw → Angaben
+    const kontaktZellen = new Map()   // raw → Zelle
 
     function zeichneKontakt(td, k) {
       td.textContent = ''
       if (!k) { td.textContent = '–'; return }
-      // Der bei der Anmeldung angegebene Name steht in app_data; `name` am
-      // Konto kann etwas anderes sein (oder leer, bei Gastkonten).
-      const hr = (k.app_data && k.app_data.heimatradar) || {}
-      const name = hr.name || k.name || k.username || t('ohne Namen')
+      const name = k.name || t('ohne Namen')
       const stark = document.createElement('span')
       stark.textContent = name
       td.appendChild(stark)
@@ -251,39 +248,26 @@
         td.appendChild(document.createElement('br'))
         td.appendChild(a)
       }
-      if (k.telefon) {
+      if (k.phone) {
         const a = document.createElement('a')
-        a.href = 'tel:' + String(k.telefon).replace(/[^\d+]/g, '')
+        a.href = 'tel:' + String(k.phone).replace(/[^\d+]/g, '')
         a.className = 'hr-kontakt'
-        a.textContent = k.telefon
+        a.textContent = k.phone
         td.appendChild(document.createElement('br'))
         td.appendChild(a)
       }
-      if (hr.kommentar) {
+      if (k.comment) {
         const s = document.createElement('small')
         s.className = 'hr-kontakt-note'
-        s.textContent = hr.kommentar
+        s.textContent = k.comment
         td.appendChild(document.createElement('br'))
         td.appendChild(s)
       }
     }
 
-    // Höchstens vier gleichzeitig: bei 150 Ständen wären 150 parallele Abrufe
-    // genau die Trägheit, die wir gerade abgestellt haben.
     async function ladeKontakte() {
-      const warten = [...offeneKontakte.keys()]
-      if (!warten.length) return
-      const naechster = () => warten.shift()
-      const arbeiter = async () => {
-        for (let raw = naechster(); raw; raw = naechster()) {
-          const k = await client.getEintragender(raw)
-          kontakte.set(raw, k)
-          const td = offeneKontakte.get(raw)
-          offeneKontakte.delete(raw)
-          if (td && td.isConnected) zeichneKontakt(td, k)
-        }
-      }
-      await Promise.all([arbeiter(), arbeiter(), arbeiter(), arbeiter()])
+      kontakte = await client.getContacts()
+      for (const [raw, td] of kontaktZellen) if (td.isConnected) zeichneKontakt(td, kontakte.get(raw))
     }
 
     function zeile(o) {
@@ -322,14 +306,12 @@
       }
       tr.appendChild(tdAdr)
 
-      // Wer hat eingetragen? Kommt NACH der Tabelle, Zeile für Zeile — ein
-      // eigener Abruf je Stand, und die Liste soll nicht darauf warten. Die
-      // Zelle merkt sich hier nur ihren Platz.
+      // Wer hat eingetragen? Kommt nach der Tabelle, siehe ladeKontakte().
       const tdWer = document.createElement('td')
       tdWer.className = 'hr-col-wer'
       tdWer.dataset.label = t('Eingetragen von')
-      if (kontakte.has(raw)) zeichneKontakt(tdWer, kontakte.get(raw))
-      else { tdWer.textContent = '…'; offeneKontakte.set(raw, tdWer) }
+      kontaktZellen.set(raw, tdWer)
+      if (kontakte.has(raw)) zeichneKontakt(tdWer, kontakte.get(raw)); else tdWer.textContent = '…'
       tr.appendChild(tdWer)
 
       const tdAnzahl = document.createElement('td')
@@ -412,7 +394,7 @@
       }
       const body = $('orgaListe')
       body.textContent = ''
-      offeneKontakte.clear()
+      kontaktZellen.clear()
       for (const o of staende) body.appendChild(zeile(o))
       $('orgaLeer').hidden = staende.length > 0
       $('orgaTabelle').hidden = staende.length === 0
@@ -439,7 +421,7 @@
     $('btnAdressen').addEventListener('click', async (ev) => {
       ev.target.disabled = true
       try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'adressen', {})
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'adressen', { market: client.market })
         if (res && res.delivered === 0) zeigeFehler('Der Agent läuft gerade nicht — bitte später erneut.')
         else melde('Die Adressliste geht per Mail an die Organisations-Adresse.')
       } catch (e) {
@@ -490,7 +472,7 @@
       const kennung = neueKennung()
       const antwort = warteAufAgent(kennung)
       try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen', { antwort: kennung })
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen', { market: client.market, antwort: kennung })
         if (res && res.delivered === 0) {
           info.textContent = t('Der Agent läuft gerade nicht — bitte später erneut.')
           info.hidden = false
@@ -527,7 +509,7 @@
       const info = $('bereinigenInfo')
       try {
         const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen',
-          { bestaetigt: true, marke: bereinigenMarke })
+          { market: client.market, bestaetigt: true, marke: bereinigenMarke })
         bereinigenMarke = null
         $('bereinigenVorschau').hidden = true
         info.textContent = (res && res.delivered === 0)
@@ -545,15 +527,15 @@
     $('orgaBereinigen').hidden = false
 
     // ── Anmeldung öffnen und schließen ──────────────────────────────────
-    // Der Schalter IST Ajnas Einstellung `signup.guests`; die Seite darf sie
-    // lesen (settings.listRule), aber nicht schreiben (nur Superuser). Also
-    // bittet sie den Agenten darum — denselben Weg wie die Adressliste.
+    // Der Vermerk steht bei den Instanz-Einstellungen; schreiben darf dort nur
+    // der Agent, also bittet ihn die Seite darum.
     const schalter = $('schalterAnmeldung')
     async function leseAnmeldung() {
       try {
         const regel = await client.ajna.signupPolicy()
-        schalter.checked = regel.guests === true
-        $('schalterText').textContent = regel.guests
+        const offen = regel.guests === true && await client.signupOpen()
+        schalter.checked = offen
+        $('schalterText').textContent = offen
           ? t('Anmeldungen werden angenommen')
           : t('Anmeldung geschlossen')
         $('orgaSchalter').hidden = false
@@ -563,7 +545,7 @@
       const an = schalter.checked
       schalter.disabled = true
       try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'anmeldung', { an })
+        const res = await client.ajna.sendAgentCommand('heimatradar', 'anmeldung', { market: client.market, an })
         const info = $('schalterInfo')
         if (res && res.delivered === 0) {
           info.textContent = t('Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.')
@@ -594,7 +576,7 @@
     let anstoss = null
     try {
       await client.pb.collection('objects').subscribe('*', (ev) => {
-        if (ev?.record?.type !== 'hofflohmarkt-stand') return
+        if (ev?.record?.type !== 'hofflohmarkt-stand' || !client.inMarket(ev.record)) return
         clearTimeout(anstoss)
         anstoss = setTimeout(() => laden(), 400)
       })

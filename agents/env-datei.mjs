@@ -40,6 +40,8 @@ export const ENV_LAYOUT = [
   // liest sie von dort. Stünde er zusätzlich in config.js, könnten die beiden
   // auseinanderlaufen — und der Fehler wäre still.
   ['Orga-Sicht (orga.html)', ['ORGA_GRUPPE', 'ADR_MAX_KM']],
+  // Wer dort Mitglied ist, legt auf flohmaerkte.html weitere Flohmärkte an.
+  ['Weitere Flohmärkte (flohmaerkte.html)', ['BETREIBER_GRUPPE']],
   ['SMTP (nodemailer) — ohne SMTP_HOST nur Dry-Run', ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']],
 ]
 

@@ -26,7 +26,7 @@
 //   node tools/build-pages.mjs           # erzeugen
 //   node tools/build-pages.mjs --check   # nur prüfen (Exit 1 = veraltet)
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -38,7 +38,13 @@ const LANG_DIR = join(OUT, 'inc', 'heimatradar', 'lang')
 const HOOK_CONFIG = join(ROOT, 'pocketbase', 'pb_hooks', 'config.js')
 const CHECK = process.argv.includes('--check')
 
-const die = (msg) => { console.error(`\x1b[31m✗ ${msg}\x1b[0m`); process.exit(1) }
+// Der Agent benutzt diese Datei als Bibliothek; dort darf ein Fehler in einer
+// Vorlage nicht den ganzen Dienst beenden.
+const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+const die = (msg) => {
+  if (!invokedDirectly) throw new Error(msg)
+  console.error(`\x1b[31m✗ ${msg}\x1b[0m`); process.exit(1)
+}
 
 // ─── Konfiguration: die frontend-tauglichen Felder aus pb_hooks/config.js ──
 // EINE Quelle für Website und Server. Ausdrücklich als Positivliste: sonst
@@ -47,7 +53,7 @@ const PUBLIC_CONFIG_KEYS = [
   'pocketbase_uri', 'languages', 'initial_page', 'initial_coords', 'initial_zoom',
   'event_plz', 'event_ort', 'event_land', 'enable_entry_edit', 'enable_clustering',
   'cluster_radius', 'cluster_max_zoom', 'requireEntryValidation',
-  'event_datum', 'event_zeit', 'event_gebiet', 'kontakt_mail', 'kontakt_telefon',
+  'event_datum', 'event_zeit', 'event_gebiet', 'kontakt_mail', 'kontakt_telefon', 'kontakt_verantwortlich',
   'event_aufraeumen_tage',
 ]
 
@@ -68,6 +74,7 @@ export const TEXT_PLATZHALTER = {
   land: 'event_land',
   mail: 'kontakt_mail',
   telefon: 'kontakt_telefon',
+  verantwortlich: 'kontakt_verantwortlich',
 }
 
 /** Die Werte zu den Platzhaltern oben, aus einer gelesenen config.js. */
@@ -76,6 +83,9 @@ export function textWerte(cfg) {
   for (const [name, key] of Object.entries(TEXT_PLATZHALTER)) {
     if (cfg && cfg[key] !== undefined && cfg[key] !== null) werte[name] = String(cfg[key])
   }
+  // Ältere config.js ohne dieses Feld: lieber die Kontaktadresse nennen als
+  // einen leeren Platzhalter im Datenschutzhinweis stehen lassen.
+  if (!werte.verantwortlich && werte.mail) werte.verantwortlich = werte.mail
   return werte
 }
 
@@ -101,7 +111,7 @@ export function parseHookConfig(text, keys = PUBLIC_CONFIG_KEYS) {
   return out
 }
 
-function readHookConfig() {
+export function readHookConfig() {
   if (!existsSync(HOOK_CONFIG)) return null
   return parseHookConfig(readFileSync(HOOK_CONFIG, 'utf8'))
 }
@@ -274,9 +284,69 @@ async function ladeKatalog(code) {
   } catch (err) { die(`${file} nicht ladbar: ${err.message}`) }
 }
 
+/** Eine Vorlage fertig rendern (Bausteine, Umformulierungen, Konfiguration, Sprachen). */
+function renderPage(page, cfg, deUeber, keys = null) {
+  let html = expandIncludes(readFileSync(join(SRC, page), 'utf8').replace(/\r\n/g, '\n'))
+  if (deUeber) html = umformulieren(html, deUeber, `frontend/${page}`)
+  // NACH der Umformulierung: so darf auch ein umformulierter deutscher Satz
+  // Platzhalter enthalten. Und VOR dem Sammeln, weil erst dieser Schritt den
+  // Schlüssel ausdrücklich hinschreibt — sonst sammelte der Abgleich den
+  // gefüllten Satz und meldete lang/en.js als lückenhaft.
+  html = einsetzenAusKonfig(html, textWerte(cfg), `frontend/${page}`)
+  if (keys) sammleSchluessel(html).forEach(k => keys.add(k))
+  html = sprachenEintragen(html, cfg?.languages)
+  const banner = '<!-- ERZEUGT von tools/build-pages.mjs aus frontend/' + page
+    + ' — NICHT hier ändern.\n     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in'
+    + ' inc/heimatradar/lang/. -->\n'
+  return banner + html
+}
+
+const templates = () => readdirSync(SRC).filter(f => f.endsWith('.html'))
+
+/** Seiten, die es nur beim Haupt-Flohmarkt gibt. */
+const ROOT_ONLY = new Set(['flohmaerkte.html'])
+
+/** Bibliothek und Symbol liegen EINMAL an der Wurzel, die Seiten eine Ebene tiefer. */
+export const eineEbeneTiefer = (html) =>
+  html.replace(/\b(src|href)="(inc\/|favicon\.ico")/g, '$1="../$2')
+
+/**
+ * Die Seiten eines weiteren Flohmarkts nach pb_public/<slug>/ schreiben.
+ * Aufgerufen vom Agenten: beim Start für alle, sonst nach jeder Änderung.
+ * Umformulierungen aus lang/de.js gelten nur für den Haupt-Flohmarkt.
+ * @returns {number} geschriebene Dateien
+ */
+export function writeMarketPages(slug, cfg, outDir = OUT) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error(`ungültiger Slug: ${slug}`)
+  // ERST alles rendern, DANN schreiben — wie beim Hauptlauf unten.
+  const files = templates().filter(p => !ROOT_ONLY.has(p))
+    .map(p => [p, eineEbeneTiefer(renderPage(p, cfg, null))])
+  files.push(['config.json', JSON.stringify(cfg, null, 2) + '\n'])
+  const dir = join(outDir, slug)
+  mkdirSync(dir, { recursive: true, mode: 0o755 })
+  let written = 0
+  for (const [name, content] of files) {
+    const dest = join(dir, name)
+    if (existsSync(dest) && readFileSync(dest, 'utf8') === content) continue
+    writeFileSync(dest, content, { mode: 0o644 })
+    written++
+  }
+  return written
+}
+
+/** Seitenordner eines Flohmarkts entfernen — nur, wenn er wirklich einer ist. */
+export function removeMarketPages(slug, outDir = OUT) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error(`ungültiger Slug: ${slug}`)
+  const dir = join(outDir, slug)
+  let owner = null
+  try { owner = JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8')).market } catch { return false }
+  if (owner !== slug) return false
+  rmSync(dir, { recursive: true, force: true })
+  return true
+}
+
 // ─── Lauf ──────────────────────────────────────────────────────────────────
 // Nur bei direktem Aufruf; die Helfer oben sind exportiert und werden getestet.
-const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (invokedDirectly) await main()
 
 async function main() {
@@ -312,24 +382,12 @@ if (cfg) {
 //    Baustein, kaputte Umformulierung) hinterlässt so keinen halb
 //    aktualisierten pb_public-Ordner; `npm start` schaltet diesen Generator
 //    vor, und das wäre genau der Moment, in dem niemand hinschaut.
-const pages = readdirSync(SRC).filter(f => f.endsWith('.html'))
+const pages = templates()
 if (!pages.length) die('keine Vorlagen in frontend/')
 const rendered = []
 const keys = new Set()
 for (const page of pages) {
-  let html = expandIncludes(readFileSync(join(SRC, page), 'utf8'))
-  if (deUeber) html = umformulieren(html, deUeber, `frontend/${page}`)
-  // NACH der Umformulierung: so darf auch ein umformulierter deutscher Satz
-  // Platzhalter enthalten. Und VOR dem Sammeln, weil erst dieser Schritt den
-  // Schlüssel ausdrücklich hinschreibt — sonst sammelte der Abgleich den
-  // gefüllten Satz und meldete lang/en.js als lückenhaft.
-  html = einsetzenAusKonfig(html, textWerte(cfg), `frontend/${page}`)
-  sammleSchluessel(html).forEach(k => keys.add(k))
-  html = sprachenEintragen(html, cfg?.languages)
-  const banner = '<!-- ERZEUGT von tools/build-pages.mjs aus frontend/' + page
-    + ' — NICHT hier ändern.\n     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in'
-    + ' inc/heimatradar/lang/. -->\n'
-  rendered.push([page, banner + html])
+  rendered.push([page, renderPage(page, cfg, deUeber, keys)])
 }
 for (const [page, html] of rendered) {
   if (put(join(OUT, page), html)) changed.push(page)
