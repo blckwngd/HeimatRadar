@@ -10,24 +10,8 @@
   <!--#include nav-->
 
   <article>
-    <h2 data-i18n>Mein Konto</h2>
+    <h2 data-i18n>Meine Stände</h2>
     <p id="hinweisGeloescht" class="hr-note" hidden data-i18n>Der Stand wurde gelöscht.</p>
-
-    <!-- Anzeige, vorerst kein Ändern: E-Mail ist die Login-Kennung. -->
-    <dl>
-      <dt data-i18n>Name</dt><dd id="kontoName">–</dd>
-      <dt data-i18n>E-Mail</dt><dd id="kontoEmail">–</dd>
-      <dt data-i18n>Kennung</dt><dd id="kontoKennung">–</dd>
-    </dl>
-    <section id="kontoGast" hidden>
-      <p data-i18n>Gastkonto: Du hast noch kein eigenes Passwort. Solange gilt dein Bearbeiten-Link. Mit E-Mail-Adresse kannst du dir eine Mail schicken lassen, um ein Passwort zu vergeben; danach meldest du dich mit E-Mail und Passwort an.</p>
-      <button type="button" id="btnPasswortMail" class="secondary outline" hidden data-i18n>Passwort-Mail anfordern</button>
-      <p id="passwortMailInfo" hidden data-i18n>Falls die Adresse stimmt, kommt in Kürze eine Mail.</p>
-    </section>
-  </article>
-
-  <article>
-    <h3 data-i18n>Meine Stände</h3>
     <p id="kontoLeer" hidden><span data-i18n>Du hast noch keinen Stand eingetragen.</span>
       <a href="registrierung.html" data-i18n>Stand anmelden</a></p>
     <div id="kontoTabelle" class="hr-table-wrap" hidden>
@@ -42,6 +26,22 @@
       </table>
     </div>
     <p><a href="registrierung.html" role="button" class="secondary" data-i18n>Weiteren Stand anmelden</a></p>
+  </article>
+
+  <article class="hr-kontaktblock">
+    <h3 data-i18n>Mein Konto</h3>
+
+    <!-- Anzeige, vorerst kein Ändern: E-Mail ist die Login-Kennung. -->
+    <dl>
+      <dt data-i18n>Name</dt><dd id="kontoName">–</dd>
+      <dt data-i18n>E-Mail</dt><dd id="kontoEmail">–</dd>
+      <dt id="kontoKennungTitel" data-i18n>Kennung</dt><dd id="kontoKennung">–</dd>
+    </dl>
+    <section id="kontoGast" hidden>
+      <p data-i18n>Gastkonto: Du hast noch kein eigenes Passwort. Solange gilt dein Bearbeiten-Link. Mit E-Mail-Adresse kannst du dir eine Mail schicken lassen, um ein Passwort zu vergeben; danach meldest du dich mit E-Mail und Passwort an.</p>
+      <button type="button" id="btnPasswortMail" class="secondary outline" hidden data-i18n>Passwort-Mail anfordern</button>
+      <p id="passwortMailInfo" hidden data-i18n>Falls die Adresse stimmt, kommt in Kürze eine Mail.</p>
+    </section>
   </article>
 
   <article>
@@ -60,13 +60,15 @@
   // Konto darf man lesen, ändern und löschen.
   HR.ready.then(async ({ client, config }) => {
     const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
-    if (!client.isLoggedIn()) { window.location.href = 'login.html'; return }
+    if (!client.isLoggedIn()) { window.location.href = 'login.html?weiter=konto'; return }
     const me = client.ajna.currentUser()
     const hr = (me.app_data && me.app_data.heimatradar) || {}
 
     document.getElementById('kontoName').textContent = hr.name || '–'
     document.getElementById('kontoEmail').textContent = me.email || t('keine E-Mail-Adresse hinterlegt')
     document.getElementById('kontoKennung').textContent = me.username || me.name || '–'
+    // Die Kennung braucht nur, wer ohne E-Mail-Adresse angemeldet ist.
+    for (const id of ['kontoKennungTitel', 'kontoKennung']) document.getElementById(id).hidden = !!me.email
     if (me.guest) {
       document.getElementById('kontoGast').hidden = false
       if (me.email) document.getElementById('btnPasswortMail').hidden = false
@@ -106,6 +108,8 @@
       if (config.enable_entry_edit) {
         const a = document.createElement('a')
         a.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
+        a.setAttribute('role', 'button')
+        a.className = 'hr-mini secondary outline'
         a.textContent = t('bearbeiten')
         aktion.appendChild(a)
       }

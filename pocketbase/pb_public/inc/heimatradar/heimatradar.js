@@ -249,19 +249,30 @@ function updateTable(staende, config) {
   updateSummary(staende, config)
 }
 
+// Breite der Bedienknöpfe links auf der Karte.
+const KNOPFLEISTE_PX = 56
+
 /** Marker zum Listeneintrag hervorheben (und auf Klick anspringen). */
 function focusStand(id, pan) {
   const m = markersById[id]
   if (!m) return
   map.closePopup()
-  m.openPopup()
-  if (!pan) return
-  map.panTo(m.getLatLng())
+  if (!pan) { m.openPopup(); return }
+  // Steckt die Nadel in einer Gruppe, erst so weit hineinzoomen, dass sie
+  // einzeln steht.
+  const zeigen = () => {
+    m.openPopup()
+    const p = map.latLngToContainerPoint(m.getLatLng()), s = map.getSize()
+    map.panBy([p.x - s.x / 2 - (s.x < 700 ? KNOPFLEISTE_PX / 2 : 0), p.y - s.y * 0.6])
+  }
+  if (markerLayer.zoomToShowLayer) markerLayer.zoomToShowLayer(m, zeigen); else zeigen()
   // Auf dem Handy liegt die Karte beim Lesen der Liste weit oben außerhalb des
   // Bildes — ein Sprung dorthin ohne Scrollen bliebe unsichtbar.
   const mapEl = document.getElementById('map')
   const r = mapEl.getBoundingClientRect()
-  if (r.bottom < 80 || r.top > window.innerHeight - 80) {
+  // Auch halb verdeckt genügt nicht: Das Infofenster steht in der Kartenmitte.
+  const zuSehen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0)
+  if (zuSehen < Math.min(r.height, window.innerHeight) * 0.8) {
     mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 }
@@ -338,7 +349,13 @@ function updateMap(staende, config) {
         // Bewegung, die niemand sichert.
         draggable: !!(config.canMove && config.onMove),
       })
-      m.bindPopup(popupHtml(stand, config))
+      // Schmaler und links eingerückt, damit die Bedienknöpfe der Karte auf dem
+      // Handy nichts vom Text verdecken.
+      m.bindPopup(popupHtml(stand, config), {
+        maxWidth: Math.min(300, map.getSize().x - 110),
+        autoPanPaddingTopLeft: [KNOPFLEISTE_PX, 10],
+        autoPanPaddingBottomRight: [10, 10],
+      })
       if (config.canMove && config.onMove) {
         // RÜCKFRAGE, UND ZURÜCKSPRINGEN BEI NEIN. Auf einem Touchscreen ist ein
         // Ziehen schnell versehentlich passiert; ohne Rückfrage wäre ein Stand
@@ -537,8 +554,13 @@ function initHeimatRadar(client, config) {
   })
 
   let initialFitDone = false
+  let fokusErledigt = false
   const render = (objects) => {
     const staende = objects.filter(o => o.type === STAND_TYPE && client.inMarket(o)).map(toStand)
+    // Ein gesuchter Stand ohne Koordinaten kommt in die Ortsmitte: Nur dort
+    // lässt er sich greifen und an die richtige Stelle ziehen.
+    const gesucht = config.focusStall && staende.find(s => String(s.id).replace(/^[^:]+:/, '') === config.focusStall)
+    if (gesucht && config.canMove && !(gesucht.lat && gesucht.lon)) [gesucht.lat, gesucht.lon] = config.initialCoords
     staende.sort(compareStreetAddress)
     hrStands = staende
 
@@ -557,6 +579,7 @@ function initHeimatRadar(client, config) {
       }
     }
     updateTable(hrStands, config)
+    if (gesucht && !fokusErledigt) { fokusErledigt = true; gpsCentered = true; focusStand(gesucht.id, true) }
   }
 
   client.ajna.onObjectsChanged(render)

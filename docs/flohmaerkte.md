@@ -38,15 +38,19 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
 
 - **Freigeben:** Der Stand erscheint auf der Karte, die Person bekommt eine
   Bestätigung. Mehrere auf einmal: Haken setzen, dann *Ausgewählte freigeben*.
-- **Ablehnen:** Der Eintrag wird gelöscht.
+- **Ablehnen** und **Löschen:** Der Eintrag wird entfernt. Die Person bekommt darüber
+  keine Nachricht, melde dich bei Bedarf selbst.
+- **Filtern:** Auf *offen*, *Adresse prüfen* oder *freigegeben* tippen, noch einmal
+  tippen zeigt wieder alle. Das Suchfeld findet Straßen, Namen und Angebote.
 - **Bearbeiten:** Adresse, Angebot und Anzahl berichtigen.
 - **Adresse prüfen:** So markierte Adressen hat der Kartendienst nur ungefähr
   gefunden, oder sie liegen weit weg von den übrigen. Oft ist es ein Tippfehler.
+  *Auf der Karte zeigen* führt direkt zur Nadel.
 - **Pin verschieben:** Als Organisation kannst du Pins auf der Karte an die
   richtige Stelle ziehen. Vor dem Speichern wird nachgefragt.
 - **Adressen für Rundmail:** Die E-Mail-Adressen aller freigegebenen Stände
   kommen per Mail an die Organisation. Bitte immer ins **BCC** setzen.
-- **Anmeldung schließen:** Der Schalter unten auf der Seite. Er gilt nur für
+- **Anmeldung schließen:** Der Schalter oben auf der Seite. Er gilt nur für
   diesen Flohmarkt und lässt sich jederzeit wieder umlegen.
 
 ## Termin, Kontakt oder Team ändern

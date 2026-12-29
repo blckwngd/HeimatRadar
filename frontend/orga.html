@@ -18,25 +18,37 @@
     </p>
 
     <div id="orgaInhalt" hidden>
-      <!-- Zählwerk: die Frage, die heute das Mailpostfach beantworten muss. -->
+      <div id="orgaSchalter" class="hr-schalter" hidden>
+        <label>
+          <input type="checkbox" id="schalterAnmeldung" role="switch">
+          <span id="schalterText" data-i18n>Anmeldungen werden angenommen</span>
+        </label>
+        <p id="schalterInfo" class="hr-note" role="status" hidden></p>
+      </div>
+
+      <!-- Zählwerk und Filter zugleich; ein zweiter Tipp zeigt wieder alle. -->
       <div class="hr-zahlen">
-        <a href="#liste" class="hr-zahl hr-zahl-offen"><strong id="zahlOffen">0</strong>
-          <span data-i18n>offen</span></a>
-        <a href="#liste" class="hr-zahl hr-zahl-pruefen"><strong id="zahlPruefen">0</strong>
-          <span data-i18n>Adresse prüfen</span></a>
-        <span class="hr-zahl"><strong id="zahlFrei">0</strong>
-          <span data-i18n>freigegeben</span></span>
+        <button type="button" class="hr-zahl hr-zahl-offen" data-filter="offen" aria-pressed="false"><strong id="zahlOffen">0</strong>
+          <span data-i18n>offen</span></button>
+        <button type="button" class="hr-zahl hr-zahl-pruefen" data-filter="pruefen" aria-pressed="false"><strong id="zahlPruefen">0</strong>
+          <span data-i18n>Adresse prüfen</span></button>
+        <button type="button" class="hr-zahl" data-filter="frei" aria-pressed="false"><strong id="zahlFrei">0</strong>
+          <span data-i18n>freigegeben</span></button>
       </div>
 
       <p id="orgaFehler" class="hr-error" role="alert" hidden></p>
-      <p id="orgaMeldung" class="hr-note" hidden></p>
+      <p id="orgaMeldung" class="hr-note" role="status" hidden></p>
 
       <div class="hr-orga-aktionen">
-        <button type="button" id="btnSammelFreigabe" class="secondary" disabled>
-          <span data-i18n>Ausgewählte freigeben</span> (<span id="zahlAuswahl">0</span>)</button>
+        <input type="search" id="orgaSuche" placeholder="Straße oder Name suchen …"
+               data-i18n-attr="placeholder aria-label" aria-label="Liste filtern">
         <button type="button" id="btnAdressen" class="secondary outline" data-i18n>Adressen für Rundmail</button>
         <a href="einstellungen.html" role="button" class="secondary outline" data-i18n>Einstellungen</a>
       </div>
+
+      <!-- Auf dem Handy fehlt die Kopfzeile der Tabelle. -->
+      <label class="hr-nur-schmal" id="wahlAlleZeile"><input type="checkbox" id="wahlAlleSchmal">
+        <span data-i18n>Alle auswählen</span></label>
 
       <div id="orgaTabelle" class="hr-table-wrap">
         <table class="hr-table hr-orga-table">
@@ -53,13 +65,19 @@
         </table>
       </div>
       <p id="orgaLeer" hidden data-i18n>Es liegen noch keine Anmeldungen vor.</p>
+      <p id="orgaNichts" hidden data-i18n>Keine passenden Anmeldungen.</p>
+      <div id="sammelLeiste" class="hr-sammel" hidden>
+        <button type="button" id="btnSammelFreigabe">
+          <span data-i18n>Ausgewählte freigeben</span> (<span id="zahlAuswahl">0</span>)</button>
+      </div>
 
       <p class="hr-hint" data-i18n>Kontaktdaten sieht nur, wer in der Orga-Gruppe ist — sie gehören den Teilnehmern, nicht der Website. Bitte nur für Rückfragen zur Veranstaltung nutzen.</p>
     </div>
   </article>
 
   <article id="orgaBereinigen" hidden>
-    <h3 data-i18n>Nach der Veranstaltung bereinigen</h3>
+    <details id="bereinigenKlappe">
+    <summary><strong data-i18n>Nach der Veranstaltung bereinigen</strong></summary>
     <p data-i18n>Löscht die Stände und die personenbezogenen Daten der Teilnehmer — so, wie es der Datenschutzhinweis bei der Anmeldung zusagt: wer eine Erinnerung für das nächste Jahr wünscht, behält Name und E-Mail, alles Übrige wird entfernt.</p>
     <p class="hr-hint" data-i18n>Erst wird nur gezählt. Gelöscht wird nichts, bevor du die Zahlen gesehen und bestätigt hast.</p>
     <button type="button" id="btnBereinigenProbe" class="secondary outline" data-i18n>Prüfen, was gelöscht würde</button>
@@ -75,16 +93,7 @@
       <button type="button" id="btnBereinigenJetzt" class="contrast" data-i18n>Jetzt endgültig bereinigen</button>
     </div>
     <p id="bereinigenInfo" class="hr-note" hidden></p>
-  </article>
-
-  <article id="orgaSchalter" hidden>
-    <h3 data-i18n>Anmeldung geöffnet?</h3>
-    <p data-i18n>Damit lässt sich die Anmeldung schließen und für Nachzügler wieder öffnen.</p>
-    <label>
-      <input type="checkbox" id="schalterAnmeldung" role="switch">
-      <span id="schalterText" data-i18n>Anmeldungen werden angenommen</span>
-    </label>
-    <p id="schalterInfo" class="hr-note" hidden></p>
+    </details>
   </article>
 
   <!--#include footer-->
@@ -123,6 +132,23 @@
 
     let staende = []
     const auswahl = new Set()
+    const offenGeklappt = new Set()   // freigegebene Stände, am Handy aufgeklappt
+    let filter = ''                   // '', 'offen', 'pruefen' oder 'frei'
+
+    const PASST = {
+      offen: (st) => istOffen(st),
+      pruefen: (st) => st.adresse_unklar === true,
+      frei: (st) => !istOffen(st),
+    }
+    function sichtbare() {
+      const q = $('orgaSuche').value.trim().toLowerCase()
+      return staende.filter(o => {
+        const st = stOf(o), k = kontakte.get(rawOf(o)) || {}
+        if (filter && !PASST[filter](st)) return false
+        return !q || [st.strasse + ' ' + st.hausnummer, st.angebot, k.name, k.email, k.phone]
+          .some(x => String(x || '').toLowerCase().includes(q))
+      })
+    }
 
     async function freigeben(ids) {
       const stalls = staende.filter(o => ids.includes(rawOf(o)) && istOffen(stOf(o))).map(rawOf)
@@ -139,15 +165,17 @@
     async function ablehnen(o) {
       const st = stOf(o)
       const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
-      if (!confirm(t('„{wo}" ablehnen? Der Eintrag wird gelöscht.', { wo: wo || '?' }))) return
+      const frage = istOffen(st) ? '„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt darüber keine Nachricht.'
+        : '„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt darüber keine Nachricht.'
+      if (!confirm(t(frage, { wo: wo || '?' }))) return
       try {
         const r = await client.runJob('reject', { stalls: [rawOf(o)] })
         if (!r.ok) throw new Error(r.code)
-        melde('Abgelehnt — der Eintrag wurde gelöscht.')
+        melde(istOffen(st) ? 'Abgelehnt — der Eintrag wurde gelöscht.' : 'Der Stand wurde gelöscht.')
         await laden()
       } catch (e) {
         console.error('Ablehnen fehlgeschlagen:', e)
-        zeigeFehler('Ablehnen hat nicht geklappt.')
+        zeigeFehler(istOffen(st) ? 'Ablehnen hat nicht geklappt.' : 'Das hat nicht geklappt.')
       }
     }
 
@@ -157,8 +185,11 @@
       $('zahlFrei').textContent = staende.filter(o => stOf(o).verifiziert).length
       $('zahlPruefen').textContent = staende.filter(o => stOf(o).adresse_unklar === true).length
       $('zahlAuswahl').textContent = auswahl.size
-      $('btnSammelFreigabe').disabled = auswahl.size === 0
-      $('wahlAlle').checked = offen.length > 0 && auswahl.size === offen.length
+      $('sammelLeiste').hidden = auswahl.size === 0
+      const waehlbar = sichtbare().filter(o => istOffen(stOf(o))).length
+      for (const id of ['wahlAlle', 'wahlAlleSchmal']) $(id).checked = waehlbar > 0 && auswahl.size === waehlbar
+      $('wahlAlleZeile').hidden = waehlbar < 2
+      for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === filter))
     }
 
     // ── Kontaktdaten der Eintragenden ──────────────────────────────────────
@@ -201,6 +232,8 @@
 
     async function ladeKontakte() {
       kontakte = await client.getContacts()
+      // Die Suche kennt auch Namen, also mit den Angaben neu auswählen.
+      if ($('orgaSuche').value.trim()) return zeichne()
       for (const [raw, td] of kontaktZellen) if (td.isConnected) zeichneKontakt(td, kontakte.get(raw))
     }
 
@@ -223,6 +256,19 @@
           zeichneZahlen()
         })
         tdWahl.appendChild(cb)
+      } else {
+        // Am Handy eingeklappt: Was freigegeben ist, braucht selten Aufmerksamkeit.
+        const klappe = document.createElement('button')
+        klappe.type = 'button'
+        klappe.className = 'hr-klappe'
+        klappe.setAttribute('aria-label', t('Einzelheiten'))
+        const stelle = (auf) => { tr.classList.toggle('hr-zu', !auf); klappe.setAttribute('aria-expanded', String(auf)) }
+        stelle(offenGeklappt.has(raw))
+        klappe.addEventListener('click', () => {
+          if (offenGeklappt.has(raw)) offenGeklappt.delete(raw); else offenGeklappt.add(raw)
+          stelle(offenGeklappt.has(raw))
+        })
+        tdWahl.appendChild(klappe)
       }
       tr.appendChild(tdWahl)
 
@@ -262,7 +308,7 @@
 
       const tdStatus = document.createElement('td')
       tdStatus.dataset.label = t('Status')
-      if (st.verifiziert) { tdStatus.className = 'hr-status-ok'; tdStatus.textContent = t('freigegeben') }
+      if (st.verifiziert) { tdStatus.className = 'hr-status-ok hr-col-status'; tdStatus.textContent = t('freigegeben') }
       else { tdStatus.className = 'hr-status-wartet'; tdStatus.textContent = t('offen') }
       tr.appendChild(tdStatus)
 
@@ -278,10 +324,10 @@
       }
       const nein = document.createElement('button')
       nein.type = 'button'
-      nein.className = 'hr-mini secondary outline'
-      nein.textContent = t('ablehnen')
+      nein.className = 'hr-mini secondary outline' + (istOffen(st) ? '' : ' hr-gefahr')
+      nein.textContent = istOffen(st) ? t('ablehnen') : t('löschen')
       nein.addEventListener('click', () => ablehnen(o))
-      tdAkt.appendChild(nein)
+      if (istOffen(st)) tdAkt.appendChild(nein)
       // Der Weg zum Formular. Bleibt ein Link — eine Verwalterin arbeitet
       // die Liste durch und will den Stand oft in einem neuen Reiter öffnen,
       // ohne die Liste zu verlieren. Er SIEHT aber aus wie der Knopf daneben
@@ -293,6 +339,15 @@
       bearb.className = 'hr-mini secondary outline'
       bearb.textContent = t('bearbeiten')
       tdAkt.appendChild(bearb)
+      if (st.adresse_unklar === true) {
+        const karte = document.createElement('a')
+        karte.href = 'karte.html?stand=' + encodeURIComponent(raw)
+        karte.setAttribute('role', 'button')
+        karte.className = 'hr-mini secondary outline'
+        karte.textContent = t('auf der Karte zeigen')
+        tdAkt.appendChild(karte)
+      }
+      if (!istOffen(st)) tdAkt.appendChild(nein)   // Löschen zuletzt, abseits vom Bearbeiten
       tr.appendChild(tdAkt)
       return tr
     }
@@ -323,23 +378,36 @@
       for (const raw of [...auswahl]) {
         if (!staende.some(o => rawOf(o) === raw && istOffen(stOf(o)))) auswahl.delete(raw)
       }
-      const body = $('orgaListe')
-      body.textContent = ''
-      kontaktZellen.clear()
-      for (const o of staende) body.appendChild(zeile(o))
-      $('orgaLeer').hidden = staende.length > 0
-      $('orgaTabelle').hidden = staende.length === 0
-      zeichneZahlen()
+      zeichne()
       // Nicht abwarten: die Tabelle steht, die Namen tröpfeln nach. Ein Fehler
       // hier darf das Zeichnen nicht nachträglich zerlegen.
       ladeKontakte().catch(() => {})
     }
 
-    $('wahlAlle').addEventListener('change', (ev) => {
+    function zeichne() {
+      const body = $('orgaListe'), liste = sichtbare()
+      body.textContent = ''
+      kontaktZellen.clear()
+      for (const o of liste) body.appendChild(zeile(o))
+      $('orgaLeer').hidden = staende.length > 0
+      $('orgaNichts').hidden = !staende.length || liste.length > 0
+      $('orgaTabelle').hidden = liste.length === 0
+      zeichneZahlen()
+    }
+
+    for (const id of ['wahlAlle', 'wahlAlleSchmal']) $(id).addEventListener('change', (ev) => {
       auswahl.clear()
-      if (ev.target.checked) for (const o of staende) if (istOffen(stOf(o))) auswahl.add(rawOf(o))
-      laden()   // zeichnet die Haken mit
+      if (ev.target.checked) for (const o of sichtbare()) if (istOffen(stOf(o))) auswahl.add(rawOf(o))
+      zeichne()
     })
+
+    // Beim Filtern die Auswahl verwerfen: Freigegeben wird nur, was man sieht.
+    for (const b of document.querySelectorAll('[data-filter]')) b.addEventListener('click', () => {
+      filter = filter === b.dataset.filter ? '' : b.dataset.filter
+      auswahl.clear()
+      zeichne()
+    })
+    $('orgaSuche').addEventListener('input', () => { auswahl.clear(); zeichne() })
 
     $('btnSammelFreigabe').addEventListener('click', () => freigeben([...auswahl]))
 
@@ -456,6 +524,9 @@
       ev.target.disabled = false
     })
     $('orgaBereinigen').hidden = false
+    // Nach dem Termin ist das Aufräumen dran, vorher bleibt es zugeklappt.
+    const termin = String(config.event_datum || '').split('.').reverse().join('-')
+    $('bereinigenKlappe').open = !!termin && termin < new Date().toLocaleDateString('sv-SE')
 
     // ── Anmeldung öffnen und schließen ──────────────────────────────────
     // Der Vermerk steht bei den Instanz-Einstellungen; schreiben darf dort nur

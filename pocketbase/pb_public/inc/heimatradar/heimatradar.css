@@ -103,7 +103,10 @@ body {
 
 /* Sprung zur Liste: Auf dem Handy liegen zwischen Kartenoberkante und Tabelle
    über 600 px. Ohne diesen Anker wischt man blind an der Karte vorbei. */
-.hr-jump { display: block; text-align: center; margin: 0 0 0.75rem; font-size: 0.95rem; }
+.hr-einstieg { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem 1.2rem; margin: 0 0 0.9rem; }
+.hr-einstieg [role="button"] { padding: 0.55rem 1.2rem; }
+.hr-einstieg [hidden] { display: none; }
+.hr-jump { padding: 0.4rem 0; font-size: 0.95rem; }
 @media (min-width: 850px) { .hr-jump { display: none; } }
 
 /* ── Karte ─────────────────────────────────────────────────────────────── */
@@ -270,6 +273,9 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 .hr-orga-aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
 .hr-orga-aktionen button { width: auto; margin: 0; }
 
+.hr-orga-aktionen input[type="search"] { flex: 1 1 16rem; margin: 0; }
+.hr-orga-aktionen [role="button"] { width: auto; margin: 0; }
+
 /* Knopf in einer Tabellenzelle: Picos Vorgabe ist blockbreit, das sprengt
    die Spalte. */
 .hr-mini {
@@ -279,7 +285,7 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
   font-size: 0.85rem;
 }
 .hr-col-wahl { width: 2.2rem; text-align: center; }
-.hr-col-aktion { white-space: nowrap; }
+.hr-col-aktion { min-width: 9rem; }
 
 /* Eine Adresse, die der Geocoder nur erraten hat — die Zeilen, die zuerst
    angesehen werden müssen. */
@@ -298,7 +304,7 @@ input:user-invalid, textarea:user-invalid { border-color: #c0392b; }
 /* Wer den Stand eingetragen hat. Nur fuer die Orga-Gruppe sichtbar, und nur,
    weil die ACE die Interaktion `contact` fuehrt — siehe orga.html. */
 .hr-col-wer { font-size: 0.9rem; line-height: 1.35; }
-.hr-col-wer { min-width: 11rem; }
+.hr-col-wer { min-width: 10rem; }
 /* `word-break: break-word` zerlegte Mailadressen mitten im Wort auf drei
    Zeilen ("demo-" / "seed@example" / ".com") und machte die Tabelle doppelt
    so hoch. `overflow-wrap` bricht nur, wenn es sonst ueberlaeuft. */
@@ -341,3 +347,71 @@ a.hr-mini:hover, a.hr-mini:focus {
 /* Assistent und Einstellungen eines Flohmarkts */
 .hr-schritt[hidden] { display: none; }
 .hr-feldfehler { color: #b3261e; }
+
+/* ── Formularteile ─────────────────────────────────────────────────────── */
+.hr-form h3 { margin: 1.5rem 0 0.5rem; }
+.hr-form .hr-hint { margin: 0 0 1rem; }
+.hr-pflicht { color: #b3261e; }
+.hr-feldhinweis { display: block; margin: -0.6rem 0 1.2rem; }
+.hr-form small.hr-feldfehler { display: block; margin: -0.6rem 0 1rem; }
+.hr-form .hr-schalter small.hr-feldfehler { margin: 0 0 0.6rem; }
+.hr-nachsatz { margin-top: 1.5rem; }
+
+/* Schalter mit mehrzeiligem Text: Der Text bricht neben dem Schalter um. */
+.hr-schalter label { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.35rem 0; margin: 0; }
+.hr-schalter label input { flex: none; margin: 0.15rem 0 0; }
+.hr-datenschutz { margin: 0.2rem 0 0.6rem; }
+
+/* Knöpfe nebeneinander, die auf dem Handy untereinander rutschen. */
+.hr-knoepfe { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.hr-knoepfe > * { width: auto; margin: 0; }
+.hr-knoepfe [hidden] { display: none; }
+.hr-kontaktblock dl + section { margin-top: 1rem; }
+
+/* ── Anmeldungsliste ───────────────────────────────────────────────────── */
+#orgaSchalter { margin-bottom: 0.8rem; }
+.hr-table-wrap { overflow-x: auto; }
+button.hr-zahl { width: auto; margin: 0; cursor: pointer; }
+button.hr-zahl[aria-pressed="true"] { border-color: #3f8f10; box-shadow: 0 0 0 2px #3f8f10; }
+.hr-gefahr { color: #b3261e !important; border-color: #b3261e !important; }
+.hr-sammel { position: sticky; bottom: 0; z-index: 5; padding: 0.6rem 0; background: var(--pico-card-background-color, #fff); }
+.hr-sammel[hidden], .hr-nur-schmal, .hr-klappe { display: none; }
+.hr-sammel button { margin: 0; }
+
+/* Tablet hochkant: Den Status zeigen dort schon die Knöpfe und die Filter. */
+@media (min-width: 701px) and (max-width: 1023px) {
+  .hr-orga-table th:nth-child(6), .hr-orga-table td:nth-child(6) { display: none; }
+  .hr-orga-table .hr-col-aktion { min-width: 7rem; }
+  .hr-orga-table .hr-col-wer { min-width: 0; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .hr-orga-table { font-size: 0.92rem; }
+  .hr-orga-table th, .hr-orga-table td { padding-left: 0.4rem; padding-right: 0.4rem; }
+}
+
+@media (max-width: 849px) {
+  /* Menüpunkte mit dem Finger treffen. */
+  .hr-nav .hr-navlinks { align-items: stretch; }
+  .hr-nav:has(.hr-burger-input:checked) .hr-navlinks { gap: 0.1rem; }
+  .hr-navlinks a { padding: 0.55rem 0; }
+}
+
+@media (max-width: 700px) {
+  .hr-mini { padding: 0.5rem 0.9rem; margin: 0 0.4rem 0.5rem 0; font-size: 0.95rem; }
+  .hr-zahlen { flex-wrap: nowrap; }
+  .hr-zahl { flex: 1 1 0; min-width: 0; padding: 0.5rem 0.3rem; }
+  .hr-orga-aktionen > * { flex: 1 1 auto; padding-top: 0.55rem; padding-bottom: 0.55rem; }
+  .hr-orga-aktionen input[type="search"] { flex-basis: 100%; }
+  .hr-nur-schmal:not([hidden]) { display: block; margin: 0.8rem 0; }
+  .hr-sammel button { width: 100%; }
+
+  .hr-orga-table .hr-klappe {
+    display: inline-block; width: 1.8rem; margin: 0; padding: 0;
+    background: none; border: 0; box-shadow: none; color: inherit; line-height: 1.5;
+  }
+  .hr-klappe::before { content: "▸"; }
+  .hr-klappe[aria-expanded="true"]::before { content: "▾"; }
+  .hr-orga-table .hr-zu .hr-col-wer, .hr-orga-table .hr-zu .hr-col-anzahl,
+  .hr-orga-table .hr-zu .hr-col-angebot, .hr-orga-table .hr-zu .hr-col-aktion { display: none; }
+  .hr-orga-table .hr-zu .hr-col-status { display: inline-block; float: right; font-size: 0.85rem; }
+}

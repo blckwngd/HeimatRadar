@@ -9,7 +9,8 @@
 <main class="container">
   <!--#include nav-->
 
-  <h2 data-i18n>Teilnahme am Hof- und Gartenflohmarkt am {datum}</h2>
+  <h2 id="titelNeu" data-i18n>Teilnahme am Hof- und Gartenflohmarkt am {datum}</h2>
+  <h2 id="titelBearbeiten" hidden data-i18n>Stand bearbeiten</h2>
 
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
@@ -26,35 +27,12 @@
   </article>
   <p id="noteNew" class="hr-note" hidden data-i18n>Du legst einen weiteren Stand an. Deine bestehenden Stände findest du unter „Konto“.</p>
 
-  <form action="#" method="post" id="registrationForm" class="hr-form">
+  <form action="#" method="post" id="registrationForm" class="hr-form" novalidate>
 
-    <fieldset id="feldName">
-      <label for="name" data-i18n>Name</label>
-      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional" data-i18n-attr="placeholder"
-             aria-describedby="hint-name" onchange="checkInputValidity(this)">
-      <small id="hint-name" data-i18n>dein Name (optional, wird nicht veröffentlicht; max. 100 Zeichen)</small>
-    </fieldset>
+    <p class="hr-hint" data-i18n>Felder mit * bitte ausfüllen.</p>
 
-    <fieldset id="feldEmail">
-      <label for="email" data-i18n>Email</label>
-      <!-- Pflicht oder nicht entscheidet die Ajna-Instanz (Einstellung
-           signup.require_email, gelesen über public_settings; Vorgabe Pflicht).
-           Ein Gast ohne Adresse kann seinen Eintrag nur auf diesem Gerät
-           bearbeiten und bekommt keine Mail — siehe registriert.html. -->
-      <input type="email" id="email" autocomplete="email" maxlength="50" required
-             aria-describedby="hint-email" onchange="checkInputValidity(this)">
-      <small id="hint-email" data-i18n>(wird nicht veröffentlicht) An diese Adresse senden wir die Bestätigung und eine Mail, mit der du ein Passwort für spätere Änderungen vergibst.</small>
-      <small id="hint-email-optional" hidden data-i18n>Ohne Adresse kannst du deinen Eintrag nur auf diesem Gerät bearbeiten und bekommst keine Bestätigung.</small>
-    </fieldset>
-
-    <fieldset id="feldTelefon">
-      <label for="phone" data-i18n>Telefonnummer</label>
-      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional" data-i18n-attr="placeholder"
-             pattern="^\+?[0-9\s\(\)\-]*$" aria-describedby="hint-phone" onchange="checkInputValidity(this)">
-      <small id="hint-phone" data-i18n>(optional, wird nicht veröffentlicht)</small>
-    </fieldset>
-
-    <label for="strasse"><span data-i18n>Straße</span> *</label>
+    <h3 data-i18n>Dein Stand</h3>
+    <label for="strasse"><span data-i18n>Straße und Hausnummer</span> <span class="hr-pflicht" aria-hidden="true">*</span></label>
     <fieldset role="group">
       <input type="text" id="strasse" autocomplete="street-address" maxlength="100" required
              aria-describedby="hint-strasse" onchange="checkInputValidity(this)">
@@ -62,8 +40,7 @@
              placeholder="Nr." data-i18n-attr="placeholder aria-label"
              aria-label="Hausnummer" onchange="checkInputValidity(this)">
     </fieldset>
-    <small id="hint-strasse" data-i18n>bitte Straße und Hausnummer eingeben (Pflichtfeld)</small>
-    <small data-i18n>ACHTUNG: Stände müssen auf dem eigenen Grundstück stehen; Gehweg, Straße o.Ä. sind leider nicht gestattet.</small>
+    <small id="hint-strasse" class="hr-feldhinweis" data-i18n>ACHTUNG: Stände müssen auf dem eigenen Grundstück stehen; Gehweg, Straße o.Ä. sind leider nicht gestattet.</small>
 
     <fieldset>
       <label for="anzahl" data-i18n>Anzahl Stände</label>
@@ -80,46 +57,67 @@
       <label for="angebot" data-i18n>Angebot</label>
       <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …" data-i18n-attr="placeholder"
                 aria-describedby="hint-angebot" onchange="checkInputValidity(this)"></textarea>
-      <small id="hint-angebot" data-i18n>(optional) was bietest du an? (max. 200 Zeichen)</small>
+      <small id="hint-angebot" data-i18n>steht auf der Karte, höchstens 200 Zeichen</small>
+      <small data-i18n><p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p></small>
+    </fieldset>
+
+    <section id="feldKontakt">
+    <h3 data-i18n>Deine Kontaktdaten</h3>
+    <p class="hr-hint" data-i18n>Nur für die Organisation, werden nicht veröffentlicht.</p>
+
+    <fieldset id="feldName">
+      <label for="name" data-i18n>Name</label>
+      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional" data-i18n-attr="placeholder"
+             onchange="checkInputValidity(this)">
+    </fieldset>
+
+    <fieldset id="feldEmail">
+      <label for="email"><span data-i18n>E-Mail</span><span id="pflichtEmail" class="hr-pflicht" aria-hidden="true"> *</span></label>
+      <!-- Pflicht oder nicht entscheidet die Ajna-Instanz (Einstellung
+           signup.require_email, gelesen über public_settings; Vorgabe Pflicht).
+           Ein Gast ohne Adresse kann seinen Eintrag nur auf diesem Gerät
+           bearbeiten und bekommt keine Mail — siehe registriert.html. -->
+      <input type="email" id="email" autocomplete="email" maxlength="50" required
+             aria-describedby="hint-email" onchange="checkInputValidity(this)">
+      <small id="hint-email" data-i18n>für die Bestätigung und spätere Änderungen</small>
+      <small id="hint-email-optional" hidden data-i18n>Ohne Adresse kannst du deinen Eintrag nur auf diesem Gerät bearbeiten und bekommst keine Bestätigung.</small>
+    </fieldset>
+
+    <fieldset id="feldTelefon">
+      <label for="phone" data-i18n>Telefonnummer</label>
+      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional" data-i18n-attr="placeholder"
+             pattern="^\+?[0-9\s\(\)\-]*$" onchange="checkInputValidity(this)">
     </fieldset>
 
     <fieldset id="feldKommentar">
-      <label for="kommentar" data-i18n>Kommentar</label>
-      <textarea id="kommentar" maxlength="200"
-                aria-describedby="hint-kommentar" onchange="checkInputValidity(this)"></textarea>
-      <small id="hint-kommentar" data-i18n>(optional, wird nicht veröffentlicht) möchtest du uns noch etwas mitteilen? (max. 200 Zeichen)</small>
+      <label for="kommentar" data-i18n>Nachricht an die Organisation</label>
+      <textarea id="kommentar" maxlength="200" placeholder="optional" data-i18n-attr="placeholder"
+                onchange="checkInputValidity(this)"></textarea>
     </fieldset>
 
-    <fieldset id="feldEinwilligung">
+    <fieldset id="feldEinwilligung" class="hr-schalter">
       <label>
         <input type="checkbox" name="teilnahme" id="inputTeilnahme" role="switch" required
                onchange="checkInputValidity(this)">
-        <span data-i18n>Ich möchte an der Veranstaltung an o.g. Adresse teilnehmen.</span>
-      </label>
-      <label>
-        <input type="checkbox" name="erinnerung" id="inputErinnerung" role="switch">
-        <span data-i18n>Ich möchte kommendes Jahr eine Erinnerung erhalten wenn die Anmeldung für die Veranstaltung startet.</span>
+        <span><span data-i18n>Ich möchte an der angegebenen Adresse teilnehmen.</span> <span class="hr-pflicht" aria-hidden="true">*</span></span>
       </label>
       <label>
         <input type="checkbox" name="datenschutz" id="inputDatenschutz" role="switch" required
                onchange="checkInputValidity(this)">
-        <span data-i18n>Ich habe die u.g. Hinweise zum Datenschutz zur Kenntnis genommen und akzeptiert.</span>
+        <span><span data-i18n>Ich habe die Hinweise zum Datenschutz zur Kenntnis genommen und akzeptiert.</span> <span class="hr-pflicht" aria-hidden="true">*</span></span>
       </label>
-    </fieldset>
-
-    <section>
-      <h6 data-i18n>ALLGEMEINE HINWEISE</h6>
-      <small data-i18n><p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p></small>
-      <small id="hint-selbst" data-i18n><p><strong>Änderungen kannst du selbst vornehmen</strong> — unter <a href="konto.html">Konto</a> siehst du deine Stände und kannst sie bearbeiten oder zurückziehen.</p></small>
-      <small data-i18n><p>Wenn etwas nicht klappt, erreichst du uns per <a href="mailto:{mail}">Mail</a> oder telefonisch unter {telefon}.</p></small>
-    </section>
-
-    <section>
-      <h6 data-i18n>HINWEISE ZUM DATENSCHUTZ</h6>
+      <details class="hr-datenschutz">
+      <summary data-i18n>Hinweise zum Datenschutz lesen</summary>
       <!-- Sachstand September 2026: Geocoding über Google, Konto auf dem Server,
            Passwort-Mail, Selbstlöschung über die Konto-Seite. Juristische
            Prüfung liegt beim Verein. -->
       <small data-i18n>Deine Daten werden ausschließlich für die Durchführung der Veranstaltung gespeichert und verarbeitet. Die Adresse des Stands wird nach der Freigabe auf der Karte, im Aushang und ggf. auf Flyern und Plakaten veröffentlicht, damit Besucher:innen den Stand finden; für die Anzeige auf der Karte wird die Adresse einmalig an den Geocoding-Dienst von Google übermittelt. Name, E-Mail-Adresse, Telefonnummer und Kommentar werden nicht veröffentlicht. Für deinen Eintrag entsteht ein Konto auf unserem Server; mit E-Mail-Adresse erhältst du daraus eine Mail zur Vergabe eines Passworts. Wenn du dich für eine Erinnerung entscheidest, bewahren wir deine Kontaktdaten bis zu 5 Jahre auf, andernfalls löschen wir sie innerhalb von 7 Tagen nach der Veranstaltung. Du kannst deine Stände und dein Konto jederzeit selbst löschen (Seite „Konto“) oder die Löschung bei uns beantragen. Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du jederzeit widerrufen kannst. Verantwortlich ist {verantwortlich}. Eine Weitergabe an Dritte zu anderen Zwecken findet nicht statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzbehörde.</small>
+      </details>
+      <label>
+        <input type="checkbox" name="erinnerung" id="inputErinnerung" role="switch">
+        <span data-i18n>Ich möchte kommendes Jahr eine Erinnerung erhalten wenn die Anmeldung für die Veranstaltung startet.</span>
+      </label>
+    </fieldset>
     </section>
 
     <p id="regError" class="hr-error" role="alert" hidden></p>
@@ -127,6 +125,11 @@
     <section class="hr-actions">
       <button type="submit" id="btnSubmit" data-i18n>JETZT TEILNEHMEN</button>
       <button type="button" id="btnDelete" class="secondary outline" hidden data-i18n>Teilnahme zurückziehen</button>
+    </section>
+
+    <section class="hr-nachsatz">
+      <small id="hint-selbst" data-i18n><p><strong>Änderungen kannst du selbst vornehmen</strong> — unter <a href="konto.html">Konto</a> siehst du deine Stände und kannst sie bearbeiten oder zurückziehen.</p></small>
+      <small data-i18n><p>Wenn etwas nicht klappt, erreichst du uns per <a href="mailto:{mail}">Mail</a> oder telefonisch unter {telefon}.</p></small>
     </section>
   </form>
 
@@ -140,7 +143,22 @@
   // Besitzers, und nur er darf es schreiben.
   let fremderStand = false
 
-  function checkInputValidity(el) { el.ariaInvalid = !el.checkValidity() }
+  function checkInputValidity(el) {
+    const ok = el.checkValidity()
+    if (ok) el.removeAttribute('aria-invalid'); else el.setAttribute('aria-invalid', 'true')
+    // Straße und Hausnummer teilen sich eine Zeile, also auch eine Meldung.
+    const nach = el.closest('[role="group"]') || el.closest('label') || el
+    const alt = nach.nextElementSibling
+    if (alt && alt.classList.contains('hr-feldfehler')) alt.remove()
+    const fehlt = nach.matches('[role="group"]') ? [...nach.querySelectorAll('input')].find(x => x.getAttribute('aria-invalid')) : (ok ? null : el)
+    if (!fehlt) return ok
+    const small = document.createElement('small')
+    small.className = 'hr-feldfehler'
+    small.textContent = HR_I18N.t(fehlt.type === 'checkbox' ? 'Bitte bestätigen.'
+      : fehlt.validity.valueMissing ? 'Bitte ausfüllen.' : 'Bitte die Eingabe prüfen.')
+    nach.insertAdjacentElement('afterend', small)
+    return ok
+  }
 
   HR.ready.then(({ client, config }) => {
     const form = document.getElementById('registrationForm')
@@ -222,6 +240,7 @@
       }
       if (!regel.requireEmail) {
         document.getElementById('email').required = false
+        document.getElementById('pflichtEmail').hidden = true
         document.getElementById('hint-email-optional').hidden = false
       }
     })()
@@ -278,7 +297,7 @@
           fremderStand = true
           const h = document.getElementById('noteFremd')
           if (h) h.hidden = false
-          for (const id of ['feldName', 'feldEmail', 'feldTelefon', 'feldKommentar', 'feldEinwilligung']) {
+          for (const id of ['feldKontakt']) {
             const el = document.getElementById(id)
             if (!el) continue
             el.hidden = true
@@ -299,7 +318,9 @@
         document.getElementById('hausnummer').value = st.hausnummer || ''
         document.getElementById('angebot').value = st.angebot || ''
         if (st.anzahl) document.getElementById('anzahl').value = String(st.anzahl)
-        document.getElementById('noteEdit').hidden = false
+        document.getElementById('noteEdit').hidden = fremderStand
+        document.getElementById('titelNeu').hidden = true
+        document.getElementById('titelBearbeiten').hidden = false
         // „Teilnahme zurückziehen" nur beim EIGENEN Stand. Löschen verlangt in
         // Ajna das Recht `owner` oder Besitz; die Orga-Gruppe hat `view` +
         // `edit`. Gemessen: ein Mitglied bekommt auf einen fremden Stand 404 —
@@ -446,9 +467,12 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault()
       err.hidden = true
-      if (!form.checkValidity()) {
-        form.reportValidity()
-        return fail('Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.')
+      // Zum ersten Fehler springen; die Meldung steht dort am Feld.
+      const falsch = [...form.querySelectorAll('input, select, textarea')].filter(el => !checkInputValidity(el))
+      if (falsch.length) {
+        falsch[0].focus({ preventScroll: true })
+        falsch[0].scrollIntoView({ behavior: 'smooth', block: 'center' })
+        return
       }
       btn.ariaBusy = true
       const f = {

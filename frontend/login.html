@@ -28,7 +28,10 @@
 
     <p id="loginError" class="hr-error" role="alert" hidden></p>
 
+    <p id="loginInfo" class="hr-note" role="status" hidden></p>
+
     <button type="submit" id="btnSubmit" data-i18n>Einloggen</button>
+    <button type="button" id="btnVergessen" class="secondary outline" data-i18n>Passwort vergessen?</button>
   </form>
 
   <!--#include footer-->
@@ -39,18 +42,25 @@
     const form = document.getElementById('loginForm')
     const btn = document.getElementById('btnSubmit')
     const err = document.getElementById('loginError')
+    const info = document.getElementById('loginInfo')
 
     const fail = (text) => {
       err.textContent = HR_I18N.t(text)
       err.hidden = false
+      info.hidden = true
       btn.ariaBusy = false
     }
 
     const doLogin = (email, password) =>
       client.ajna.login(email, password).then(async () => {
         const weiter = new URLSearchParams(location.search).get('weiter')
-        const vorgabe = !client.market && await client.istBetreiber() ? 'flohmaerkte' : 'registrierung'
-        window.location.href = (['orga', 'einstellungen', 'flohmaerkte'].includes(weiter) ? weiter : vorgabe) + '.html'
+        const ziele = ['orga', 'einstellungen', 'flohmaerkte', 'konto', 'registrierung']
+        // Ohne Wunschziel dorthin, wo die Person etwas zu tun hat. Nie ins leere
+        // Formular: Das legte einen weiteren Stand an.
+        const vorgabe = client.market
+          ? (await client.istOrganisator() ? 'orga' : 'konto')
+          : (await client.istBetreiber() ? 'flohmaerkte' : 'konto')
+        window.location.href = (ziele.includes(weiter) ? weiter : vorgabe) + '.html'
       })
 
     form.addEventListener('submit', (e) => {
@@ -62,13 +72,34 @@
         .catch(() => fail('Login fehlgeschlagen.'))
     })
 
+    // PocketBase antwortet auch bei unbekannter Adresse mit Erfolg, deshalb „falls".
+    document.getElementById('btnVergessen').addEventListener('click', async (ev) => {
+      const feld = document.getElementById('username')
+      err.hidden = true
+      if (!feld.value || !feld.checkValidity()) { feld.focus(); return fail('Bitte gib deine E-Mail-Adresse ein.') }
+      ev.target.disabled = true
+      try {
+        await client.pb.collection('users').requestPasswordReset(feld.value)
+        info.textContent = HR_I18N.t('Falls die Adresse stimmt, kommt in Kürze eine Mail.')
+        info.hidden = false
+      } catch (e) {
+        console.error('Passwort-Mail fehlgeschlagen:', e)
+        fail('Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.')
+      }
+      ev.target.disabled = false
+    })
+
     // Magic-Link von registriert.html: ?email=…&key=… — oder ?user=…&key=…
     // für Gäste ohne Adresse (Login-Kennung ist dann der Handle gast-…).
     const p = new URLSearchParams(window.location.search)
     const kennung = p.get('email') || p.get('user'), key = p.get('key')
     if (kennung && key) {
       btn.ariaBusy = true
-      doLogin(kennung, key).catch(() => fail('Login fehlgeschlagen.'))
+      // Mit dem ersten eigenen Passwort verfällt der Link.
+      doLogin(kennung, key).catch(() => {
+        if (p.get('email')) document.getElementById('username').value = kennung
+        fail('Dieser Link gilt nicht mehr. Melde dich mit E-Mail und Passwort an.')
+      })
     }
   })
 </script>

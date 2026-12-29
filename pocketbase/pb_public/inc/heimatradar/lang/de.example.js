@@ -12,7 +12,7 @@
 // de.js ist bewusst nicht im Git (config.* und lang/de.js sind je Installation).
 
 export const texte = {
-  'Willkommen beim Hof- und Gartenflohmarkt': 'Willkommen beim Hof- und Gartenflohmarkt Musterstadt',
+  '{markt}': 'Willkommen: {markt}',
   'am {datum}, {zeit}, in {gebiet}': 'am {datum} von {zeit} in {gebiet}',
   'Teilnahme am Hof- und Gartenflohmarkt am {datum}': 'Teilnahme am Dorfflohmarkt am {datum}',
 }

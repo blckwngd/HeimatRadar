@@ -26,13 +26,15 @@
       <p data-i18n>Dein Stand ist aktualisiert. Alle deine Stände findest du unter „Konto“.</p>
     </div>
 
-    <p><a href="karte.html" role="button" data-i18n>Zur Karte aller Stände</a>
+    <p class="hr-knoepfe"><a href="karte.html" role="button" data-i18n>Zur Karte aller Stände</a>
        <a id="linkKonto" href="konto.html" role="button" class="secondary" hidden data-i18n>Zu meinen Ständen</a></p>
 
     <section id="editLinkSection" hidden>
-      <mark><span data-i18n>Du kannst deinen Eintrag nachträglich bearbeiten, indem du folgenden Link benutzt:</span>
-        <a id="editLink" href="#"></a></mark>
-      <br>
+      <h3 data-i18n>Später etwas ändern?</h3>
+      <p class="hr-knoepfe"><a id="editLink" href="konto.html" role="button" class="secondary" data-i18n>Stand ansehen oder ändern</a>
+         <button type="button" id="btnKopieren" class="secondary outline" data-i18n>Link kopieren</button></p>
+      <input type="text" id="linkFeld" readonly hidden aria-label="Link" data-i18n-attr="aria-label">
+      <p id="kopiert" class="hr-note" role="status" hidden data-i18n>Kopiert. Mit dem Link kannst du deinen Stand auch auf einem anderen Gerät ändern.</p>
       <small data-i18n>ACHTUNG: gib diesen Link aus Sicherheitsgründen niemals weiter!</small>
       <!-- Genau einer der beiden Hinweise wird eingeblendet: mit Adresse kommt
            die Konten-Mail von PocketBase (Passwort vergeben), ohne Adresse ist
@@ -64,7 +66,15 @@
     url.searchParams.set('key', key)
     const a = document.getElementById('editLink')
     a.href = url.href
-    a.textContent = url.href
+    document.getElementById('btnKopieren').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(url.href)
+        document.getElementById('kopiert').hidden = false
+      } catch (_) {   // ohne https oder ohne Erlaubnis: zum Kopieren von Hand
+        const feld = document.getElementById('linkFeld')
+        feld.value = url.href; feld.hidden = false; feld.select()
+      }
+    })
     document.getElementById('editLinkSection').hidden = false
     document.getElementById(email ? 'hintMail' : 'hintDevice').hidden = false
   })

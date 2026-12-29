@@ -69,6 +69,7 @@
     // `HR_setzePlatzhalter` existiert erst, wenn i18n.js geladen ist — das ist
     // ein Modul und läuft nach diesem Script, deshalb der Mikrotask.
     const werte = {
+      markt: config.market_name,
       datum: config.event_datum, zeit: config.event_zeit, gebiet: config.event_gebiet,
       ort: config.event_ort, plz: config.event_plz, land: config.event_land,
       mail: config.kontakt_mail, telefon: config.kontakt_telefon,

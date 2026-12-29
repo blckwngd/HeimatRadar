@@ -72,6 +72,7 @@ export const SITE_DEFAULTS = {
  * der alles Geklammerte anfasst, würde sie leeren.
  */
 export const TEXT_PLATZHALTER = {
+  markt: 'market_name',
   datum: 'event_datum',
   zeit: 'event_zeit',
   gebiet: 'event_gebiet',

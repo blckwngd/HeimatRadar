@@ -14,7 +14,7 @@
   <script src="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/Leaflet.fullscreen.min.js"></script>
   <link rel="stylesheet" href="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css">
 
-  <title data-i18n>Willkommen beim Hof- und Gartenflohmarkt</title>
+  <title data-i18n>{markt}</title>
 </head>
 <body>
 
@@ -22,12 +22,18 @@
   <!--#include nav-->
 
   <header id="title">
-    <h1 data-i18n>Willkommen beim Hof- und Gartenflohmarkt</h1>
+    <h1 data-i18n>{markt}</h1>
     <p data-i18n>am {datum}, {zeit}, in {gebiet}</p>
   </header>
 
   <p id="summary" class="hr-summary" data-i18n>Stände werden geladen …</p>
-  <a class="hr-jump" href="#table" data-i18n>↓ Zur Liste aller Stände</a>
+  <p class="hr-einstieg">
+    <a href="registrierung.html" id="btnMitmachen" role="button" hidden data-i18n>Stand anmelden</a>
+    <a class="hr-jump" href="#table" data-i18n>↓ Zur Liste aller Stände</a>
+  </p>
+  <p id="pinHinweis" class="hr-note" hidden>
+    <span data-i18n>Zieh die Nadel an die richtige Stelle.</span>
+    <a href="orga.html" data-i18n>Zurück zu den Anmeldungen</a></p>
 </main>
 
 <div id="map" role="region" aria-label="Karte der Stände" data-i18n-attr="aria-label"></div>
@@ -73,8 +79,19 @@
     let kannVerschieben = false
     try { kannVerschieben = await client.istOrganisator() } catch (_) {}
 
+    // Einladen nur, solange die Anmeldung offen ist und der Termin bevorsteht.
+    const termin = String(config.event_datum || '').split('.').reverse().join('-')
+    const vorbei = termin && termin < new Date().toLocaleDateString('sv-SE')
+    if (!vorbei) client.signupOpen().catch(() => true)
+      .then(offen => { document.getElementById('btnMitmachen').hidden = !offen })
+
+    // ?stand=<id>: von der Anmeldungsliste aus eine Nadel zurechtrücken.
+    const gesucht = new URLSearchParams(location.search).get('stand') || ''
+    if (gesucht && kannVerschieben) document.getElementById('pinHinweis').hidden = false
+
     initHeimatRadar(client, {
       mode: 'screen',
+      focusStall: gesucht,
       initialCoords: config.initial_coords,
       initialZoom: config.initial_zoom,
       eventPlz: config.event_plz,
