@@ -17,16 +17,38 @@ erst, wenn es erledigt und geprüft ist.
 eure Software nutzen, aber nichts selbst hosten oder installieren.“ Wer die
 Installation betreibt, bekommt dafür eine Entschädigung.
 
+Außerdem sagen viele Teilnehmende bei Regen erst am Tag selbst ab. Eine Gebühr,
+die dann nicht mehr erstattet wird, macht die Zusage verbindlicher.
+
 ### Stufe 1: ohne Zahlungsanbieter
 
-- Eine Standgebühr ist je Flohmarkt **freiwillig**. Ohne Gebühr bleibt alles wie
-  heute, und es fällt auch keine Aufwandsgebühr an.
-- Mit Gebühr trägt die Organisation Betrag und Zahlungsinfos ein.
-- Wer einen Stand anmeldet, bekommt die Zahlungsinfos per Mail.
-- Die Organisation schaltet den Stand von Hand frei, sobald die Gebühr bezahlt
-  ist.
-- Der Betreiber bekommt eine Aufwandsgebühr von etwa 20 %, berechnet nach der
-  Gesamtzahl der teilnehmenden Stände.
+**Gebühr**
+
+- Freiwillig je Flohmarkt. Ohne Gebühr bleibt alles wie heute, und es fällt auch
+  keine Aufwandsgebühr an.
+- Die Organisation trägt Betrag und Zahlungsinfos ein. Der Betrag gilt **pro
+  Stand**, nicht pro Anmeldung: Wer drei Stände anmeldet, zahlt dreimal.
+- Wer sich anmeldet, bekommt Gesamtbetrag und Zahlungsinfos per Mail.
+- Ist die Gebühr bezahlt, schaltet die Organisation den Eintrag von Hand frei.
+
+**Absage und Erstattung**
+
+- Einstellbar je Flohmarkt: Bis **x Tage vor der Veranstaltung** lässt sich die
+  Anmeldung mit Erstattung zurückziehen. Danach bleibt die Gebühr beim
+  Veranstalter.
+- Die Frist steht bei der Anmeldung, in der Mail mit den Zahlungsinfos und beim
+  Zurückziehen.
+- Um die Erstattung selbst kümmert sich die Organisation. HeimatRadar meldet ihr,
+  wer rechtzeitig abgesagt und schon bezahlt hat.
+
+**Aufwandsgebühr des Betreibers**
+
+- Ein Anteil der Einnahmen, zum Beispiel 20 %. Es zählen alle Stände, deren Gebühr
+  bezahlt und nicht erstattet wurde.
+- Der Satz ist je Installation einstellbar, damit andere Initiativen ein Hosting
+  zu eigenen Bedingungen anbieten können.
+- Beispiel: 40 bezahlte Stände zu 5 € sind 200 € Einnahmen, bei 20 % gehen davon
+  40 € an den Betreiber.
 
 ### Stufe 2: PayPal
 
@@ -34,18 +56,17 @@ Installation betreibt, bekommt dafür eine Entschädigung.
 
 ### Vor dem Bau zu klären
 
-- Was zählt als Stand? Eine Anmeldung kann heute mehrere Stände enthalten
-  (Feld „Anzahl“).
-- Zählen nur freigegebene Stände? Was gilt bei Absage nach der Zahlung?
-- Wann und wie rechnet der Betreiber mit der Organisation ab? Die Stände werden
-  sieben Tage nach dem Termin gelöscht, die Anzahl muss vorher festgehalten
-  werden.
-- Ist der Satz fest oder je Installation einstellbar?
-- Steuern, Rechnungen und Nutzungsbedingungen mit jemandem vom Fach klären.
+- Wann und wie rechnet der Betreiber mit der Organisation ab?
+- Was gilt, wenn der Veranstalter selbst absagt?
+- Was gilt, wenn jemand nach der Zahlung die Zahl der Stände ändert?
+- Steuern, Rechnungen, Erstattungsregel und Nutzungsbedingungen mit jemandem vom
+  Fach klären.
 
 ### Technisch zu beachten
 
 - Der Datensatz eines Flohmarkts ist öffentlich lesbar. Kontodaten gehören nicht
   hinein, sondern an eine Stelle, die nur Agent und Organisation lesen.
-- Ob bezahlt wurde, darf nicht im Stand stehen: Den können die Teilnehmenden
-  selbst ändern. Vorbild ist die Liste der Freigaben.
+- Ob und für wie viele Stände bezahlt wurde, darf nicht im Stand stehen: Den können
+  die Teilnehmenden selbst ändern. Vorbild ist die Liste der Freigaben.
+- Stände verschwinden beim Zurückziehen und sieben Tage nach dem Termin. Für die
+  Abrechnung müssen Anzahl und Betrag ohne persönliche Daten erhalten bleiben.
