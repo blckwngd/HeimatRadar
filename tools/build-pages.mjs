@@ -146,8 +146,10 @@ export function sammleSchluessel(html) {
   const keys = new Set()
   for (const m of html.matchAll(RE_CONTENT)) keys.add(keyOf(m[3], m[4]))
   for (const m of html.matchAll(RE_ATTR)) {
-    const val = m[2].match(new RegExp(`\\s${m[3]}="([^"]*)"`))
-    if (val) keys.add(unescape(val[1]))
+    for (const attr of m[3].split(/\s+/).filter(Boolean)) {
+      const val = m[2].match(new RegExp(`\\s${attr}="([^"]*)"`))
+      if (val) keys.add(unescape(val[1]))
+    }
   }
   return keys
 }
@@ -162,13 +164,15 @@ export function sammleSchluessel(html) {
  * englische Fassung unter dem neuen Satz nach (der Lauf warnt darauf hin).
  */
 export function umformulieren(html, dict, where = '(Test)') {
-  html = html.replace(RE_ATTR, (whole, tag, attrs, name) => {
-    const re = new RegExp(`\\s${name}="([^"]*)"`)
-    const m = attrs.match(re)
-    if (!m) return whole
-    const neu = dict[unescape(m[1])]
-    if (neu === undefined) return whole
-    return `<${tag}${attrs.replace(re, ` ${name}="${escapeAttr(neu)}"`)}>`
+  html = html.replace(RE_ATTR, (whole, tag, attrs, namen) => {
+    let neueAttrs = attrs
+    for (const name of namen.split(/\s+/).filter(Boolean)) {
+      neueAttrs = neueAttrs.replace(new RegExp(`\\s${name}="([^"]*)"`), (alt, wert) => {
+        const neu = dict[unescape(wert)]
+        return neu === undefined ? alt : ` ${name}="${escapeAttr(neu)}"`
+      })
+    }
+    return `<${tag}${neueAttrs}>`
   })
   html = html.replace(RE_CONTENT, (whole, tag, attrs, explicit, inner) => {
     const neu = dict[keyOf(explicit, inner)]
@@ -252,6 +256,12 @@ export function einsetzenAusKonfig(html, werte, where = '(Test)') {
   return out
 }
 
+/** Angebotene Sprachen an <html> schreiben — i18n.js braucht sie vor config.json. */
+export function sprachenEintragen(html, languages) {
+  const codes = Object.keys(languages || {}).filter(c => /^[a-z]{2}$/.test(c))
+  return codes.length ? html.replace(/<html\b/, `<html data-languages="${codes.join(',')}"`) : html
+}
+
 /** lang/<code>.js laden (ESM mit `export const texte`), fehlend → null. */
 async function ladeKatalog(code) {
   const file = join(LANG_DIR, `${code}.js`)
@@ -272,7 +282,12 @@ if (invokedDirectly) await main()
 async function main() {
 if (!existsSync(SRC)) die(`Quellordner fehlt: ${SRC}`)
 const deUeber = await ladeKatalog('de')     // optional: Umformulierungen
-const en = await ladeKatalog('en')          // zum Abgleich
+// Alle vorhandenen Übersetzungen, zum Abgleich mit den Seiten.
+const kataloge = {}
+for (const f of readdirSync(LANG_DIR)) {
+  const code = f.match(/^([a-z]{2})\.js$/)?.[1]
+  if (code && code !== 'de') kataloge[code] = await ladeKatalog(code)
+}
 
 const cfg = readHookConfig()
 const changed = []
@@ -310,6 +325,7 @@ for (const page of pages) {
   // gefüllten Satz und meldete lang/en.js als lückenhaft.
   html = einsetzenAusKonfig(html, textWerte(cfg), `frontend/${page}`)
   sammleSchluessel(html).forEach(k => keys.add(k))
+  html = sprachenEintragen(html, cfg?.languages)
   const banner = '<!-- ERZEUGT von tools/build-pages.mjs aus frontend/' + page
     + ' — NICHT hier ändern.\n     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in'
     + ' inc/heimatradar/lang/. -->\n'
@@ -319,18 +335,19 @@ for (const [page, html] of rendered) {
   if (put(join(OUT, page), html)) changed.push(page)
 }
 
-// 3) Englisch gegen die Seiten prüfen (nur Warnung — ein fehlender Eintrag
+// 3) Übersetzungen gegen die Seiten prüfen (nur Warnung — ein fehlender Eintrag
 //    zeigt zur Laufzeit den deutschen Satz, das ist verkraftbar). JS-gebaute
 //    Texte sieht dieser Abgleich nicht; dafür gibt es im Browser
 //    `ajnaFehlendeTexte()`.
-if (en) {
-  const gaps = [...keys].filter(k => !(k in en))
+for (const code of Object.keys(cfg?.languages || {})) {
+  if (code !== 'de' && !kataloge[code]) console.warn(`⚠ config.js bietet „${code}" an, aber lang/${code}.js fehlt`)
+}
+for (const [code, texte] of Object.entries(kataloge)) {
+  const gaps = [...keys].filter(k => !(k in texte))
   if (gaps.length) {
-    console.warn(`⚠ lang/en.js: ${gaps.length} Satz/Sätze der Seiten ohne Übersetzung (Rückfall auf Deutsch):`)
+    console.warn(`⚠ lang/${code}.js: ${gaps.length} Satz/Sätze der Seiten ohne Übersetzung (Rückfall auf Deutsch):`)
     for (const g of gaps) console.warn(`    ${JSON.stringify(g.length > 90 ? g.slice(0, 90) + '…' : g)}`)
   }
-} else {
-  console.warn('⚠ inc/heimatradar/lang/en.js fehlt — die Seiten bleiben einsprachig')
 }
 
 // ─── Bericht ───────────────────────────────────────────────────────────────

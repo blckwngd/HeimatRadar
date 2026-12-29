@@ -13,6 +13,6 @@
 
 export const texte = {
   'Willkommen beim Hof- und Gartenflohmarkt': 'Willkommen beim Hof- und Gartenflohmarkt Musterstadt',
-  'am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis': 'am 6. Juni 2027, 10-16 Uhr, in ganz Musterstadt',
-  'Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026': 'Teilnahme am Hof- und Gartenflohmarkt am 6. Juni 2027',
+  'am {datum}, {zeit}, in {gebiet}': 'am {datum} von {zeit} in {gebiet}',
+  'Teilnahme am Hof- und Gartenflohmarkt am {datum}': 'Teilnahme am Dorfflohmarkt am {datum}',
 }

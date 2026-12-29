@@ -1,7 +1,7 @@
 <!-- ERZEUGT von tools/build-pages.mjs aus frontend/orga.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +35,7 @@
     <strong>HeimatRadar</strong>
   </a>
   <input type="checkbox" id="navToggle" class="hr-burger-input">
-  <label for="navToggle" class="hr-burger" aria-label="Menü">
+  <label for="navToggle" class="hr-burger" aria-label="Menü" data-i18n-attr="aria-label">
     <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
       <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
       <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
@@ -55,7 +55,7 @@
        data-i18n>Einloggen</a>
     <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
          Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
-    <select id="languageSelect" aria-label="Sprache">
+    <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
       <option value="de">Deutsch</option>
     </select>
   </div>
@@ -92,7 +92,7 @@
       <div id="orgaTabelle" class="hr-table-wrap">
         <table class="hr-table hr-orga-table">
           <thead><tr>
-            <th class="hr-col-wahl"><input type="checkbox" id="wahlAlle" aria-label="Alle auswählen"></th>
+            <th class="hr-col-wahl"><input type="checkbox" id="wahlAlle" aria-label="Alle auswählen" data-i18n-attr="aria-label"></th>
             <th data-i18n>Straße</th>
             <th data-i18n>Eingetragen von</th>
             <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>

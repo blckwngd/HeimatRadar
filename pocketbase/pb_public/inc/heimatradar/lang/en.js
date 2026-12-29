@@ -13,7 +13,7 @@
 
 export const texte = {
   // ── reg ───────────────────────────────────────────────────────────────
-  "Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026": "Participation at Hof- und Gartenflohmarkt on May 30th, 2026",
+  "Teilnahme am Hof- und Gartenflohmarkt am {datum}": "Participation in the yard flea market on {datum}",
   "ACHTUNG: Stände müssen auf dem eigenen Grundstück stehen; Gehweg, Straße o.Ä. sind leider nicht gestattet.": "ATTENTION: market stalls must be on your own property. Pavement, street or the like are not permitted.",
   "Name": "Name",
   "dein Name (optional, wird nicht veröffentlicht; max. 100 Zeichen)": "your name (optional, will not be published)",
@@ -21,7 +21,6 @@ export const texte = {
   "bitte Straße und Hausnummer eingeben (Pflichtfeld)": "please enter street and house number (required)",
   "Nr.": "No. (required)",
   "Email": "Email",
-  "(Pflichtfeld, wird nicht veröffentlicht) an diese Adresse senden wir Informationen zum Markt und den Link zum Bearbeiten deines Eintrags.": "(required, will not be published) we send event info and your entry's edit link to this address.",
   "Telefonnummer": "Phone",
   "(optional, wird nicht veröffentlicht)": "(optional, will not be published)",
   "Anzahl Stände": "No. of stalls",
@@ -43,7 +42,6 @@ export const texte = {
   "Ungültige Daten. Bitte prüfe deine Eingaben und versuche es erneut.": "Invalid data. Please check your entries and try again.",
   "Anmeldungen sind derzeit nicht möglich.": "Registrations are currently not possible.",
   "Ein Fehler ist aufgetreten. Bitte versuche es später noch einmal.": "An error occurred. Please try again later.",
-  "Verbindungsfehler. Bitte versuche es später noch einmal.": "Connection error. Please try again later.",
 
   // ── regdone ───────────────────────────────────────────────────────────
   "Du bist registriert!": "You´ve signed up successfully!",
@@ -78,6 +76,11 @@ export const texte = {
   "Karte online": "Map online",
   "Stände": "stalls",
   "Spalte: Stände": "Stalls",
+  // Form nach einer Zahl, siehe standEinheit() in heimatradar.js.
+  "Stände (other)": "stalls",
+  // Werte aus config.js, die selbst deutsche Worte sind.
+  "9-16 Uhr": "9 am – 4 pm",
+  "ganz Heimbach-Weis": "all of Heimbach-Weis",
 
   // ── login ─────────────────────────────────────────────────────────────
   "Einloggen": "Login",
@@ -166,7 +169,6 @@ export const texte = {
   "Ausgewählte freigeben": "Approve selected",
   "Adressen für Rundmail": "Addresses for a group mail",
   "Es liegen noch keine Anmeldungen vor.": "There are no registrations yet.",
-  "Name, E-Mail und Telefon stehen nicht hier: ein Standard-Ajna gibt fremde Kontaktdaten nicht an die Website heraus. Sie stehen in der Benachrichtigungsmail zur jeweiligen Anmeldung.": "Name, e-mail and phone are not shown here: a standard Ajna does not hand other people’s contact details to the website. They are in the notification mail for each registration.",
   "Anmeldung geöffnet?": "Registration open?",
   "Damit lässt sich die Anmeldung schließen und für Nachzügler wieder öffnen.": "Use this to close registration, and to open it again for latecomers.",
   "Anmeldungen werden angenommen": "Registrations are being accepted",
@@ -215,4 +217,16 @@ export const texte = {
   "Telefon": "Phone",
   "ohne Namen": "no name given",
   "Kontaktdaten sieht nur, wer in der Orga-Gruppe ist — sie gehören den Teilnehmern, nicht der Website. Bitte nur für Rückfragen zur Veranstaltung nutzen.": "Contact details are visible to the organiser group only — they belong to the participants, not to the website. Please use them for questions about the event only.",
+
+  // ── Platzhalter und Vorlesetexte ─────────────────────────────────────
+  "optional": "optional",
+  "DVDs, Sneaker, Möbel …": "DVDs, sneakers, furniture …",
+  "Menü": "Menu",
+  "Sprache": "Language",
+  "Druckoptionen": "Print options",
+  "Übersichtskarte der Stände": "Overview map of the stalls",
+  "Karte der Stände": "Map of the stalls",
+  "Liste filtern": "Filter list",
+  "Alle auswählen": "Select all",
+  "Hausnummer": "House number",
 }

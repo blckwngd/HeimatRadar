@@ -1,7 +1,7 @@
 <!-- ERZEUGT von tools/build-pages.mjs aus frontend/registrierung.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
   <script src="inc/heimatradar/heimatradar.js"></script>
   <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
-  <title data-i18n>Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026</title>
+  <title data-i18n="Teilnahme am Hof- und Gartenflohmarkt am {datum}">Teilnahme am Hof- und Gartenflohmarkt am 05.06.2027</title>
 </head>
 <body>
 
@@ -35,7 +35,7 @@
     <strong>HeimatRadar</strong>
   </a>
   <input type="checkbox" id="navToggle" class="hr-burger-input">
-  <label for="navToggle" class="hr-burger" aria-label="Menü">
+  <label for="navToggle" class="hr-burger" aria-label="Menü" data-i18n-attr="aria-label">
     <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
       <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
       <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
@@ -55,13 +55,13 @@
        data-i18n>Einloggen</a>
     <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
          Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
-    <select id="languageSelect" aria-label="Sprache">
+    <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
       <option value="de">Deutsch</option>
     </select>
   </div>
 </nav>
 
-  <h2 data-i18n>Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026</h2>
+  <h2 data-i18n="Teilnahme am Hof- und Gartenflohmarkt am {datum}">Teilnahme am Hof- und Gartenflohmarkt am 05.06.2027</h2>
 
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
@@ -82,7 +82,7 @@
 
     <fieldset id="feldName">
       <label for="name" data-i18n>Name</label>
-      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional"
+      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional" data-i18n-attr="placeholder"
              aria-describedby="hint-name" onchange="checkInputValidity(this)">
       <small id="hint-name" data-i18n>dein Name (optional, wird nicht veröffentlicht; max. 100 Zeichen)</small>
     </fieldset>
@@ -101,7 +101,7 @@
 
     <fieldset id="feldTelefon">
       <label for="phone" data-i18n>Telefonnummer</label>
-      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional"
+      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional" data-i18n-attr="placeholder"
              pattern="^\+?[0-9\s\(\)\-]*$" aria-describedby="hint-phone" onchange="checkInputValidity(this)">
       <small id="hint-phone" data-i18n>(optional, wird nicht veröffentlicht)</small>
     </fieldset>
@@ -111,7 +111,7 @@
       <input type="text" id="strasse" autocomplete="street-address" maxlength="100" required
              aria-describedby="hint-strasse" onchange="checkInputValidity(this)">
       <input type="text" id="hausnummer" maxlength="20" required style="width:30%"
-             placeholder="Nr." data-i18n-attr="placeholder"
+             placeholder="Nr." data-i18n-attr="placeholder aria-label"
              aria-label="Hausnummer" onchange="checkInputValidity(this)">
     </fieldset>
     <small id="hint-strasse" data-i18n>bitte Straße und Hausnummer eingeben (Pflichtfeld)</small>
@@ -130,7 +130,7 @@
 
     <fieldset>
       <label for="angebot" data-i18n>Angebot</label>
-      <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …"
+      <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …" data-i18n-attr="placeholder"
                 aria-describedby="hint-angebot" onchange="checkInputValidity(this)"></textarea>
       <small id="hint-angebot" data-i18n>(optional) was bietest du an? (max. 200 Zeichen)</small>
     </fieldset>

@@ -1,7 +1,7 @@
 <!-- ERZEUGT von tools/build-pages.mjs aus frontend/karte.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,7 +61,7 @@
     <strong>HeimatRadar</strong>
   </a>
   <input type="checkbox" id="navToggle" class="hr-burger-input">
-  <label for="navToggle" class="hr-burger" aria-label="Menü">
+  <label for="navToggle" class="hr-burger" aria-label="Menü" data-i18n-attr="aria-label">
     <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
       <path class="hr-burger-open" d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
       <path class="hr-burger-close" d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
@@ -81,7 +81,7 @@
        data-i18n>Einloggen</a>
     <!-- Der Generator legt Deutsch fest an, damit ohne JavaScript eine gültige
          Auswahl dasteht; boot.js ergänzt die weiteren Sprachen. -->
-    <select id="languageSelect" aria-label="Sprache">
+    <select id="languageSelect" aria-label="Sprache" data-i18n-attr="aria-label">
       <option value="de">Deutsch</option>
     </select>
   </div>
@@ -89,21 +89,21 @@
 
   <header id="title">
     <h1 data-i18n>Willkommen beim Hof- und Gartenflohmarkt</h1>
-    <p data-i18n="am {datum}, {zeit}, in {gebiet}">am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis</p>
+    <p data-i18n="am {datum}, {zeit}, in {gebiet}">am 05.06.2027, 9-16 Uhr, in ganz Heimbach-Weis</p>
   </header>
 
   <p id="summary" class="hr-summary" data-i18n>Stände werden geladen …</p>
   <a class="hr-jump" href="#table" data-i18n>↓ Zur Liste aller Stände</a>
 </main>
 
-<div id="map" role="region" aria-label="Karte der Stände"></div>
+<div id="map" role="region" aria-label="Karte der Stände" data-i18n-attr="aria-label"></div>
 
 <main class="container pico">
   <section class="hr-toolbar">
     <a href="druck.html" class="secondary" data-i18n>Druckansicht / Aushang</a>
     <a href="#" class="secondary" onclick="event.preventDefault();toggleFullscreen()" data-i18n>Vollbild</a>
     <input type="search" id="tableFilter" placeholder="Straße oder Angebot suchen …"
-           data-i18n-attr="placeholder" aria-label="Liste filtern">
+           data-i18n-attr="placeholder aria-label" aria-label="Liste filtern">
   </section>
 
   <div id="table">

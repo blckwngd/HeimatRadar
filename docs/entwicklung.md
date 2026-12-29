@@ -35,9 +35,9 @@ der Übersetzungsschlüssel — Ajnas i18n-Modell (`client/core/i18n.js`, per
 Sync-Skript wortgleich als `inc/heimatradar/vendor/i18n.js` übernommen).
 Deshalb stehen die Seiten ohne JavaScript sauber auf Deutsch da und flackern
 beim Laden nicht; `inc/heimatradar/i18n.js` tauscht nur, wenn jemand eine
-andere Sprache wählt, und holt sich dafür `lang/en.js`. Der Generator setzt
+andere Sprache wählt, und holt sich dafür `lang/<code>.js`. Der Generator setzt
 Bausteine ein, wendet `lang/de.js` an (falls vorhanden) und warnt, welche
-Sätze der Seiten in `lang/en.js` fehlen. Ein kaputter Baustein lässt ihn
+Sätze der Seiten in den Sprachdateien fehlen. Ein kaputter Baustein lässt ihn
 abbrechen, **ohne** etwas zu schreiben — halb aktualisierte Seiten gibt es
 also nicht.
 
@@ -46,7 +46,7 @@ In den Vorlagen:
 | Schreibweise | Wirkung |
 |---|---|
 | `<h1 data-i18n>Willkommen …</h1>` | Inhalt übersetzbar; Schlüssel = sichtbarer Text |
-| `<input placeholder="Nr." data-i18n-attr="placeholder">` | Attribut übersetzbar; Schlüssel = deutscher Wert |
+| `<input placeholder="Nr." data-i18n-attr="placeholder">` | Attribut übersetzbar; Schlüssel = deutscher Wert; mehrere mit Leerzeichen trennen |
 | `<th data-i18n="Spalte: Stände">Stände</th>` | ausdrücklicher Schlüssel, wenn derselbe Text an anderer Stelle anders übersetzt wird |
 | `<!--#include nav-->` | Baustein aus `frontend/_partials/nav.html` |
 
@@ -54,6 +54,13 @@ Enthält eine Übersetzung HTML-Auszeichnung, wird sie als HTML eingesetzt;
 reiner Text wird escaped. Im Browser listet `ajnaFehlendeTexte()` auf, was
 unübersetzt angezeigt wurde — auch JS-gebaute Texte, die der Generator nicht
 sieht; `ajnaSprache('en')` schaltet um.
+
+**Neue Sprache:** `lang/en.js` als `lang/<code>.js` kopieren, die Werte
+übersetzen, den Code in `config.js` unter `languages` eintragen und die Seiten
+neu erzeugen. Kennt die Sprache mehrere Mehrzahlformen, bekommt jede einen
+Eintrag: `Stände (few)`, `Stände (many)`, `Stände (other)`.
+`tools/lang.test.mjs` vergleicht jede Sprachdatei mit `lang/en.js`: gleiche
+Sätze, gleiche Platzhalter, gleiche Links.
 
 ## Ajna-Bibliothek und Hooks aktualisieren
 

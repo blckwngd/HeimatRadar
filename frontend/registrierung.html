@@ -2,14 +2,14 @@
 <html lang="de" data-theme="light">
 <head>
   <!--#include head-->
-  <title data-i18n>Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026</title>
+  <title data-i18n>Teilnahme am Hof- und Gartenflohmarkt am {datum}</title>
 </head>
 <body>
 
 <main class="container">
   <!--#include nav-->
 
-  <h2 data-i18n>Teilnahme am Hof- und Gartenflohmarkt am 30. Mai 2026</h2>
+  <h2 data-i18n>Teilnahme am Hof- und Gartenflohmarkt am {datum}</h2>
 
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
@@ -30,7 +30,7 @@
 
     <fieldset id="feldName">
       <label for="name" data-i18n>Name</label>
-      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional"
+      <input type="text" id="name" autocomplete="name" maxlength="50" placeholder="optional" data-i18n-attr="placeholder"
              aria-describedby="hint-name" onchange="checkInputValidity(this)">
       <small id="hint-name" data-i18n>dein Name (optional, wird nicht veröffentlicht; max. 100 Zeichen)</small>
     </fieldset>
@@ -49,7 +49,7 @@
 
     <fieldset id="feldTelefon">
       <label for="phone" data-i18n>Telefonnummer</label>
-      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional"
+      <input type="tel" id="phone" autocomplete="tel" maxlength="25" placeholder="optional" data-i18n-attr="placeholder"
              pattern="^\+?[0-9\s\(\)\-]*$" aria-describedby="hint-phone" onchange="checkInputValidity(this)">
       <small id="hint-phone" data-i18n>(optional, wird nicht veröffentlicht)</small>
     </fieldset>
@@ -59,7 +59,7 @@
       <input type="text" id="strasse" autocomplete="street-address" maxlength="100" required
              aria-describedby="hint-strasse" onchange="checkInputValidity(this)">
       <input type="text" id="hausnummer" maxlength="20" required style="width:30%"
-             placeholder="Nr." data-i18n-attr="placeholder"
+             placeholder="Nr." data-i18n-attr="placeholder aria-label"
              aria-label="Hausnummer" onchange="checkInputValidity(this)">
     </fieldset>
     <small id="hint-strasse" data-i18n>bitte Straße und Hausnummer eingeben (Pflichtfeld)</small>
@@ -78,7 +78,7 @@
 
     <fieldset>
       <label for="angebot" data-i18n>Angebot</label>
-      <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …"
+      <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …" data-i18n-attr="placeholder"
                 aria-describedby="hint-angebot" onchange="checkInputValidity(this)"></textarea>
       <small id="hint-angebot" data-i18n>(optional) was bietest du an? (max. 200 Zeichen)</small>
     </fieldset>

@@ -24,6 +24,18 @@
 import { t, setzeSprache, gewuenschteSprache, sprache, beiSprachwechsel, SPRACHEN, fehlende }
   from './vendor/i18n.js'
 
+// ANGEBOTENE SPRACHEN kommen aus config.js (`languages`): Der Generator schreibt
+// ihre Kürzel als `data-languages` an <html>. Ajnas Modul kennt nur seine
+// eigenen; hier wird die Liste auf das gebracht, was diese Installation anbietet.
+// Eine vorhandene, aber nicht eingeschaltete lang/<code>.js bleibt so unsichtbar
+// — auch für die automatische Wahl nach der Browsersprache.
+const angeboten = (document.documentElement.dataset.languages || '').split(',').filter(Boolean)
+if (angeboten.length) {
+  const liste = ['de', ...angeboten.filter(c => c !== 'de')]
+  SPRACHEN.splice(0, SPRACHEN.length,
+    ...liste.map(code => SPRACHEN.find(s => s.code === code) || { code, label: code }))
+}
+
 const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 // HTML nur bei echtem Tag-Muster, nicht bei jedem "<": Fließtext wie „a < b"
 // verschwände sonst zur Hälfte im vermeintlichen Tag. Gleiche Regel wie im
@@ -41,13 +53,15 @@ const urzustand = new Map()
 function merken(root = document) {
   for (const el of root.querySelectorAll('[data-i18n], [data-i18n-attr]')) {
     if (urzustand.has(el)) continue
-    const o = { html: el.innerHTML, key: null, attr: null, attrKey: null }
+    const o = { html: el.innerHTML, key: null, attrs: [] }
     if (el.hasAttribute('data-i18n')) {
       // Ausdrücklicher Schlüssel (data-i18n="…") oder der sichtbare Text.
       o.key = el.getAttribute('data-i18n') || norm(el.textContent)
     }
-    const attr = el.getAttribute('data-i18n-attr')
-    if (attr) { o.attr = attr; o.attrKey = el.getAttribute(attr) ?? '' }
+    // Mehrere Attribute durch Leerzeichen getrennt: "placeholder aria-label".
+    for (const attr of (el.getAttribute('data-i18n-attr') ?? '').split(/\s+/).filter(Boolean)) {
+      o.attrs.push([attr, el.getAttribute(attr) ?? ''])
+    }
     urzustand.set(el, o)
   }
 }
@@ -75,6 +89,16 @@ export function setzePlatzhalter(werte) {
 
 window.HR_setzePlatzhalter = setzePlatzhalter
 
+/**
+ * Uhrzeit und Gebiet sind selbst deutsche Worte („9-16 Uhr", „ganz …"). Steht
+ * dafür ein Eintrag im Katalog, wird er genommen, sonst der Wert, wie er ist.
+ */
+function uebersetzteWerte() {
+  const w = { ...platzhalter }
+  for (const k of ['zeit', 'gebiet']) if (w[k]) w[k] = t(w[k])
+  return w
+}
+
 /** Alle markierten Stellen auf die aktive Sprache umstellen. */
 function anwenden() {
   merken()   // Elemente, die nach dem Start dazukamen
@@ -82,7 +106,7 @@ function anwenden() {
     if (!el.isConnected) { urzustand.delete(el); continue }
     // Attribute tragen keine Konfigurations-Platzhalter (siehe
     // einsetzenAusKonfig in tools/build-pages.mjs) — also auch hier keine.
-    if (o.attr) el.setAttribute(o.attr, t(o.attrKey))   // ohne Übersetzung: der Schlüssel = Deutsch
+    for (const [attr, key] of o.attrs) el.setAttribute(attr, t(key))   // ohne Übersetzung: der Schlüssel = Deutsch
     if (o.key == null) continue
     // ERST FRAGEN, DANN FÜLLEN. `t(key, werte)` setzt Platzhalter AUCH im
     // Rückfall ein — mit Werten wäre das Ergebnis also nie gleich dem
@@ -94,7 +118,7 @@ function anwenden() {
       if (el.innerHTML !== o.html) el.innerHTML = o.html
       continue
     }
-    const val = t(o.key, platzhalter)
+    const val = t(o.key, uebersetzteWerte())
     if (looksLikeHtml(val)) {
       el.innerHTML = val
     } else {

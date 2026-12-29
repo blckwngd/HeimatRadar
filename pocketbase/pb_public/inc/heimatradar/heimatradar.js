@@ -125,8 +125,22 @@ function mapsUrl(strasse, hausnummer, config) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
+/**
+ * „Stand" passend zur Zahl. Polnisch und Ukrainisch haben mehrere
+ * Mehrzahlformen, Türkisch beugt nach Zahlen gar nicht. Welche Form gilt, sagt
+ * Intl.PluralRules; der Katalog führt sie als `Stände (few|many|other)`. Ohne
+ * Eintrag bleibt es bei „Stände".
+ */
+function standEinheit(anzahl) {
+  const form = new Intl.PluralRules(window.HR_I18N?.lang || 'de').select(Number(anzahl) || 0)
+  if (form === 'one') return t('Stand')
+  const key = `Stände (${form})`
+  const wort = t(key)
+  return wort === key ? t('Stände') : wort
+}
+
 function popupHtml(stand, config) {
-  const einheit = stand.anzahl == 1 ? t('Stand') : t('Stände')
+  const einheit = standEinheit(stand.anzahl)
   const link = config.mode === 'print' ? ''
     : `<br><a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">${t('In Maps öffnen')}</a>`
   return `<b>${esc(stand.nr)}. ${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`

@@ -39,8 +39,11 @@ module.exports = {
    * CDN) — dann hier die öffentliche Adresse der PocketBase eintragen.
    */
   pocketbase_uri: "",
-  /** Verfügbare Sprachen (erste = Default). */
-  languages: { de: "Deutsch", en: "English" },
+  /**
+   * Angebotene Sprachen (erste = Default). Jede außer Deutsch braucht eine
+   * Datei inc/heimatradar/lang/<code>.js; nicht genannte bleiben unsichtbar.
+   */
+  languages: { de: "Deutsch", en: "English", tr: "Türkçe", pl: "Polski", uk: "Українська" },
   /** Startseite, auf die "/" weiterleitet ("karte" oder "registrierung"). */
   initial_page: "karte",
   /** Start-Kartenausschnitt. */

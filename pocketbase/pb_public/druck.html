@@ -1,7 +1,7 @@
 <!-- ERZEUGT von tools/build-pages.mjs aus frontend/druck.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,7 +38,7 @@
 
 <!-- Bildschirm-Leiste: erklärt die Seite und startet den Druck. Im Ausdruck
      verschwindet sie (siehe print.css). -->
-<div class="hr-printbar" role="region" aria-label="Druckoptionen">
+<div class="hr-printbar" role="region" aria-label="Druckoptionen" data-i18n-attr="aria-label">
   <span data-i18n>Diese Ansicht ist für den Druck auf A4 gedacht. Die Nummern auf der Karte entsprechen den Nummern in der Liste.</span>
   <span class="hr-printbar-actions">
     <button type="button" onclick="window.print()" data-i18n>Drucken</button>
@@ -51,7 +51,7 @@
   <header class="hr-sheet-head">
     <div class="hr-sheet-title">
       <h1 data-i18n>Willkommen beim Hof- und Gartenflohmarkt</h1>
-      <p class="hr-sheet-sub" data-i18n="am {datum}, {zeit}, in {gebiet}">am 30.05.2026, 9-16 Uhr, in ganz Heimbach-Weis</p>
+      <p class="hr-sheet-sub" data-i18n="am {datum}, {zeit}, in {gebiet}">am 05.06.2027, 9-16 Uhr, in ganz Heimbach-Weis</p>
       <p class="hr-sheet-summary" id="summary"></p>
     </div>
     <figure class="hr-qr">
@@ -60,7 +60,7 @@
     </figure>
   </header>
 
-  <div id="map" class="hr-sheet-map" role="img" aria-label="Übersichtskarte der Stände"></div>
+  <div id="map" class="hr-sheet-map" role="img" aria-label="Übersichtskarte der Stände" data-i18n-attr="aria-label"></div>
 
   <table class="hr-table hr-sheet-table">
     <thead>

@@ -17,7 +17,7 @@ wichtigsten:
 |---|---|
 | `event_plz`, `event_ort`, `event_land` | Ort der Veranstaltung — Teilnehmende geben nur Straße und Hausnummer an |
 | `initial_coords`, `initial_zoom` | Startausschnitt der Karte (die Karte passt sich an die Stände an, sobald welche da sind) |
-| `languages`, `initial_page` | angebotene Sprachen; Startseite (`karte` oder `registrierung`) |
+| `languages`, `initial_page` | angebotene Sprachen (mitgeliefert: `de`, `en`, `tr`, `pl`, `uk`; Türkisch, Polnisch und Ukrainisch sind maschinell übersetzt und noch nicht gegengelesen); Startseite (`karte` oder `registrierung`) |
 | `requireEntryValidation` | müssen Einträge erst freigegeben werden? (`true` — sonst sind sie sofort öffentlich) |
 | `enable_entry_edit` | dürfen Teilnehmende ihre Stände nach Login bearbeiten? |
 | `enable_clustering`, `cluster_radius`, `cluster_max_zoom` | Pins bei dichter Lage gruppieren |

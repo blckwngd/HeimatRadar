@@ -178,3 +178,15 @@ test('looksLikeHtml trennt Tags von Fließtext mit Kleinerzeichen', () => {
 test('expandIncludes setzt Bausteine ein und verträgt Unbekanntes', () => {
   assert.doesNotThrow(() => expandIncludes('<p>ohne Baustein</p>'))
 })
+
+test('mehrere Attribute an einem Element werden alle gesammelt', () => {
+  const keys = sammleSchluessel('<input placeholder="Nr." data-i18n-attr="placeholder aria-label" aria-label="Hausnummer">')
+  assert.deepEqual([...keys].sort(), ['Hausnummer', 'Nr.'])
+})
+
+test('Umformulieren trifft jedes von mehreren Attributen', () => {
+  const vorher = '<input placeholder="Nr." data-i18n-attr="placeholder aria-label" aria-label="Hausnummer">'
+  assert.equal(umformulieren(vorher, { 'Nr.': 'Haus', Hausnummer: 'Nummer' }),
+    '<input placeholder="Haus" data-i18n-attr="placeholder aria-label" aria-label="Nummer">')
+  assert.equal(umformulieren(vorher, {}), vorher)
+})
