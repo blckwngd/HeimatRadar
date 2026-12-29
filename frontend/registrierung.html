@@ -464,9 +464,22 @@
       window.location.href = u.href
     }
 
+    // Schreibweise gleich nach der Eingabe berichtigen, damit man sieht, was
+    // gespeichert wird.
+    function tidyAddress() {
+      const street = document.getElementById('strasse'), number = document.getElementById('hausnummer')
+      const a = HR_ADDRESS.normalizeAddress(street.value, number.value)
+      const moved = !number.value.trim() && a.number
+      if (street.value !== a.street) street.value = a.street
+      if (number.value !== a.number) number.value = a.number
+      if (moved) checkInputValidity(number)
+    }
+    for (const id of ['strasse', 'hausnummer']) document.getElementById(id).addEventListener('change', tidyAddress)
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault()
       err.hidden = true
+      tidyAddress()
       // Zum ersten Fehler springen; die Meldung steht dort am Feld.
       const falsch = [...form.querySelectorAll('input, select, textarea')].filter(el => !checkInputValidity(el))
       if (falsch.length) {

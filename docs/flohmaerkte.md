@@ -43,6 +43,9 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
 - **Filtern:** Auf *offen*, *Adresse prüfen* oder *freigegeben* tippen, noch einmal
   tippen zeigt wieder alle. Das Suchfeld findet Straßen, Namen und Angebote.
 - **Bearbeiten:** Adresse, Angebot und Anzahl berichtigen.
+- **Straßennamen** werden automatisch vereinheitlicht: Aus *Engersgaustr.* und
+  *Engersgaustrasse* wird *Engersgaustraße*. Es gilt die Schreibweise des
+  Kartendienstes. Tippfehler bleiben stehen und erscheinen unter *Adresse prüfen*.
 - **Adresse prüfen:** So markierte Adressen hat der Kartendienst nur ungefähr
   gefunden, oder sie liegen weit weg von den übrigen. Oft ist es ein Tippfehler.
   *Auf der Karte zeigen* führt direkt zur Nadel.

@@ -162,7 +162,7 @@ function updateTable(staende, config) {
     tr.id = 'stand-' + stand.id
     tr.dataset.standId = stand.id
     // Suchtext vorberechnen — der Filter läuft bei jedem Tastendruck.
-    tr.dataset.search = `${stand.strasse} ${stand.hausnummer} ${stand.angebot}`.toLowerCase()
+    tr.dataset.search = HR_ADDRESS.searchText(`${stand.strasse} ${stand.hausnummer} ${stand.angebot}`)
 
     // Nummern gibt es NUR im Ausdruck. Am Bildschirm tragen die Nadeln das
     // Symbol des Standtyps (man sieht auf einen Blick, wo es Kaffee gibt) und
@@ -314,7 +314,7 @@ function setupTableFilter() {
   const input = document.getElementById('tableFilter')
   if (!input) return
   input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase()
+    const q = HR_ADDRESS.searchText(input.value.trim())
     for (const tr of document.querySelectorAll('#tableContent tr')) {
       tr.hidden = q && !tr.dataset.search.includes(q)
     }

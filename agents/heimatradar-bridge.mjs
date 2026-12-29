@@ -31,6 +31,7 @@ import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
 import { MARKET_KEY_PREFIX, slugProblem, validateMarket, siteConfig, parseDate, expiryOf, isEmail }
   from './markets.mjs'
+import '../pocketbase/pb_public/inc/heimatradar/address.js'   // legt HR_ADDRESS an, dieselben Regeln wie im Formular
 import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages, linkDomains } from '../tools/build-pages.mjs'
 
 if (typeof globalThis.EventSource !== 'function') globalThis.EventSource = EventSource
@@ -116,7 +117,7 @@ async function sendMail(to, subject, html) {
 async function geocode(strasse, hausnummer, place) {
   if (!cfg.gmapsKey) { log('[geo] kein GOOGLE_MAPS_API_KEY — übersprungen'); return null }
   const addr = `${strasse} ${hausnummer}, ${place.zip} ${place.city}, ${place.country}`
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addr)}&key=${cfg.gmapsKey}`
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addr)}&language=de&key=${cfg.gmapsKey}`
   try {
     const data = await (await fetch(url)).json()
     if (data.status === 'OK' && data.results[0]) {
@@ -131,6 +132,8 @@ async function geocode(strasse, hausnummer, place) {
         lat: loc.lat, lon: loc.lng,
         partial: r.partial_match === true,
         formatted: String(r.formatted_address || ''),
+        // Amtliche Schreibweise; `long_name`, weil `formatted_address` abkürzt.
+        street: String((r.address_components || []).find(c => (c.types || []).includes('route'))?.long_name || ''),
       }
     }
     log(`[geo] ${data.status}: ${data.error_message || ''}`)
@@ -615,7 +618,13 @@ async function setCoords(market, objectId, strasse, hausnummer) {
     ? 'Google hat die Adresse nur ungefähr getroffen'
     : (unklar ? `${weit.toFixed(1)} km von der Mitte der übrigen Stände entfernt` : '')
 
-  await merkeAdressPruefung(objectId, { unklar, grund, formatted: c.formatted })
+  // Die Schreibweise des Kartendienstes gilt, solange es dieselbe Straße ist.
+  // Ein anderer Name kann ein Tippfehler sein oder eine andere Straße: den
+  // ersetzt niemand still, er steht unter „Adresse prüfen“.
+  // Durch dieselben Regeln, sonst berichtigten sich beide endlos gegenseitig.
+  const official = HR_ADDRESS.normalizeAddress(c.street, hausnummer).street
+  const spelling = !c.partial && official && HR_ADDRESS.streetKey(official) === HR_ADDRESS.streetKey(strasse) ? official : strasse
+  await merkeAdressPruefung(objectId, { unklar, grund, formatted: c.formatted, strasse, spelling })
   if (unklar) log(`[geo] ${objectId} ADRESSE UNKLAR: ${grund} — „${c.formatted}"`)
   return true
 }
@@ -628,7 +637,7 @@ async function setCoords(market, objectId, strasse, hausnummer) {
  * Schleife. (Dieselbe Falle hat `ensureAppearance` schon einmal 342.000
  * Updates in einer halben Stunde gekostet.)
  */
-async function merkeAdressPruefung(objectId, { unklar, grund, formatted }) {
+async function merkeAdressPruefung(objectId, { unklar, grund, formatted, strasse, spelling }) {
   const rec = ajna.getObjects().find(o => o.id === objectId)
     || await ajna.pb.collection('objects').getOne(rawId(objectId)).catch(() => null)
   if (!rec) return
@@ -638,11 +647,29 @@ async function merkeAdressPruefung(objectId, { unklar, grund, formatted }) {
     adresse_hinweis: unklar ? String(grund || '') : '',
     geo_adresse: String(formatted || ''),
   }
-  if (st.adresse_unklar === neu.adresse_unklar
+  // Nur wenn inzwischen niemand eine andere Straße eingetragen hat.
+  const rename = spelling !== strasse && st.strasse === strasse
+  if (rename) neu.strasse = spelling
+  if (!rename && st.adresse_unklar === neu.adresse_unklar
     && (st.adresse_hinweis || '') === neu.adresse_hinweis
     && (st.geo_adresse || '') === neu.geo_adresse) return
   const id = objectId.includes(':') ? objectId : `${ajna.defaultClient.id}:${objectId}`
+  // Vor dem Schreiben merken, sonst gilt das eigene Update als neue Adresse.
+  if (rename) {
+    addrCache.set(rec.id, addrKey({ state: { ...st, ...neu } }))
+    log(`[adresse] ${rec.id}: „${strasse}“ → „${spelling}“`)
+  }
   await ajna.updateObject(id, { state: { ...st, ...neu } })
+}
+
+/** Straße und Hausnummer nach den festen Regeln berichtigen. Gibt den gültigen Stand zurück. */
+async function tidyAddress(rec) {
+  const st = stateOf(rec)
+  if (typeof st.strasse !== 'string' || !st.strasse) return rec
+  const { street, number } = HR_ADDRESS.normalizeAddress(st.strasse, st.hausnummer)
+  if (street === st.strasse && number === String(st.hausnummer ?? '')) return rec
+  log(`[adresse] ${rec.id}: „${st.strasse}“ → „${street}“`)
+  return ajna.updateObject(rec.id, { state: { ...st, strasse: street, hausnummer: number } })
 }
 
 /** Adresse → Koordinaten im Auge behalten, um Änderungen zu erkennen. */
@@ -1102,6 +1129,7 @@ async function onNewEntry(rec) {
   log(`[event] neuer Eintrag ${rec.id}`)
   const market = await marketOf(rec)
   if (!market) return
+  rec = await tidyAddress(rec)
   const st = stateOf(rec)
   // Cache VOR dem Geocoding setzen: das von moveObject ausgelöste Update-Event
   // soll nicht erneut als "Adresse geändert" gewertet werden (Doppel-Geocoding).
@@ -1122,13 +1150,17 @@ async function onNewEntry(rec) {
     log(`[admin] DRY-RUN — Annehmen: ${accept}`)
     log(`[admin] DRY-RUN — Ablehnen: ${reject}`)
   }
-  await notify(market, 'Neuer Hofflohmarkt-Eintrag' + label(market), adminMailHtml(market, st, contact, accept, reject))
+  await notify(market, 'Neuer Hofflohmarkt-Eintrag' + label(market), adminMailHtml(market, stateOf(fresh(rec)), contact, accept, reject))
 }
 
 /** Aktuelle Fassung aus dem Zwischenspeicher — `rec` ist nach dem Geocoding überholt. */
 const fresh = (rec) => ajna.getObjects().find(o => o.id === rec.id) || rec
 
 async function onUpdate(rec) {
+  // Dieses Ereignis kann älter sein als eine eigene Änderung; damit weiter zu
+  // rechnen, schriebe den alten Straßennamen zurück.
+  const latest = fresh(rec)
+  if (String(latest.updated) > String(rec.updated)) rec = latest
   const market = await marketOf(rec)
   if (!market) return
   // Symbol/Angebot können sich beim Bearbeiten ändern → Darstellung nachziehen.
@@ -1138,6 +1170,7 @@ async function onUpdate(rec) {
   // Abweichung, löst hier also keine Schleife aus.
   await ensureExpiry(rec, market)
   // Adresse geändert → neu geocoden
+  rec = await tidyAddress(rec)
   const key = addrKey(rec)
   if (key && addrCache.get(rec.id) !== key) {
     const st = stateOf(rec)
@@ -1397,6 +1430,8 @@ async function bringUpToDate(rec) {
   addrCache.set(rec.id, addrKey(rec))
   const market = await marketOf(rec)
   if (!market) return
+  rec = await tidyAddress(rec)
+  addrCache.set(rec.id, addrKey(rec))
   const st = stateOf(rec)
   if (!hasCoords(rec) && st.strasse && st.hausnummer) await setCoords(market, rec.id, st.strasse, st.hausnummer)
   await ensureAppearance(fresh(rec))
