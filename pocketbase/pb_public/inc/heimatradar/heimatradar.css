@@ -6,6 +6,8 @@
    Bedienelemente mindestens 3:1, Text mindestens 4,5:1 (WCAG AA). */
 :root[data-theme="light"] {
   --hr-green: #357a0d;
+  --hr-menu-background: #fff;
+  --hr-menu-current: #eef6e8;
   --hr-amber: #8a6100;
   --hr-red: #b3261e;
   --hr-red-strong: #7f1d1d;
@@ -20,6 +22,8 @@
 }
 :root[data-theme="dark"] {
   --hr-green: #7fd143;
+  --hr-menu-background: #1c212c;
+  --hr-menu-current: #28331f;
   --hr-amber: #f2bd4d;
   --hr-red: #ff8f86;
   --hr-red-strong: #ffb4ab;
@@ -45,9 +49,9 @@ body {
 }
 
 /* ── Kopfbereich ───────────────────────────────────────────────────────── */
-/* Schlichte Leiste statt Burger-Menü: umbricht auf schmalen Geräten in eine
-   zweite Zeile, statt Platz für ein eingeklapptes Menü freizuhalten. */
+/* Breite Geräte: eine Leiste. Schmale: Burger, siehe unten. */
 .hr-nav {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -71,6 +75,7 @@ body {
   gap: 0.35rem 1rem;
 }
 .hr-navlinks a { text-decoration: none; }
+.hr-navsettings { display: flex; align-items: center; gap: 0.5rem; }
 .hr-nav button.hr-theme {
   width: auto; margin: 0; padding: 0.25rem 0.6rem;
   background: none; border: 1px solid var(--pico-form-element-border-color); color: inherit;
@@ -116,13 +121,42 @@ body {
   .hr-nav:has(.hr-burger-input:checked) .hr-navlinks {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0.5rem 0 0.25rem;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    /* Liegt als Karte über der Seite, damit der Inhalt nicht verrutscht.
+       Leaflets Bedienelemente reichen bis 1000. */
+    position: absolute;
+    top: 100%; left: 0; right: 0;
+    z-index: 1100;
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
+    background: var(--hr-menu-background);
+    border: 1px solid var(--pico-muted-border-color);
+    border-radius: 0.75rem;
+    box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 35%);
   }
   .hr-nav:has(.hr-burger-input:checked) .hr-burger .hr-burger-open { display: none; }
   .hr-nav:has(.hr-burger-input:checked) .hr-burger .hr-burger-close { display: block; }
+  .hr-nav .hr-burger { padding: 0.6rem; margin-right: -0.6rem; }
+  /* Ganze Zeile antippbar, mindestens 48 px hoch. */
+  .hr-nav .hr-navlinks a {
+    flex: none;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--pico-muted-border-color);
+    color: inherit;
+  }
+  .hr-nav .hr-navlinks a[aria-current="page"] {
+    padding-left: calc(1rem - 4px);
+    border-left: 4px solid var(--hr-green);
+    background: var(--hr-menu-current);
+    text-decoration: none;
+  }
+  .hr-nav .hr-navsettings { flex: none; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 1rem; }
+  .hr-nav .hr-navsettings > * {
+    flex: 1 1 auto; height: 3rem;
+    font-size: 1rem; border-radius: 0.4rem;
+  }
 }
 .hr-navlinks select {
   width: auto;
@@ -433,13 +467,6 @@ button.hr-zahl[aria-pressed="true"] { border-color: var(--hr-green); box-shadow:
 @media (min-width: 701px) and (max-width: 1100px) {
   .hr-orga-table { font-size: 0.92rem; }
   .hr-orga-table th, .hr-orga-table td { padding-left: 0.4rem; padding-right: 0.4rem; }
-}
-
-@media (max-width: 849px) {
-  /* Menüpunkte mit dem Finger treffen. */
-  .hr-nav .hr-navlinks { align-items: stretch; }
-  .hr-nav:has(.hr-burger-input:checked) .hr-navlinks { gap: 0.1rem; }
-  .hr-navlinks a { padding: 0.55rem 0; }
 }
 
 @media (max-width: 700px) {

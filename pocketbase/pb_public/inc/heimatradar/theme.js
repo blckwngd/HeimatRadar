@@ -1,7 +1,7 @@
 // theme.js — helle oder dunkle Ansicht.
 //
 // Ohne eigene Wahl gilt die Einstellung des Geräts. Läuft als Erstes im <head>,
-// damit die Seite nicht erst hell aufblitzt.
+// damit die Seite nicht erst hell aufblitzt. Schließt außerdem das Menü.
 ;(function () {
   const root = document.documentElement
   if (root.hasAttribute('data-theme-fixed')) return      // Druckansicht: immer hell
@@ -30,6 +30,16 @@
       if (stored() === null) root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
       else apply()
       showButton()
+    })
+
+    // Aufgeklapptes Menü: Tippen daneben oder Escape schließt es.
+    const menu = document.getElementById('navToggle')
+    if (!menu) return
+    document.addEventListener('click', (e) => {
+      if (menu.checked && !e.target.closest('.hr-navlinks, .hr-burger, .hr-burger-input')) menu.checked = false
+    }, true)
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.checked) { menu.checked = false; menu.focus() }
     })
   })
 })()
