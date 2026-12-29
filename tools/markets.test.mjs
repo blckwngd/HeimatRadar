@@ -1,4 +1,4 @@
-// Tests für agents/markets.mjs und die Seiten weiterer Flohmärkte.
+// Tests für agents/markets.mjs und die Seiten der Flohmärkte.
 //
 // Aufruf: node --test tools/markets.test.mjs
 
@@ -55,7 +55,7 @@ test('Verfallsdatum: Ende des n-ten Tages, abschaltbar', () => {
   assert.equal(parseDate('31.02.2027'), null)
 })
 
-test('Uhrzeit in der Schreibweise der Hauptkonfiguration', () => {
+test('Uhrzeit kurz geschrieben', () => {
   assert.equal(timeText('09:00', '16:00'), '9-16 Uhr')
   assert.equal(timeText('09:30', '16:00'), '9:30-16 Uhr')
 })
@@ -70,14 +70,15 @@ test('Seiten eines Flohmarkts: eigener Termin, eigener Verantwortlicher, kein As
   try {
     const market = { ...validateMarket(GOOD, NOW).value, slug: 'engers', group: 'g1' }
     const cfg = siteConfig({ languages: { de: 'Deutsch', pl: 'Polski' }, kontakt_verantwortlich: 'Anderer Verein' }, market)
-    assert.ok(writeMarketPages('engers', cfg, out) > 5)
-    assert.equal(writeMarketPages('engers', cfg, out), 0, 'zweiter Lauf schreibt nichts')
+    assert.ok(writeMarketPages('engers', cfg, null, out) > 5)
+    assert.equal(writeMarketPages('engers', cfg, null, out), 0, 'zweiter Lauf schreibt nichts')
     const reg = readFileSync(join(out, 'engers', 'registrierung.html'), 'utf8')
     assert.match(reg, /am 12\.06\.2027/)
     assert.match(reg, /Verantwortlich ist Verein e\.V\., Weg 1, 56566 Neuwied\./)
     assert.doesNotMatch(reg, /Anderer Verein|(src|href)="inc\//)
-    assert.equal(existsSync(join(out, 'engers', 'flohmaerkte.html')), false)
-    assert.throws(() => writeMarketPages('../weg', cfg, out))
+    for (const p of ['flohmaerkte.html', 'start.html']) assert.equal(existsSync(join(out, 'engers', p)), false, p)
+    assert.equal(cfg.initial_zoom, 6, 'ohne gefundenen Ort ganz Deutschland')
+    assert.throws(() => writeMarketPages('../weg', cfg, null, out))
 
     assert.equal(removeMarketPages('engers', out), true)
     mkdirSync(join(out, 'inc')); writeFileSync(join(out, 'inc', 'x.js'), '')

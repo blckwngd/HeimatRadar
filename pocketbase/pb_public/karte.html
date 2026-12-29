@@ -1,4 +1,4 @@
-<!-- ERZEUGT von tools/build-pages.mjs aus frontend/karte.html — NICHT hier ändern.
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/start.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
 <html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
@@ -6,22 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="favicon.ico">
-  <!-- PicoCSS in der BEDINGTEN Variante: styled nur innerhalb von .pico.
-       Auf Kartenseiten wichtig, sonst greifen Picos globale Regeln in
-       Leaflet-Bedienelemente und Popups ein. -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
-
-  <!-- Leaflet | https://leafletjs.com/ -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-  <!-- MapLibre GL als Vektor-Basemap in Leaflet. Beschriftungen werden live
-       gerendert → auf jeder Zoomstufe scharf und viele Straßennamen auch in
-       der Ortsübersicht. Genau das braucht die Druckansicht. -->
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
-
+  <!-- PicoCSS | https://picocss.com/ -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <!-- HeimatRadar. Relative Pfade, damit das Bündel auch in einem Unterordner
        eines fremden Webspace läuft und nicht nur an der Wurzel. -->
   <link rel="stylesheet" href="inc/heimatradar/heimatradar.css">
@@ -30,23 +16,11 @@
   <script src="inc/heimatradar/heimatradar.js"></script>
   <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
-
-  <!-- Nur die interaktive Karte braucht diese Ergänzungen; die Druckansicht
-       lädt sie bewusst nicht (Vollbild, Clustering und Gestensteuerung sind
-       auf Papier sinnlos und kosten nur Ladezeit). -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.css">
-  <script src="https://unpkg.com/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.js"></script>
-  <script src="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/Leaflet.fullscreen.min.js"></script>
-  <link rel="stylesheet" href="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css">
-
-  <title data-i18n>Willkommen beim Hof- und Gartenflohmarkt</title>
+  <title data-i18n>Flohmärkte</title>
 </head>
 <body>
 
-<main class="container pico">
+<main class="container">
   <!-- Burger-Menü auf schmalen Geräten, ohne JavaScript (Checkbox + :has()).
      ACHTUNG, das war der Fehler der ersten Fassung: eingeklappt muss das Menü
      `display:none` sein. Mit `visibility:hidden` bleibt es zwar unsichtbar,
@@ -89,37 +63,10 @@
   </div>
 </nav>
 
-  <header id="title">
-    <h1 data-i18n>Willkommen beim Hof- und Gartenflohmarkt</h1>
-    <p data-i18n="am {datum}, {zeit}, in {gebiet}">am 05.06.2027, 9-16 Uhr, in ganz Heimbach-Weis</p>
-  </header>
-
-  <p id="summary" class="hr-summary" data-i18n>Stände werden geladen …</p>
-  <a class="hr-jump" href="#table" data-i18n>↓ Zur Liste aller Stände</a>
-</main>
-
-<div id="map" role="region" aria-label="Karte der Stände" data-i18n-attr="aria-label"></div>
-
-<main class="container pico">
-  <section class="hr-toolbar">
-    <a href="druck.html" class="secondary" data-i18n>Druckansicht / Aushang</a>
-    <a href="#" class="secondary" onclick="event.preventDefault();toggleFullscreen()" data-i18n>Vollbild</a>
-    <input type="search" id="tableFilter" placeholder="Straße oder Angebot suchen …"
-           data-i18n-attr="placeholder aria-label" aria-label="Liste filtern">
-  </section>
-
-  <div id="table">
-    <table class="striped hr-table">
-      <thead>
-        <tr>
-          <th data-i18n>Straße</th>
-          <th class="hr-col-anzahl"><span data-i18n>Anzahl Stände</span></th>
-          <th data-i18n>Angebot</th>
-        </tr>
-      </thead>
-      <tbody id="tableContent"></tbody>
-    </table>
-    <p id="tableEmpty" class="hr-empty" hidden data-i18n>Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!</p>
+  <div id="auswahl" hidden>
+    <h2 data-i18n>Flohmärkte</h2>
+    <p id="leer" hidden data-i18n>Es gibt noch keinen Flohmarkt.</p>
+    <div id="liste"></div>
   </div>
 
   <footer class="hr-footer">
@@ -127,56 +74,50 @@
 </footer>
 </main>
 
-<!-- Rückweg zur Karte beim Lesen der Liste. Erscheint erst, wenn die Karte
-     aus dem Bild gescrollt ist (siehe setupBackToMap) — sonst schwebt er
-     sinnlos über der Karte selbst. -->
-<button type="button" id="backToMap" class="hr-backtomap" hidden
-        data-i18n>↑ Karte</button>
-
 <script>
-  HR.ready.then(async ({ config, client }) => {
-    // Die Mitgliedschaft VOR dem Aufbau klären: die Marker entscheiden beim
-    // Anlegen, ob sie ziehbar sind, und sie nachträglich umzubauen wäre
-    // verwickelter als diese eine Abfrage. Ohne Anmeldung antwortet
-    // `istOrganisator()` sofort und ohne Anfrage, anonyme Besucher warten also
-    // auf nichts.
-    let kannVerschieben = false
-    try { kannVerschieben = await client.istOrganisator() } catch (_) {}
+  // Startseite der Installation. Bei genau einem Flohmarkt geht es gleich
+  // weiter, sonst wird ausgewählt. Dieselbe Seite liegt auch unter karte.html,
+  // registrierung.html usw. und führt dann auf die gleichnamige Seite des
+  // Flohmarkts, damit alte Adressen gültig bleiben.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => HR_I18N.t(s, w)
+    const datei = location.pathname.split('/').pop()
+    const seite = /^(karte|registrierung|registriert|druck|konto|orga|freigabe)\.html$/.test(datei) ? datei : 'karte.html'
 
-    initHeimatRadar(client, {
-      mode: 'screen',
-      initialCoords: config.initial_coords,
-      initialZoom: config.initial_zoom,
-      eventPlz: config.event_plz,
-      eventCity: config.event_ort,
-      eventCountry: config.event_land,
-      clustering: config.enable_clustering,
-      clusterRadius: config.cluster_radius,
-      clusterMaxZoom: config.cluster_max_zoom,
-      enableEntryEdit: config.enable_entry_edit,
-      // Marker verschieben darf nur die Organisation — zum Nachbessern einer
-      // Adresse, die der Geocoder falsch getroffen hat. Die Rückfrage vor dem
-      // Speichern steckt in heimatradar.js (versehentliches Ziehen auf einem
-      // Touchscreen).
-      //
-      canMove: kannVerschieben,
-      onMove: async (stand, lat, lon) => {
-        // FRISCH HOLEN, nicht die Kopie von der Karte benutzen. `updateObject`
-        // ersetzt das ganze `state`-Feld; der Agent schreibt dort zwischendurch
-        // die Geocoder-Rückmeldung und Hinweise hinein, und eine Kopie vom
-        // Seitenaufbau würde die beim Verschieben verlieren.
-        const roh = String(stand.id).replace(/^[^:]+:/, '')
-        const aktuell = await client.pb.collection('objects').getOne(roh, { requestKey: null })
-        const st = { ...(aktuell.state || {}) }
-        // Von Hand gesetzt heisst: ein Mensch hat entschieden. Der Hinweis
-        // „Adresse prüfen" ist damit erledigt und verschwindet aus der
-        // Orga-Liste — sonst stünde er dort für immer.
-        delete st.adresse_unklar
-        delete st.adresse_hinweis
-        st.position_manuell = true
-        await client.ajna.updateObject(stand.id, { lat, lon, state: st })
-      },
-    })
+    let einstellungen = {}
+    try { einstellungen = await client.ajna.publicSettings() }
+    catch (e) { console.error('Flohmärkte nicht lesbar:', e) }
+    const tag = (m) => String(m.date).split('.').reverse().join('-')
+    const alle = Object.entries(einstellungen)
+      .filter(([key]) => key.startsWith('heimatradar.market.'))
+      .map(([, v]) => { try { return typeof v === 'string' ? JSON.parse(v) : v } catch (_) { return null } })
+      .filter(m => m && m.slug && m.date)
+      .sort((a, b) => tag(a).localeCompare(tag(b)))
+    // Vergangene nur zeigen, wenn nichts anderes ansteht.
+    const heute = new Date().toLocaleDateString('sv-SE')
+    const kommende = alle.filter(m => tag(m) >= heute)
+    const maerkte = kommende.length ? kommende : alle
+
+    if (maerkte.length === 1) return location.replace(maerkte[0].slug + '/' + seite + location.search)
+
+    for (const m of maerkte) {
+      const art = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p')
+      h.textContent = m.name
+      p.textContent = `${m.date} · ${m.zip} ${m.city}`
+      const knopf = (text, ziel, art) => {
+        const a = document.createElement('a')
+        a.href = `${m.slug}/${ziel}${location.search}`; a.setAttribute('role', 'button'); a.className = art
+        a.dataset.i18n = text; a.textContent = t(text)
+        return a
+      }
+      const zeile = document.createElement('p')
+      if (seite === 'karte.html' || seite === 'registrierung.html') zeile.append(knopf('Karte', 'karte.html', ''), ' ', knopf('Stand anmelden', 'registrierung.html', 'secondary'))
+      else zeile.append(knopf('Weiter', seite, ''))
+      art.append(h, p, zeile)
+      document.getElementById('liste').append(art)
+    }
+    document.getElementById('leer').hidden = maerkte.length > 0
+    document.getElementById('auswahl').hidden = false
   })
 </script>
 

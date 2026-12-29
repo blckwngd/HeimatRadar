@@ -1,4 +1,4 @@
-<!-- ERZEUGT von tools/build-pages.mjs aus frontend/orga.html — NICHT hier ändern.
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/start.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
 <html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
@@ -16,7 +16,7 @@
   <script src="inc/heimatradar/heimatradar.js"></script>
   <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
-  <title data-i18n>Anmeldungen</title>
+  <title data-i18n>Flohmärkte</title>
 </head>
 <body>
 
@@ -63,83 +63,11 @@
   </div>
 </nav>
 
-  <article>
-    <h2 data-i18n>Anmeldungen</h2>
-
-    <p id="orgaKeinZugang" hidden>
-      <span data-i18n>Diese Seite ist für die Organisation. Dein Konto gehört nicht zur Orga-Gruppe.</span>
-      <a href="karte.html" data-i18n>zur Karte</a>
-    </p>
-
-    <div id="orgaInhalt" hidden>
-      <!-- Zählwerk: die Frage, die heute das Mailpostfach beantworten muss. -->
-      <div class="hr-zahlen">
-        <a href="#liste" class="hr-zahl hr-zahl-offen"><strong id="zahlOffen">0</strong>
-          <span data-i18n>offen</span></a>
-        <a href="#liste" class="hr-zahl hr-zahl-pruefen"><strong id="zahlPruefen">0</strong>
-          <span data-i18n>Adresse prüfen</span></a>
-        <span class="hr-zahl"><strong id="zahlFrei">0</strong>
-          <span data-i18n>freigegeben</span></span>
-      </div>
-
-      <p id="orgaFehler" class="hr-error" role="alert" hidden></p>
-      <p id="orgaMeldung" class="hr-note" hidden></p>
-
-      <div class="hr-orga-aktionen">
-        <button type="button" id="btnSammelFreigabe" class="secondary" disabled>
-          <span data-i18n>Ausgewählte freigeben</span> (<span id="zahlAuswahl">0</span>)</button>
-        <button type="button" id="btnAdressen" class="secondary outline" data-i18n>Adressen für Rundmail</button>
-        <a href="einstellungen.html" role="button" class="secondary outline" data-i18n>Einstellungen</a>
-      </div>
-
-      <div id="orgaTabelle" class="hr-table-wrap">
-        <table class="hr-table hr-orga-table">
-          <thead><tr>
-            <th class="hr-col-wahl"><input type="checkbox" id="wahlAlle" aria-label="Alle auswählen" data-i18n-attr="aria-label"></th>
-            <th data-i18n>Straße</th>
-            <th data-i18n>Eingetragen von</th>
-            <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>
-            <th data-i18n>Angebot</th>
-            <th data-i18n>Status</th>
-            <th></th>
-          </tr></thead>
-          <tbody id="orgaListe"></tbody>
-        </table>
-      </div>
-      <p id="orgaLeer" hidden data-i18n>Es liegen noch keine Anmeldungen vor.</p>
-
-      <p class="hr-hint" data-i18n>Kontaktdaten sieht nur, wer in der Orga-Gruppe ist — sie gehören den Teilnehmern, nicht der Website. Bitte nur für Rückfragen zur Veranstaltung nutzen.</p>
-    </div>
-  </article>
-
-  <article id="orgaBereinigen" hidden>
-    <h3 data-i18n>Nach der Veranstaltung bereinigen</h3>
-    <p data-i18n>Löscht die Stände und die personenbezogenen Daten der Teilnehmer — so, wie es der Datenschutzhinweis bei der Anmeldung zusagt: wer eine Erinnerung für das nächste Jahr wünscht, behält Name und E-Mail, alles Übrige wird entfernt.</p>
-    <p class="hr-hint" data-i18n>Erst wird nur gezählt. Gelöscht wird nichts, bevor du die Zahlen gesehen und bestätigt hast.</p>
-    <button type="button" id="btnBereinigenProbe" class="secondary outline" data-i18n>Prüfen, was gelöscht würde</button>
-    <div id="bereinigenVorschau" hidden>
-      <table class="hr-table">
-        <tbody>
-          <tr><td data-i18n>Stände werden gelöscht</td><td id="bzStaende">–</td></tr>
-          <tr><td data-i18n>Konten werden ganz gelöscht</td><td id="bzWeg">–</td></tr>
-          <tr><td data-i18n>Konten werden geleert (bleiben bestehen)</td><td id="bzGeleert">–</td></tr>
-          <tr><td data-i18n>Konten behalten Name und E-Mail (Erinnerung gewünscht)</td><td id="bzBehalten">–</td></tr>
-        </tbody>
-      </table>
-      <button type="button" id="btnBereinigenJetzt" class="contrast" data-i18n>Jetzt endgültig bereinigen</button>
-    </div>
-    <p id="bereinigenInfo" class="hr-note" hidden></p>
-  </article>
-
-  <article id="orgaSchalter" hidden>
-    <h3 data-i18n>Anmeldung geöffnet?</h3>
-    <p data-i18n>Damit lässt sich die Anmeldung schließen und für Nachzügler wieder öffnen.</p>
-    <label>
-      <input type="checkbox" id="schalterAnmeldung" role="switch">
-      <span id="schalterText" data-i18n>Anmeldungen werden angenommen</span>
-    </label>
-    <p id="schalterInfo" class="hr-note" hidden></p>
-  </article>
+  <div id="auswahl" hidden>
+    <h2 data-i18n>Flohmärkte</h2>
+    <p id="leer" hidden data-i18n>Es gibt noch keinen Flohmarkt.</p>
+    <div id="liste"></div>
+  </div>
 
   <footer class="hr-footer">
   <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
@@ -147,429 +75,49 @@
 </main>
 
 <script>
-  // Orga-Sicht: die vier Fragen, die heute das Mailpostfach beantworten muss —
-  // wie viele sind offen, welche Adresse ist unklar, Freigeben, Ablehnen.
-  //
-  // ALLES ÜBER STANDARD-AJNA. Es gibt keinen Sonderweg: Die Seite liest
-  // `objects` wie jede andere, und dass hier auch die NICHT freigegebenen
-  // Stände auftauchen, liegt allein an der ACE, die der Agent der Orga-Gruppe
-  // beim Anlegen einträgt (`view` + `edit`). Ajnas `listRule` entscheidet.
-  //
-  // UND DIE SEITE LÖST KEINE WIRKUNG AUS. Freigeben und Ablehnen sind Aufträge
-  // an den Agenten; er prüft, ob sie aus der Organisation dieses Ortes kommen.
-  // Ein Merkmal am Stand genügt nicht: Das könnte auch die teilnehmende Person
-  // setzen.
-  HR.ready.then(async ({ client, config }) => {
-    const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
-    const $ = (id) => document.getElementById(id)
-    if (!client.isLoggedIn()) { window.location.href = 'login.html?weiter=orga'; return }
+  // Startseite der Installation. Bei genau einem Flohmarkt geht es gleich
+  // weiter, sonst wird ausgewählt. Dieselbe Seite liegt auch unter karte.html,
+  // registrierung.html usw. und führt dann auf die gleichnamige Seite des
+  // Flohmarkts, damit alte Adressen gültig bleiben.
+  HR.ready.then(async ({ client }) => {
+    const t = (s, w) => HR_I18N.t(s, w)
+    const datei = location.pathname.split('/').pop()
+    const seite = /^(karte|registrierung|registriert|druck|konto|orga|freigabe)\.html$/.test(datei) ? datei : 'karte.html'
 
-    if (!await client.istOrganisator()) { $('orgaKeinZugang').hidden = false; return }
-    $('orgaInhalt').hidden = false
+    let einstellungen = {}
+    try { einstellungen = await client.ajna.publicSettings() }
+    catch (e) { console.error('Flohmärkte nicht lesbar:', e) }
+    const tag = (m) => String(m.date).split('.').reverse().join('-')
+    const alle = Object.entries(einstellungen)
+      .filter(([key]) => key.startsWith('heimatradar.market.'))
+      .map(([, v]) => { try { return typeof v === 'string' ? JSON.parse(v) : v } catch (_) { return null } })
+      .filter(m => m && m.slug && m.date)
+      .sort((a, b) => tag(a).localeCompare(tag(b)))
+    // Vergangene nur zeigen, wenn nichts anderes ansteht.
+    const heute = new Date().toLocaleDateString('sv-SE')
+    const kommende = alle.filter(m => tag(m) >= heute)
+    const maerkte = kommende.length ? kommende : alle
 
-    const zeigeFehler = (text) => { const e = $('orgaFehler'); e.textContent = t(text); e.hidden = false }
-    const melde = (text) => {
-      const m = $('orgaMeldung'); m.textContent = t(text); m.hidden = false
-      setTimeout(() => { m.hidden = true }, 8000)
-    }
+    if (maerkte.length === 1) return location.replace(maerkte[0].slug + '/' + seite + location.search)
 
-    const rawOf = (o) => String(o.id).replace(/^[^:]+:/, '')
-    const stOf = (o) => (o.state && typeof o.state === 'object') ? o.state : {}
-    const istOffen = (st) => !st.verifiziert
-
-    let staende = []
-    const auswahl = new Set()
-
-    async function freigeben(ids) {
-      const stalls = staende.filter(o => ids.includes(rawOf(o)) && istOffen(stOf(o))).map(rawOf)
-      if (!stalls.length) return
-      let r = null
-      try { r = await client.runJob('approve', { stalls }) }
-      catch (e) { console.error('Freigabe fehlgeschlagen:', e) }
-      auswahl.clear()
-      if (!r?.ok || r.count < stalls.length) zeigeFehler('Nicht alle Freigaben haben geklappt. Bitte die Liste neu laden.')
-      else melde('Freigegeben — die Stände erscheinen in Kürze auf der Karte.')
-      await laden()
-    }
-
-    async function ablehnen(o) {
-      const st = stOf(o)
-      const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
-      if (!confirm(t('„{wo}" ablehnen? Der Eintrag wird gelöscht.', { wo: wo || '?' }))) return
-      try {
-        const r = await client.runJob('reject', { stalls: [rawOf(o)] })
-        if (!r.ok) throw new Error(r.code)
-        melde('Abgelehnt — der Eintrag wurde gelöscht.')
-        await laden()
-      } catch (e) {
-        console.error('Ablehnen fehlgeschlagen:', e)
-        zeigeFehler('Ablehnen hat nicht geklappt.')
-      }
-    }
-
-    function zeichneZahlen() {
-      const offen = staende.filter(o => istOffen(stOf(o)))
-      $('zahlOffen').textContent = offen.length
-      $('zahlFrei').textContent = staende.filter(o => stOf(o).verifiziert).length
-      $('zahlPruefen').textContent = staende.filter(o => stOf(o).adresse_unklar === true).length
-      $('zahlAuswahl').textContent = auswahl.size
-      $('btnSammelFreigabe').disabled = auswahl.size === 0
-      $('wahlAlle').checked = offen.length > 0 && auswahl.size === offen.length
-    }
-
-    // ── Kontaktdaten der Eintragenden ──────────────────────────────────────
-    // Ein eigener Datensatz je Stand, lesbar nur für die Gruppe dieses
-    // Flohmarkts. EIN Abruf für alle, nach dem Zeichnen der Tabelle.
-    let kontakte = new Map()          // raw → Angaben
-    const kontaktZellen = new Map()   // raw → Zelle
-
-    function zeichneKontakt(td, k) {
-      td.textContent = ''
-      if (!k) { td.textContent = '–'; return }
-      const name = k.name || t('ohne Namen')
-      const stark = document.createElement('span')
-      stark.textContent = name
-      td.appendChild(stark)
-      if (k.email) {
+    for (const m of maerkte) {
+      const art = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p')
+      h.textContent = m.name
+      p.textContent = `${m.date} · ${m.zip} ${m.city}`
+      const knopf = (text, ziel, art) => {
         const a = document.createElement('a')
-        a.href = 'mailto:' + k.email
-        a.className = 'hr-kontakt'
-        a.textContent = k.email
-        td.appendChild(document.createElement('br'))
-        td.appendChild(a)
+        a.href = `${m.slug}/${ziel}${location.search}`; a.setAttribute('role', 'button'); a.className = art
+        a.dataset.i18n = text; a.textContent = t(text)
+        return a
       }
-      if (k.phone) {
-        const a = document.createElement('a')
-        a.href = 'tel:' + String(k.phone).replace(/[^\d+]/g, '')
-        a.className = 'hr-kontakt'
-        a.textContent = k.phone
-        td.appendChild(document.createElement('br'))
-        td.appendChild(a)
-      }
-      if (k.comment) {
-        const s = document.createElement('small')
-        s.className = 'hr-kontakt-note'
-        s.textContent = k.comment
-        td.appendChild(document.createElement('br'))
-        td.appendChild(s)
-      }
+      const zeile = document.createElement('p')
+      if (seite === 'karte.html' || seite === 'registrierung.html') zeile.append(knopf('Karte', 'karte.html', ''), ' ', knopf('Stand anmelden', 'registrierung.html', 'secondary'))
+      else zeile.append(knopf('Weiter', seite, ''))
+      art.append(h, p, zeile)
+      document.getElementById('liste').append(art)
     }
-
-    async function ladeKontakte() {
-      kontakte = await client.getContacts()
-      for (const [raw, td] of kontaktZellen) if (td.isConnected) zeichneKontakt(td, kontakte.get(raw))
-    }
-
-    function zeile(o) {
-      const st = stOf(o)
-      const raw = rawOf(o)
-      const tr = document.createElement('tr')
-      if (st.adresse_unklar === true) tr.classList.add('hr-row-pruefen')
-
-      // Auswahl — nur für Offene, alles andere wäre ein Haken ohne Wirkung.
-      const tdWahl = document.createElement('td')
-      tdWahl.className = 'hr-col-wahl'
-      if (istOffen(st)) {
-        const cb = document.createElement('input')
-        cb.type = 'checkbox'
-        cb.checked = auswahl.has(raw)
-        cb.setAttribute('aria-label', t('auswählen'))
-        cb.addEventListener('change', () => {
-          if (cb.checked) auswahl.add(raw); else auswahl.delete(raw)
-          zeichneZahlen()
-        })
-        tdWahl.appendChild(cb)
-      }
-      tr.appendChild(tdWahl)
-
-      const tdAdr = document.createElement('td')
-      tdAdr.textContent = `${st.strasse || ''} ${st.hausnummer || ''}`.trim() || '–'
-      if (st.adresse_unklar === true) {
-        const hint = document.createElement('small')
-        hint.className = 'hr-pruefen-hint'
-        // Was der Geocoder verstanden hat, ist die einzige Angabe, mit der sich
-        // ein Tippfehler beurteilen lässt.
-        hint.textContent = (st.adresse_hinweis ? st.adresse_hinweis + ' — ' : '')
-          + (st.geo_adresse || t('keine Rückmeldung vom Geocoder'))
-        tdAdr.appendChild(document.createElement('br'))
-        tdAdr.appendChild(hint)
-      }
-      tr.appendChild(tdAdr)
-
-      // Wer hat eingetragen? Kommt nach der Tabelle, siehe ladeKontakte().
-      const tdWer = document.createElement('td')
-      tdWer.className = 'hr-col-wer'
-      tdWer.dataset.label = t('Eingetragen von')
-      kontaktZellen.set(raw, tdWer)
-      if (kontakte.has(raw)) zeichneKontakt(tdWer, kontakte.get(raw)); else tdWer.textContent = '…'
-      tr.appendChild(tdWer)
-
-      const tdAnzahl = document.createElement('td')
-      tdAnzahl.className = 'hr-col-anzahl'
-      tdAnzahl.dataset.label = t('Stände')
-      tdAnzahl.textContent = st.anzahl || '–'
-      tr.appendChild(tdAnzahl)
-
-      const tdAngebot = document.createElement('td')
-      tdAngebot.className = 'hr-col-angebot'
-      tdAngebot.dataset.label = t('Angebot')
-      tdAngebot.textContent = st.angebot || '–'
-      tr.appendChild(tdAngebot)
-
-      const tdStatus = document.createElement('td')
-      tdStatus.dataset.label = t('Status')
-      if (st.verifiziert) { tdStatus.className = 'hr-status-ok'; tdStatus.textContent = t('freigegeben') }
-      else { tdStatus.className = 'hr-status-wartet'; tdStatus.textContent = t('offen') }
-      tr.appendChild(tdStatus)
-
-      const tdAkt = document.createElement('td')
-      tdAkt.className = 'hr-col-aktion'
-      if (istOffen(st)) {
-        const ok = document.createElement('button')
-        ok.type = 'button'
-        ok.className = 'hr-mini'
-        ok.textContent = t('freigeben')
-        ok.addEventListener('click', () => freigeben([raw]))
-        tdAkt.appendChild(ok)
-      }
-      const nein = document.createElement('button')
-      nein.type = 'button'
-      nein.className = 'hr-mini secondary outline'
-      nein.textContent = t('ablehnen')
-      nein.addEventListener('click', () => ablehnen(o))
-      tdAkt.appendChild(nein)
-      // Der Weg zum Formular. Bleibt ein Link — eine Verwalterin arbeitet
-      // die Liste durch und will den Stand oft in einem neuen Reiter öffnen,
-      // ohne die Liste zu verlieren. Er SIEHT aber aus wie der Knopf daneben
-      // (`role="button"` plus dieselben Klassen); vorher stand hier blauer
-      // unterstrichener Text zwischen zwei Knöpfen.
-      const bearb = document.createElement('a')
-      bearb.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
-      bearb.setAttribute('role', 'button')
-      bearb.className = 'hr-mini secondary outline'
-      bearb.textContent = t('bearbeiten')
-      tdAkt.appendChild(bearb)
-      tr.appendChild(tdAkt)
-      return tr
-    }
-
-    // EIN LADEVORGANG ZUR ZEIT. Freigeben löst eine Änderung aus, die Änderung
-    // kommt als Realtime-Ereignis zurück, und beides will neu zeichnen — zwei
-    // gleichzeitige Abrufe brachen sich früher gegenseitig ab („Die Anmeldungen
-    // ließen sich nicht laden", obwohl die Freigabe geklappt hatte). Wer
-    // während eines Laufs lädt, bekommt denselben Lauf.
-    let imLauf = null
-    function laden() {
-      if (imLauf) return imLauf
-      imLauf = ladenJetzt().finally(() => { imLauf = null })
-      return imLauf
-    }
-
-    async function ladenJetzt() {
-      try { staende = await client.getAllEntries() }
-      catch (e) { console.error('Laden fehlgeschlagen:', e); zeigeFehler('Die Anmeldungen ließen sich nicht laden.'); return }
-      // Offene zuerst, darin die unklaren Adressen nach oben — das ist die
-      // Reihenfolge, in der jemand sie abarbeitet.
-      const rang = (o) => {
-        const st = stOf(o)
-        if (istOffen(st)) return st.adresse_unklar === true ? 0 : 1
-        return 2
-      }
-      staende.sort((a, b) => rang(a) - rang(b))
-      for (const raw of [...auswahl]) {
-        if (!staende.some(o => rawOf(o) === raw && istOffen(stOf(o)))) auswahl.delete(raw)
-      }
-      const body = $('orgaListe')
-      body.textContent = ''
-      kontaktZellen.clear()
-      for (const o of staende) body.appendChild(zeile(o))
-      $('orgaLeer').hidden = staende.length > 0
-      $('orgaTabelle').hidden = staende.length === 0
-      zeichneZahlen()
-      // Nicht abwarten: die Tabelle steht, die Namen tröpfeln nach. Ein Fehler
-      // hier darf das Zeichnen nicht nachträglich zerlegen.
-      ladeKontakte().catch(() => {})
-    }
-
-    $('wahlAlle').addEventListener('change', (ev) => {
-      auswahl.clear()
-      if (ev.target.checked) for (const o of staende) if (istOffen(stOf(o))) auswahl.add(rawOf(o))
-      laden()   // zeichnet die Haken mit
-    })
-
-    $('btnSammelFreigabe').addEventListener('click', () => freigeben([...auswahl]))
-
-    // Adressen für die Rundmail: Die Seite bekommt sie NICHT — fremde
-    // Kontaktdaten gibt ein Standard-Ajna nicht heraus (`users.viewRule` ist
-    // `id = @request.auth.id`), und der Rückkanal über ein Chat-Topic ist für
-    // jedes angemeldete Konto mitlesbar. Also sammelt der Agent sie und
-    // schickt sie an die hinterlegte Organisations-Adresse; von dort gehen sie
-    // ins BCC.
-    $('btnAdressen').addEventListener('click', async (ev) => {
-      ev.target.disabled = true
-      try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'adressen', { market: client.market })
-        if (res && res.delivered === 0) zeigeFehler('Der Agent läuft gerade nicht — bitte später erneut.')
-        else melde('Die Adressliste geht per Mail an die Organisations-Adresse.')
-      } catch (e) {
-        console.error('Adressen anfordern fehlgeschlagen:', e)
-        zeigeFehler('Das hat nicht geklappt.')
-      }
-      ev.target.disabled = false
-    })
-
-    // ── Bereinigen ──────────────────────────────────────────────────────
-    // ZWEI SCHRITTE, UND DER ERSTE LÖSCHT NICHTS. Was „alle personenbezogenen
-    // Daten" bedeutet, weiß vorher niemand — also zählt der Agent erst und
-    // nennt die Zahlen. Die MARKE aus dem Probelauf muss beim Ausführen
-    // mitkommen; ohne sie tut der Agent nichts. Ein versehentlich wiederholtes
-    // Kommando kann damit nichts anrichten.
-    //
-    // Die Zahlen kommen über ein Antwort-Topic zurück. Dort stehen AUSSCHLIESSLICH
-    // Zahlen — das Topic ist für jedes angemeldete Konto mitlesbar, Namen oder
-    // Adressen dürfen also nicht hinein.
-    let bereinigenMarke = null
-
-    /**
-     * Einmalige Antwortadresse aufspannen und auf die Antwort des Agenten
-     * warten. Dasselbe Muster wie bei den Freigabe-Links (freigabe.html):
-     * Der Agent schickt an `chat:<kennung>`, diese Seite hört genau darauf.
-     * Nach 20 Sekunden ohne Antwort gibt es null.
-     */
-    function warteAufAgent(kennung) {
-      let ab = null
-      return new Promise((fertig) => {
-        const stop = setTimeout(() => { try { ab?.() } catch (_) {} ; fertig(null) }, 20000)
-        client.pb.realtime.subscribe('chat:' + kennung, (msg) => {
-          clearTimeout(stop)
-          let d = msg
-          try { d = typeof msg === 'string' ? JSON.parse(msg) : msg } catch (_) {}
-          try { ab?.() } catch (_) {}
-          fertig(d?.meta || null)
-        }).then(off => { ab = off }).catch(() => { clearTimeout(stop); fertig(null) })
-      })
-    }
-
-    const neueKennung = () =>
-      (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '')
-
-    $('btnBereinigenProbe').addEventListener('click', async (ev) => {
-      ev.target.disabled = true
-      const info = $('bereinigenInfo')
-      const kennung = neueKennung()
-      const antwort = warteAufAgent(kennung)
-      try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen', { market: client.market, antwort: kennung })
-        if (res && res.delivered === 0) {
-          info.textContent = t('Der Agent läuft gerade nicht — bitte später erneut.')
-          info.hidden = false
-          ev.target.disabled = false
-          return
-        }
-        const meta = await antwort
-        if (!meta || !meta.zahlen) {
-          info.textContent = t('Keine Antwort vom Agenten erhalten.')
-          info.hidden = false
-          ev.target.disabled = false
-          return
-        }
-        const z = meta.zahlen
-        bereinigenMarke = z.marke || null
-        $('bzStaende').textContent = z.staende ?? '–'
-        $('bzWeg').textContent = z.kontenWeg ?? '–'
-        $('bzGeleert').textContent = z.kontenGeleert ?? '–'
-        $('bzBehalten').textContent = z.kontenBehalten ?? '–'
-        $('bereinigenVorschau').hidden = false
-        info.hidden = true
-      } catch (e) {
-        console.error('Probelauf fehlgeschlagen:', e)
-        info.textContent = t('Das hat nicht geklappt.')
-        info.hidden = false
-      }
-      ev.target.disabled = false
-    })
-
-    $('btnBereinigenJetzt').addEventListener('click', async (ev) => {
-      if (!bereinigenMarke) return
-      if (!confirm(t('Endgültig bereinigen? Stände und personenbezogene Daten werden gelöscht. Das lässt sich nicht rückgängig machen.'))) return
-      ev.target.disabled = true
-      const info = $('bereinigenInfo')
-      try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'bereinigen',
-          { market: client.market, bestaetigt: true, marke: bereinigenMarke })
-        bereinigenMarke = null
-        $('bereinigenVorschau').hidden = true
-        info.textContent = (res && res.delivered === 0)
-          ? t('Der Agent läuft gerade nicht — es wurde nichts gelöscht.')
-          : t('Bereinigung läuft. Die Liste aktualisiert sich von selbst.')
-        info.hidden = false
-        setTimeout(() => laden(), 1500)
-      } catch (e) {
-        console.error('Bereinigen fehlgeschlagen:', e)
-        info.textContent = t('Das hat nicht geklappt.')
-        info.hidden = false
-      }
-      ev.target.disabled = false
-    })
-    $('orgaBereinigen').hidden = false
-
-    // ── Anmeldung öffnen und schließen ──────────────────────────────────
-    // Der Vermerk steht bei den Instanz-Einstellungen; schreiben darf dort nur
-    // der Agent, also bittet ihn die Seite darum.
-    const schalter = $('schalterAnmeldung')
-    async function leseAnmeldung() {
-      try {
-        const regel = await client.ajna.signupPolicy()
-        const offen = regel.guests === true && await client.signupOpen()
-        schalter.checked = offen
-        $('schalterText').textContent = offen
-          ? t('Anmeldungen werden angenommen')
-          : t('Anmeldung geschlossen')
-        $('orgaSchalter').hidden = false
-      } catch (_) { /* ohne Auskunft bleibt der Abschnitt aus */ }
-    }
-    schalter.addEventListener('change', async () => {
-      const an = schalter.checked
-      schalter.disabled = true
-      try {
-        const res = await client.ajna.sendAgentCommand('heimatradar', 'anmeldung', { market: client.market, an })
-        const info = $('schalterInfo')
-        if (res && res.delivered === 0) {
-          info.textContent = t('Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.')
-          schalter.checked = !an
-        } else {
-          info.textContent = an ? t('Anmeldung geöffnet.') : t('Anmeldung geschlossen.')
-        }
-        info.hidden = false
-      } catch (e) {
-        console.error('Umschalten fehlgeschlagen:', e)
-        schalter.checked = !an
-      }
-      schalter.disabled = false
-      setTimeout(leseAnmeldung, 1200)   // Wirkung vom Server bestätigen lassen
-    })
-
-    await laden()
-    await leseAnmeldung()
-
-    // Lebende Liste: eine neue Anmeldung erscheint, ohne dass jemand neu lädt —
-    // am Anmeldetag kommen sie im Minutentakt.
-    //
-    // DIREKT ABONNIERT, NICHT ÜBER onObjectsChanged. Letzteres feuert auch
-    // `refreshObjects()` selbst; ein Handler, der daraufhin neu lädt, ruft sich
-    // im Kreis. Hier hängt das Abo am rohen SDK, und der Entpreller fängt die
-    // Welle ab, die eine Sammelfreigabe auslöst — zwanzig Freigaben sind
-    // zwanzig Ereignisse, aber nur ein Neuzeichnen.
-    let anstoss = null
-    try {
-      await client.pb.collection('objects').subscribe('*', (ev) => {
-        if (ev?.record?.type !== 'hofflohmarkt-stand' || !client.inMarket(ev.record)) return
-        clearTimeout(anstoss)
-        anstoss = setTimeout(() => laden(), 400)
-      })
-    } catch (e) {
-      console.warn('Realtime nicht verfügbar — die Liste bleibt statisch:', e)
-    }
+    document.getElementById('leer').hidden = maerkte.length > 0
+    document.getElementById('auswahl').hidden = false
   })
 </script>
 

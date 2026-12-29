@@ -21,7 +21,7 @@ Ajna-Stand ab **September 2026** (Hauptzweig). Konkret:
 
 Die Instanz-Einstellungen für die Anmeldung (`signup.guests`,
 `signup.require_email`) legt die Migration an; Vorgabe ist „Anmeldung ohne
-Login erlaubt, E-Mail-Adresse Pflicht“. Siehe [Konfiguration](konfiguration.md).
+Login erlaubt, E-Mail-Adresse Pflicht“. Siehe [Einstellungen](konfiguration.md).
 
 ## 1. Website ausliefern
 
@@ -39,32 +39,28 @@ Die Website ist statisch (`pocketbase/pb_public/`). Drei Möglichkeiten:
 - **Ganz woanders** (Webspace, CDN): siehe
   [Website getrennt hosten](setup-getrennt.md).
 
-Vor dem ersten Ausliefern die Seiten erzeugen (Konfiguration → HTML):
-
-```bash
-cp pocketbase/pb_hooks/config.example.js pocketbase/pb_hooks/config.js   # Ort, Kartenmitte, Sprachen
-cd agents && npm install && npm run build
-```
-
-Liegt die Website nicht unter derselben Adresse wie PocketBase, in `config.js`
-bei `pocketbase_uri` die öffentliche Adresse der Instanz eintragen.
+Eine Konfigurationsdatei ist nicht nötig. Der Agent schreibt für jeden Flohmarkt
+einen Ordner nach `pocketbase/pb_public/`. Er muss deshalb auf demselben Rechner
+laufen und dort schreiben dürfen, und der Webserver muss die Dateien lesen können.
 
 ## 2. Agent einrichten
 
 Der Agent geocodiert Adressen, benachrichtigt die Verwaltung und schaltet
-freigegebene Stände öffentlich. Er läuft irgendwo, wo Node 18+ ist und die
-Instanz erreichbar:
+freigegebene Stände öffentlich. Er braucht Node 18 oder neuer:
 
 ```bash
 cd agents
 npm install
-npm run setup     # fragt: Instanz-URL, Superuser, Admin-Token, Ort, Google-Key, SMTP — und prüft alles
+npm run setup     # fragt: Instanz, Superuser, Website, Google-Key, Mailversand — und prüft alles
 npm start
 ```
 
-`npm run setup` schreibt `agents/.env`. Wichtig darin: `HR_PB_URL` (die
-Instanz), `PUBLIC_BASE_URL` (wo die Website liegt — Basis der Freigabe-Links),
-`ADMIN_EMAIL`. Für den Dauerbetrieb den Agenten als Dienst starten; eine
+Beim ersten Start legt der Agent die Gruppe `HeimatRadar-Betreiber` an und nimmt
+die angegebene E-Mail-Adresse auf. Sie bekommt eine Mail mit dem Zugang. Ohne
+Mailversand: in der Verwaltung unter *Collections → users* ein Passwort setzen und
+`verified` anhaken.
+
+Für den Dauerbetrieb den Agenten als Dienst starten; eine
 systemd-Vorlage ist `deploy/heimatradar-agent.service`, bei Ajna-Servern mit
 PM2 passt ein Eintrag wie für Ajnas eigene Agents
 ([deployment.md](https://github.com/blckwngd/Ajna/blob/main/docs/deployment.md)).
@@ -75,17 +71,15 @@ Rechten ist vorgesehen (Ajna: Manifest-Delegation), aber noch nicht gebaut.
 
 ## 3. Prüfen
 
-1. `https://<Website>/registrierung.html` — einen Stand anmelden.
-2. Im Agent-Protokoll erscheint der Eintrag; ohne SMTP stehen dort die
-   Annehmen/Ablehnen-Links.
+1. `https://<Website>/flohmaerkte.html` — einen Flohmarkt anlegen.
+2. Dort einen Stand anmelden. Im Agent-Protokoll erscheint der Eintrag; ohne
+   SMTP stehen dort die Annehmen/Ablehnen-Links.
 3. Annehmen → der Stand ist auf der Karte, die Bestätigungsmail geht raus.
 
 ## Was der Ajna-Server NICHT braucht
 
 - keine HeimatRadar-Hooks, keine eigenen Routen, keine Schema-Änderung über
   Ajnas eigene Migrationen hinaus
-- kein Zugriff auf `pb_hooks/config.js` — die Website liest ihre Konfiguration
-  aus der erzeugten `config.json`
 
 `pocketbase/pb_hooks/` und `pocketbase/pb_migrations/` in diesem Repo sind für
 den **Eigenbetrieb** (eigene PocketBase ohne Ajna-Klon) da und werden hier nicht

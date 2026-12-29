@@ -20,7 +20,7 @@ Aushang mit QR-Code am Bäcker.
   Gastkonto entsteht im Hintergrund; wer mag, vergibt später per Mail ein
   Passwort und verwaltet seine Stände selbst.
 - **Freigabe per Klick.** Zu jedem neuen Stand bekommt die Orga eine Mail mit
-  *Annehmen* und *Ablehnen*. Erst nach dem Annehmen ist der Stand öffentlich.
+  *Annehmen* und *Ablehnen*. Erst danach ist der Stand öffentlich.
 - **Live-Karte.** Alle freigegebenen Stände mit Angebot und Anzahl. Neue Stände
   erscheinen ohne Neuladen; Standortknopf für „was ist in meiner Nähe“.
 - **Kartenpins von selbst.** Adressen werden automatisch in Koordinaten
@@ -30,12 +30,11 @@ Aushang mit QR-Code am Bäcker.
 - **Konto für Teilnehmende.** Eigene Stände sehen, bearbeiten, zurückziehen;
   Konto samt Ständen löschen. Kein Anruf bei der Orga nötig.
 - **Datensparsam.** Öffentlich sind nur Straße, Hausnummer, Angebot und
-  Anzahl. Name, E-Mail und Telefon sieht nur die Verwaltung.
-- **Mehrere Orte, eine Installation.** Weitere Flohmärkte per Assistent im
-  Browser, jeder mit eigener Organisation und getrennten Teilnehmerdaten
-  ([Anleitung](docs/mehrere-flohmaerkte.md)).
-- **Mehrsprachig.** Deutsch, Englisch, Türkisch, Polnisch und Ukrainisch, eigene Formulierungen ohne
-  Programmieren.
+  Anzahl. Name, E-Mail und Telefon sieht nur die Organisation. Sieben Tage nach
+  dem Termin wird gelöscht.
+- **Beliebig viele Orte.** Ein Assistent im Browser legt Flohmärkte an, jeder mit
+  eigener Organisation und getrennten Teilnehmerdaten.
+- **Mehrsprachig.** Deutsch, Englisch, Türkisch, Polnisch und Ukrainisch.
 - **Ein Server, ein Befehl.** Installer für Debian/Ubuntu mit automatischem
   HTTPS, Diensten, täglicher Sicherung und Zugangsdaten.
 
@@ -53,14 +52,18 @@ Aushang mit QR-Code am Bäcker.
 
 ## So läuft ein Flohmarkt mit HeimatRadar
 
-1. **Anmelden.** Teilnehmende füllen das Formular aus. Die Adresse wird
-   geocodiert, die Orga bekommt eine Mail mit *Annehmen* / *Ablehnen*.
-2. **Freigeben.** Ein Klick — der Stand ist auf der Karte, die Person bekommt
+1. **Anlegen.** Im Browser Ort, Termin und Organisation eintragen. Die Seiten
+   sind sofort da.
+2. **Anmelden.** Teilnehmende füllen das Formular aus. Die Orga bekommt eine
+   Mail mit *Annehmen* / *Ablehnen*.
+3. **Freigeben.** Ein Klick — der Stand ist auf der Karte, die Person bekommt
    eine Bestätigung mit ihrem Bearbeiten-Link.
-3. **Ändern.** Bis zum Tag X passen Teilnehmende ihr Angebot selbst an oder
+4. **Ändern.** Bis zum Tag X passen Teilnehmende ihr Angebot selbst an oder
    ziehen zurück. Die Karte bleibt aktuell.
-4. **Losgehen.** Besucher:innen öffnen die Karte am Handy oder nehmen den
+5. **Losgehen.** Besucher:innen öffnen die Karte am Handy oder nehmen den
    Aushang mit.
+
+Schritt für Schritt: **[Flohmärkte anlegen und organisieren](docs/flohmaerkte.md)**.
 
 ## In fünf Minuten auf dem eigenen Server
 
@@ -71,10 +74,10 @@ paar Euro), eine Domain, die auf ihn zeigt, und root-Zugang. Dann:
 curl -fsSL https://raw.githubusercontent.com/blckwngd/HeimatRadar/main/install.sh | sudo bash
 ```
 
-Der Installer besorgt alles Nötige und stellt fünf Fragen — Domain, E-Mail der
-Verwaltung, Veranstaltungsort, optional Google-Maps-Schlüssel und Mailversand.
-Jede Frage erklärt, wozu sie dient. Am Ende laufen alle Dienste, HTTPS ist
-eingerichtet, und die Zugangsdaten für die Verwaltung stehen auf dem Bildschirm.
+Der Installer besorgt alles Nötige und stellt vier Fragen: Domain, deine
+E-Mail-Adresse und, beides optional, Google-Maps-Schlüssel und Mailversand. Am
+Ende stehen die Zugangsdaten auf dem Bildschirm. Damit meldest du dich unter
+`https://<deine-domain>/flohmaerkte.html` an und legst den ersten Flohmarkt an.
 
 Danach: `heimatradar status`, `heimatradar update`, `heimatradar setup`.
 Alles Weitere — Voraussetzungen, was wo liegt, Fehlersuche — in
@@ -88,7 +91,7 @@ Alles Weitere — Voraussetzungen, was wo liegt, Fehlersuche — in
 | **Webspace** und willst die Daten woanders | [Website getrennt hosten](docs/setup-getrennt.md) — statische Seiten überall, Daten auf einer Ajna-Instanz |
 | die **Vorgängerversion** (bis Juni 2026) im Einsatz | [Update von der Vorgängerversion](docs/update-vorgaengerversion.md) — Stände und alte Links bleiben erhalten |
 
-Einstellungen, Texte, Übersetzungen, Mailversand:
+Texte, Sprachen, Mailversand und weitere Einstellungen:
 [docs/konfiguration.md](docs/konfiguration.md).
 
 ## Unter der Haube

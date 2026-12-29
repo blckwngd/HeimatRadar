@@ -7,13 +7,14 @@
 // verständlichen Schritten alles ab, was eine Installation braucht, und
 // richtet dann ein:
 //
-//   • pb_hooks/config.js (Veranstaltung, Kartenmitte) und agents/.env
+//   • agents/.env
 //   • PocketBase als Dienst (nur Loopback), Superuser mit zufälligem Passwort,
 //     Instanz-Einstellungen (Adresse, Mailversand, Sicherungen, Proxy)
 //   • den Agenten als Dienst
 //   • Ajnas Web-Client (optional) samt Backend — nur für Superuser erreichbar
 //     (Instanz-Einstellung client.access = superusers)
 //   • Caddy mit automatischem HTTPS für die Domain
+//   • ein Betreiber-Konto, mit dem man im Browser Flohmärkte anlegt
 //   • den Befehl `heimatradar` (status, logs, update, setup)
 //
 // Zielgruppe sind Menschen ohne Server-Erfahrung: Jeder Schritt sagt, wozu er
@@ -23,8 +24,7 @@
 // Aufruf (durch install.sh):   node tools/installer.mjs [< /dev/tty]
 // Erneut (heimatradar setup):  node tools/installer.mjs --erneut
 // Ohne Rückfragen:             node tools/installer.mjs --antworten antworten.json
-//   antworten.json: { domain, ajnaDomain, adminEmail, plz, ort, land, lat, lon,
-//                     googleKey, smtpHost, smtpPort, smtpSecure, smtpUser,
+//   antworten.json: { domain, ajnaDomain, adminEmail, googleKey, smtpHost, smtpPort, smtpSecure, smtpUser,
 //                     smtpPass, smtpFrom }  — fehlende Werte = Vorgabe
 // Umgebung: HR_OHNE_AJNA=1 → Ajna-Client nicht einrichten.
 
@@ -43,8 +43,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const AJNA = join(ROOT, 'ajna')
 const DEPLOY = join(ROOT, 'deploy')
 const ENV_PATH = join(ROOT, 'agents', '.env')
-const CONFIG_PATH = join(ROOT, 'pocketbase', 'pb_hooks', 'config.js')
-const CONFIG_EXAMPLE = join(ROOT, 'pocketbase', 'pb_hooks', 'config.example.js')
 const MERKZETTEL = join(ROOT, '.installer.json')            // nicht-geheime Antworten (Vorgaben beim nächsten Lauf, heimatradar status)
 const ZUGANGSDATEN = '/root/heimatradar-zugangsdaten.txt'
 const PB_URL = 'http://127.0.0.1:8090'
@@ -142,13 +140,6 @@ async function warteAufPocketBase(sekunden = 30) {
 }
 
 // ─── Prüfungen mit echten Anfragen ─────────────────────────────────────────
-async function nominatim(plz, ort, land) {
-  const q = encodeURIComponent(`${plz} ${ort}, ${land}`)
-  const r = await req(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`,
-    { headers: { 'User-Agent': 'HeimatRadar-Installer (https://github.com/blckwngd/HeimatRadar)' } }, 12000)
-  const t = Array.isArray(r.body) ? r.body[0] : null
-  return t ? { lat: Number(t.lat), lon: Number(t.lon), name: t.display_name } : null
-}
 async function googleGeocode(key, adresse) {
   const r = await req(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(adresse)}&key=${encodeURIComponent(key)}`, {}, 12000)
   if (r.status === 0) return { ok: false, why: `nicht erreichbar (${r.error})` }
@@ -165,44 +156,6 @@ async function smtpPruefen(s) {
 
 // ─── Vorlagen füllen ───────────────────────────────────────────────────────
 const fuelle = (text, werte) => text.replace(/\{\{([A-Z_]+)\}\}/g, (_, k) => (werte[k] ?? ''))
-/** config.js aus einem Text erzeugen: Werte ersetzen, Kommentare und alles Übrige behalten. */
-function configText(vorlage, a) {
-  let t = vorlage
-  const setze = (key, wert) => {
-    // Wert = Liste [..], Zeichenkette ".." oder ein einzelnes Token — nie über
-    // ein Komma in einer Liste hinaus (initial_coords hat zwei Zahlen).
-    const re = new RegExp(`^(\\s*${key}\\s*:\\s*)(\\[[^\\]]*\\]|"[^"]*"|[^,\\n]*)(,?)`, 'm')
-    if (!re.test(t)) throw new Error(`config: Schlüssel ${key} nicht gefunden`)
-    t = t.replace(re, `$1${wert}$3`)
-  }
-  setze('event_plz', JSON.stringify(a.plz)); setze('event_ort', JSON.stringify(a.ort)); setze('event_land', JSON.stringify(a.land))
-  setze('initial_coords', `[${a.lat}, ${a.lon}]`); setze('initial_zoom', String(a.zoom || 15))
-  setze('enable_entry_edit', 'true')
-  return t.replace(/^\/\/ pb_hooks\/config\.example\.js.*$/m, '// pb_hooks/config.js — erzeugt von tools/installer.mjs (heimatradar setup); von Hand änderbar.')
-}
-/** Ist der Text gültiges config.js mit den erwarteten Werten? (Ausführen in einer Sandbox ohne Zugriff auf irgendwas.) */
-function configGueltig(text, a) {
-  try {
-    const module = { exports: {} }
-    new Function('module', 'exports', 'require', text)(module, module.exports, () => { throw new Error('require') })
-    const c = module.exports
-    return Array.isArray(c.initial_coords) && c.initial_coords.length === 2 && c.initial_coords.every(Number.isFinite)
-      && c.event_ort === a.ort && c.event_plz === a.plz
-  } catch { return false }
-}
-function configSchreiben(a) {
-  // Vorhandene config.js als Vorlage (Handänderungen bleiben) — aber nur, wenn
-  // das Ergebnis gültig ist; sonst frisch aus config.example.js.
-  let t = null
-  if (existsSync(CONFIG_PATH)) {
-    try { t = configText(readFileSync(CONFIG_PATH, 'utf8'), a) } catch { t = null }
-    if (t && !configGueltig(t, a)) { warn('Vorhandene config.js war nicht lesbar — wird aus config.example.js neu erzeugt.'); t = null }
-  }
-  if (!t) t = configText(readFileSync(CONFIG_EXAMPLE, 'utf8'), a)
-  if (!configGueltig(t, a)) throw new Error('config.js konnte nicht erzeugt werden (Vorlage geändert?)')
-  writeFileSync(CONFIG_PATH, t)
-  chownR(CONFIG_PATH)
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 async function main() {
@@ -214,13 +167,13 @@ async function main() {
 
   console.log(`\n${C.cyan}${C.bold}══ HeimatRadar einrichten ${'═'.repeat(34)}${C.reset}`)
   erklaere(`Dieser Assistent richtet HeimatRadar auf diesem Server ein: die Datenbank, den Hintergrund-Dienst (Agent),
-    den Webserver mit HTTPS und die Zugangsdaten für die Verwaltung. Er stellt ${OHNE_AJNA ? 'fünf' : 'fünf'} Fragen
-    und erklärt jeweils, wozu die Angabe dient. Enter übernimmt den Wert in eckigen Klammern. Mit Strg+C kannst du
-    jederzeit abbrechen — geändert wird erst nach der Zusammenfassung am Ende.`)
+    den Webserver mit HTTPS und die Zugangsdaten für die Verwaltung. Er stellt vier Fragen
+    und erklärt jeweils, wozu die Angabe dient. Termin und Ort eines Flohmarkts gibst du danach im Browser ein.
+    Enter übernimmt den Wert in eckigen Klammern. Mit Strg+C kannst du jederzeit abbrechen — geändert wird erst nach der Zusammenfassung am Ende.`)
   if (Object.keys(merk).length) info('Frühere Einrichtung gefunden — die bisherigen Werte stehen als Vorgabe.')
 
   // ── 1 Adresse ────────────────────────────────────────────────────────────
-  header('Schritt 1/5 · Adresse im Internet')
+  header('Schritt 1/4 · Adresse im Internet')
   erklaere(`Unter welcher Domain sollen die Leute HeimatRadar aufrufen, zum Beispiel flohmarkt.meinort.de? Die Domain
     muss auf diesen Server zeigen (ein A-Eintrag bei deinem Domain-Anbieter auf die IP-Adresse des Servers), und die
     Ports 80 und 443 müssen aus dem Internet erreichbar sein. Dann besorgt der Webserver das HTTPS-Zertifikat von
@@ -244,35 +197,18 @@ async function main() {
   else warn(`Ohne Domain: ${publicUrl}${mitAjna ? ` und ${ajnaUrl}` : ''} — unverschlüsselt, Freigabe-Links eingeschränkt.`)
 
   // ── 2 Verwaltung ─────────────────────────────────────────────────────────
-  header('Schritt 2/5 · Verwaltung')
-  erklaere(`Die E-Mail-Adresse der Person, die HeimatRadar betreut. An sie gehen die Benachrichtigungen über neue
-    Stände (mit Annehmen/Ablehnen-Links), und sie ist der Anmeldename für die Verwaltungsoberfläche. Das Passwort dazu
-    wird gleich zufällig erzeugt; du kannst es später in der Verwaltung ändern.`)
-  const adminEmail = (await frage('adminEmail', 'E-Mail-Adresse der Verwaltung', merk.adminEmail || env.ADMIN_EMAIL || '', { pflicht: true })).toLowerCase()
+  header('Schritt 2/4 · Verwaltung')
+  erklaere(`Die E-Mail-Adresse der Person, die HeimatRadar betreut. Mit ihr meldest du dich auf der Website an, um
+    Flohmärkte anzulegen, und in der Verwaltung der Datenbank. Das Passwort dazu wird zufällig erzeugt und am Ende
+    angezeigt.`)
+  const adminEmail = (await frage('adminEmail', 'E-Mail-Adresse der Verwaltung', merk.adminEmail || env.BETREIBER_EMAIL || env.ADMIN_EMAIL || '', { pflicht: true })).toLowerCase()
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) die('Das sieht nicht nach einer E-Mail-Adresse aus.')
   const suPasswort = (env.HR_SU_EMAIL === adminEmail && env.HR_SU_PASSWORD) ? env.HR_SU_PASSWORD : randomBytes(18).toString('base64url')
   const adminToken = env.ADMIN_TOKEN || randomBytes(24).toString('base64url')
   ok(env.HR_SU_PASSWORD && env.HR_SU_EMAIL === adminEmail ? 'Superuser-Passwort aus der vorhandenen Einrichtung übernommen' : 'Superuser-Passwort erzeugt (wird am Ende angezeigt)')
 
-  // ── 3 Veranstaltung ──────────────────────────────────────────────────────
-  header('Schritt 3/5 · Veranstaltungsort')
-  erklaere(`Wo findet der Flohmarkt statt? Teilnehmende geben bei der Anmeldung nur Straße und Hausnummer an —
-    Postleitzahl, Ort und Land kommen von hier. Aus dem Ort wird auch die Mitte der Karte bestimmt.`)
-  const plz = await frage('plz', 'Postleitzahl', merk.plz || env.EVENT_PLZ || '', { pflicht: true })
-  const ort = await frage('ort', 'Ort', merk.ort || env.EVENT_ORT || '', { pflicht: true })
-  const land = await frage('land', 'Land', merk.land || env.EVENT_LAND || 'Deutschland', { pflicht: true })
-  let lat = merk.lat, lon = merk.lon
-  if (!lat || !lon || merk.ort !== ort || merk.plz !== plz) {
-    const treffer = await nominatim(plz, ort, land)
-    if (treffer) { lat = treffer.lat.toFixed(5); lon = treffer.lon.toFixed(5); ok(`Kartenmitte gefunden: ${treffer.name}`) }
-    else warn('Ort nicht automatisch gefunden — bitte Koordinaten angeben (z. B. von openstreetmap.org, Rechtsklick → Adresse anzeigen).')
-  }
-  lat = await frage('lat', 'Kartenmitte, Breitengrad', lat || '', { pflicht: true })
-  lon = await frage('lon', 'Kartenmitte, Längengrad', lon || '', { pflicht: true })
-  if (!isFinite(Number(lat)) || !isFinite(Number(lon))) die('Koordinaten müssen Zahlen sein (z. B. 50.4521 und 7.5430).')
-
-  // ── 4 Kartenpins ─────────────────────────────────────────────────────────
-  header('Schritt 4/5 · Kartenpins (Google Maps)')
+  // ── 3 Kartenpins ─────────────────────────────────────────────────────────
+  header('Schritt 3/4 · Kartenpins (Google Maps)')
   erklaere(`Damit ein angemeldeter Stand als Pin auf der Karte erscheint, wird seine Adresse in Koordinaten
     umgerechnet. Das macht die Google Geocoding API; dafür braucht es einen API-Schlüssel aus der Google Cloud
     Console (console.cloud.google.com → APIs → „Geocoding API“ aktivieren → Anmeldedaten → API-Schlüssel). Für einen
@@ -282,14 +218,14 @@ async function main() {
     sich später mit „heimatradar setup“ nachtragen.`)
   let googleKey = await frage('googleKey', 'Google-Maps-API-Schlüssel (leer = später)', env.GOOGLE_MAPS_API_KEY || '', { geheim: true })
   if (googleKey) {
-    const p = await googleGeocode(googleKey, `Hauptstraße 1, ${plz} ${ort}, ${land}`)
+    const p = await googleGeocode(googleKey, 'Unter den Linden 1, 10117 Berlin, Deutschland')
     if (p.ok) ok('Schlüssel geprüft — Geocoding funktioniert')
     else { warn(`Schlüssel nicht verwendbar: ${p.why}`); if (!(await bestaetige('googleKeyTrotzdem', 'Trotzdem speichern?', false))) googleKey = '' }
   } else warn('Kein Schlüssel — Stände bleiben vorerst ohne Kartenpin.')
 
-  // ── 5 Mailversand ────────────────────────────────────────────────────────
-  header('Schritt 5/5 · E-Mail-Versand (SMTP)')
-  erklaere(`HeimatRadar verschickt drei Arten von Mails: die Benachrichtigung an die Verwaltung bei jedem neuen Stand,
+  // ── 4 Mailversand ────────────────────────────────────────────────────────
+  header('Schritt 4/4 · E-Mail-Versand (SMTP)')
+  erklaere(`HeimatRadar verschickt drei Arten von Mails: die Benachrichtigung an die Organisation bei jedem neuen Stand,
     die Bestätigung an die Teilnehmenden nach der Freigabe, und die Mail, mit der Teilnehmende ein Passwort für ihr
     Konto vergeben. Dafür braucht der Server einen SMTP-Zugang — die gleichen Daten, die ein Mailprogramm zum Senden
     benutzt (Server, Port, Benutzername, Passwort). Dein Mail-Anbieter nennt sie unter „SMTP“ oder „Postausgang“.
@@ -316,7 +252,7 @@ async function main() {
   header('Zusammenfassung')
   const zeilen = [
     ['Website', publicUrl], ['Ajna-Client', mitAjna ? `${ajnaUrl} (nur Superuser)` : 'nicht eingerichtet'],
-    ['Verwaltung', `${adminEmail} (Passwort wird angezeigt)`], ['Veranstaltung', `${plz} ${ort}, ${land} — Karte ${lat}, ${lon}`],
+    ['Verwaltung', `${adminEmail} (Passwort wird angezeigt)`],
     ['Kartenpins', googleKey ? 'Google-Schlüssel gesetzt' : `${C.yellow}ohne Schlüssel${C.reset}`],
     ['Mailversand', smtp.host ? `${smtp.host}:${smtp.port}` : `${C.yellow}nur Protokoll${C.reset}`],
   ]
@@ -329,16 +265,14 @@ async function main() {
   sh('chmod', ['755', ROOT], { still: true })   // Caddy (eigener Nutzer) muss den Ajna-Client lesen dürfen
 
   // 1) Konfiguration und .env
-  configSchreiben({ plz, ort, land, lat, lon, zoom: 15 })
   writeEnv(ENV_PATH, {
     HR_PB_URL: PB_URL, HR_SU_EMAIL: adminEmail, HR_SU_PASSWORD: suPasswort,
-    GOOGLE_MAPS_API_KEY: googleKey, EVENT_PLZ: plz, EVENT_ORT: ort, EVENT_LAND: land,
-    ADMIN_EMAIL: adminEmail, ADMIN_TOKEN: adminToken, PUBLIC_BASE_URL: publicUrl,
+    GOOGLE_MAPS_API_KEY: googleKey, BETREIBER_EMAIL: adminEmail, ADMIN_TOKEN: adminToken, PUBLIC_BASE_URL: publicUrl,
     SMTP_HOST: smtp.host, SMTP_PORT: smtp.port, SMTP_SECURE: String(smtp.secure), SMTP_USER: smtp.user, SMTP_PASS: smtp.pass,
     SMTP_FROM: smtp.from || `HeimatRadar <${adminEmail}>`,
   }, env, { erzeugtVon: 'heimatradar setup (tools/installer.mjs)' })
   chownR(ENV_PATH); chmodSync(ENV_PATH, 0o600)
-  ok('Konfiguration geschrieben (pb_hooks/config.js, agents/.env)')
+  ok('Konfiguration geschrieben (agents/.env)')
   alsNutzer(NODE, [join(ROOT, 'tools', 'build-pages.mjs')], { still: true })
   ok('Website erzeugt')
 
@@ -383,6 +317,19 @@ async function main() {
   if (w.status === 200) ok(`Ajna-Client: Zugang ${regel === 'superusers' ? 'nur für Superuser' : 'offen (kein Client installiert)'}`)
   else warn(`client.access nicht gesetzt (${w.status})`)
 
+  // Konto auf der Website, mit dem Flohmärkte angelegt werden. Gleich mit
+  // Passwort, damit es auch ohne Mailversand losgehen kann; ein vorhandenes
+  // Konto bleibt, wie es ist. In die Betreiber-Gruppe nimmt es der Agent auf.
+  const konto = await req(`${PB_URL}/api/collections/users/records?filter=${encodeURIComponent(`email = "${adminEmail}"`)}`, { headers: H })
+  const kontoNeu = konto.status === 200 && !konto.body.items.length
+  if (kontoNeu) {
+    const k = await req(`${PB_URL}/api/collections/users/records`, { method: 'POST', headers: H, body: JSON.stringify({
+      email: adminEmail, password: suPasswort, passwordConfirm: suPasswort, verified: true, emailVisibility: false,
+      name: 'betreiber-' + randomBytes(3).toString('hex') }) })
+    if (k.status === 200) ok('Betreiber-Konto angelegt')
+    else warn(`Betreiber-Konto nicht angelegt (${k.status}): ${JSON.stringify(k.body?.data || k.body?.message || k.error)}`)
+  }
+
   // 3) Ajna-Client bauen + Backend-Dienst
   if (mitAjna) {
     info('Ajna-Client wird gebaut (dauert je nach Server ein bis drei Minuten) …')
@@ -414,14 +361,15 @@ async function main() {
   copyFileSync(join(DEPLOY, 'heimatradar.sh'), '/usr/local/bin/heimatradar'); chmodSync('/usr/local/bin/heimatradar', 0o755)
 
   // 6) Merkzettel und Zugangsdaten
-  writeFileSync(MERKZETTEL, JSON.stringify({ domain, ajnaDomain, adminEmail, plz, ort, land, lat, lon, publicUrl, ajnaUrl, eingerichtet: new Date().toISOString() }, null, 2) + '\n')
+  writeFileSync(MERKZETTEL, JSON.stringify({ domain, ajnaDomain, adminEmail, publicUrl, ajnaUrl, eingerichtet: new Date().toISOString() }, null, 2) + '\n')
   chownR(MERKZETTEL)
   writeFileSync(ZUGANGSDATEN, [
     'HeimatRadar — Zugangsdaten (erzeugt von heimatradar setup). Nur für root lesbar.',
-    '', `Website:                 ${publicUrl}`, `Verwaltung (PocketBase): ${publicUrl}/_/`,
+    '', `Flohmärkte anlegen:      ${publicUrl}/flohmaerkte.html`, `Verwaltung (Datenbank):  ${publicUrl}/_/`,
     ...(mitAjna ? [`Ajna-Client:             ${ajnaUrl}  (Anmeldung mit denselben Daten)`] : []),
     '', `Anmeldename:             ${adminEmail}`, `Passwort:                ${suPasswort}`,
-    '', 'Passwort ändern: Verwaltung → oben rechts → Konto. Danach auch in agents/.env (HR_SU_PASSWORD) eintragen',
+    '', 'Website und Verwaltung sind zwei Konten mit anfangs gleichem Passwort.',
+    'Passwort der Verwaltung ändern: Verwaltung → oben rechts → Konto. Danach auch in agents/.env (HR_SU_PASSWORD) eintragen',
     'und den Agenten neu starten (heimatradar neustart), sonst kann er sich nicht mehr anmelden.',
     '',
   ].join('\n'))
@@ -430,12 +378,13 @@ async function main() {
   // ── Fertig ───────────────────────────────────────────────────────────────
   console.log(`\n${C.green}${C.bold}══ Fertig ${'═'.repeat(50)}${C.reset}\n`)
   const show = [
-    ['Website', publicUrl], ['Anmeldung Stände', `${publicUrl}/registrierung.html`],
+    ['Website', publicUrl], ['Flohmarkt anlegen', `${publicUrl}/flohmaerkte.html`],
     ['Verwaltung', `${publicUrl}/_/`], ...(mitAjna ? [['Ajna-Client', ajnaUrl]] : []),
     ['Anmeldename', adminEmail], ['Passwort', `${C.bold}${suPasswort}${C.reset}`],
   ]
   for (const [k, v] of show) console.log(`   ${C.dim}${k.padEnd(18)}${C.reset}${v}`)
   console.log('')
+  erklaere(`Nächster Schritt: „Flohmarkt anlegen“ im Browser öffnen und mit diesen Zugangsdaten anmelden.${kontoNeu ? '' : ' Dein Konto auf der Website gab es schon; dort gilt dein bisheriges Passwort.'}`)
   erklaere(`Die Zugangsdaten liegen auch in ${ZUGANGSDATEN} (heimatradar zugangsdaten). Bitte das Passwort sicher
     ablegen und in der Verwaltung ändern, wenn du magst.`)
   if (domain) erklaere(`Das HTTPS-Zertifikat holt der Webserver beim ersten Aufruf der Domain. Klappt das nicht, zeigen

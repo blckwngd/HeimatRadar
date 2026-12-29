@@ -1,6 +1,6 @@
 // boot.js — gemeinsamer Start jeder HeimatRadar-Seite.
 //
-// Lädt config.json (erzeugt aus pb_hooks/config.js) und baut daraus den
+// Lädt config.json (für jeden Flohmarkt erzeugt, siehe tools/build-pages.mjs) und baut daraus den
 // HeimatRadarClient. Jede Seite wartet auf `HR.ready` statt selbst zu
 // konfigurieren — früher stand die Konfiguration serverseitig im HTML, was die
 // Seiten an genau die eine PocketBase-Instanz band, die sie ausgeliefert hat.
@@ -17,9 +17,8 @@
   const FALLBACK = {
     pocketbase_uri: '',
     languages: { de: 'Deutsch' },
-    initial_page: 'karte',
-    initial_coords: [50.45, 7.543],
-    initial_zoom: 15,
+    initial_coords: [51.16, 10.45],
+    initial_zoom: 6,
     event_plz: '', event_ort: '', event_land: '',
     enable_entry_edit: false,
     enable_clustering: false,

@@ -3,7 +3,7 @@
 ## Aufbau
 
 ```
-frontend/            Vorlagen der Seiten (Deutsch, mit Übersetzungsmarkern) → erzeugt pocketbase/pb_public/*.html
+frontend/            Vorlagen der Seiten (Deutsch, mit Übersetzungsmarkern)
 pocketbase/
   pb_public/         die Website (statisch); inc/heimatradar/ = eigener Code, Ajna-Browser-Port, Sprachdateien
   pb_hooks/          Ajnas Server-Hooks (erzeugte Kopien) + frontend.pb.js (Weiterleitungen) + config.js
@@ -23,7 +23,11 @@ Wie Ajna Objekte, Rechte, Realtime und Agenten denkt:
 ## Wie die Seiten entstehen
 
 `pocketbase/pb_public/*.html` ist **erzeugt**, nicht gepflegt. Quelle sind die
-Vorlagen in `frontend/`:
+Vorlagen in `frontend/`. An der Wurzel liegen nur Startseite, Login, Assistent und
+Betreiber-Verwaltung; die Startseite steht dort auch unter `karte.html`,
+`registrierung.html` usw. und leitet weiter, damit alte Adressen gelten
+(`ROOT_PAGES`). Die Seiten je Flohmarkt schreibt der **Agent** nach
+`pb_public/<ort>/`: beim Start und nach jeder Änderung. Sie sind nicht im Git.
 
 ```bash
 node tools/build-pages.mjs           # Seiten + config.json erzeugen
@@ -61,6 +65,40 @@ neu erzeugen. Kennt die Sprache mehrere Mehrzahlformen, bekommt jede einen
 Eintrag: `Stände (few)`, `Stände (many)`, `Stände (other)`.
 `tools/lang.test.mjs` vergleicht jede Sprachdatei mit `lang/en.js`: gleiche
 Sätze, gleiche Platzhalter, gleiche Links.
+
+## Daten und Rechte
+
+| Was | Wo |
+|---|---|
+| Flohmarkt | `settings`, `heimatradar.market.<ort>`: öffentlich lesbar, nur der Agent schreibt |
+| Freigaben | `settings`, `heimatradar.approved.<ort>`: Liste der freigegebenen Stände |
+| Betreiber | Gruppe; ihre Kennung in `settings`, `heimatradar.betreiber_gruppe` |
+| Organisation | je Flohmarkt eine Gruppe |
+| Stand | Objekt `hofflohmarkt-stand`, Ort in `state.market` |
+| Kontaktdaten | Objekt `fleamarket-contact`, eines je Stand |
+| Auftrag einer Seite an den Agenten | Objekt `fleamarket-job` |
+
+Die Entscheidungen dahinter:
+
+- **Freigegeben ist, was in der Liste steht.** Teilnehmende besitzen ihren Stand
+  und könnten `state.verifiziert` setzen, ein everyone-Recht vergeben oder ihn in
+  ein öffentliches Sammelobjekt hängen. Der Agent richtet Merkmal und Rechte nach
+  der Liste aus und nimmt alles andere zurück, meist in Sekundenbruchteilen. Steht
+  der Agent still, holt er es beim nächsten Start nach.
+- **Die Organisation hat an Ständen `view` und `edit`, nicht `owner`.** Freigeben
+  und Ablehnen sind Aufträge; der Agent prüft die Mitgliedschaft.
+- **Der Ort eines Stands wird festgehalten.** Ändert jemand `state.market`, setzt
+  der Agent ihn zurück.
+- **Kontaktdaten hängen am Stand, nicht am Konto.** Ein Konto gilt für alle Orte,
+  jede Organisation soll aber nur sehen, was ihr mitgeteilt wurde.
+- **Aufträge sind Datensätze, keine Agent-Kommandos.** Den Kommandokanal kann
+  jedes angemeldete Konto mitlesen, und in Aufträgen stehen E-Mail-Adressen.
+- **Unbestätigte Konten bekommen ein neues Passwort, wenn sie in ein Team kommen.**
+  Sonst erhielte Rechte, wer sich vorab mit einer fremden Adresse angemeldet hat.
+- **Ein abgelaufenes Verfallsdatum wird nie geschrieben.** Der Cron löschte sonst
+  sofort den ganzen Bestand.
+- **Texte aus dem Assistenten dürfen kein HTML enthalten.** Alle Orte teilen sich
+  eine Herkunft; ein eingeschleustes Skript läse bei den anderen mit.
 
 ## Ajna-Bibliothek und Hooks aktualisieren
 
@@ -111,7 +149,10 @@ cd pocketbase
 ```
 
 Dann `cd agents && npm install && npm run setup && npm start`. Ohne Google-Key
-und SMTP läuft alles, nur ohne Pins und mit Mails im Protokoll.
+und SMTP läuft alles, nur ohne Pins und mit Mails im Protokoll. Das Konto aus
+`BETREIBER_EMAIL` braucht ohne Mailversand ein Passwort aus der Verwaltung
+(*Collections → users*, dabei `verified` anhaken). Dann im Browser
+`/flohmaerkte.html` öffnen.
 
 Der Server-Installer lässt sich in einem Container mit systemd durchspielen
 (Debian 12, `--privileged`, Repos per Bind-Mount, Antworten aus

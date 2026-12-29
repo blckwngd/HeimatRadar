@@ -70,7 +70,7 @@
   <p id="meldung" class="hr-note" role="status" hidden></p>
 
   <article id="uebersicht" hidden>
-    <p id="listeLeer" hidden data-i18n>Es gibt noch keine weiteren Flohmärkte.</p>
+    <p id="listeLeer" hidden data-i18n>Es gibt noch keinen Flohmarkt.</p>
     <div id="listeTabelle" class="hr-table-wrap" hidden>
       <table class="hr-table">
         <thead><tr>
@@ -83,6 +83,7 @@
       </table>
     </div>
     <button type="button" id="btnNeu" data-i18n>Neuen Flohmarkt anlegen</button>
+    <a href="einstellungen.html" role="button" class="secondary outline" data-i18n>Betreiber verwalten</a>
   </article>
 
   <article id="assistent" hidden>
@@ -169,7 +170,7 @@
 </main>
 
 <script>
-  // Assistent für weitere Flohmärkte. Anlegen, Rechte und Seiten macht der
+  // Assistent für neue Flohmärkte. Anlegen, Rechte und Seiten macht der
   // Agent (Auftrag `create`); diese Seite sammelt nur die Angaben.
   HR.ready.then(async ({ client }) => {
     const t = (s, w) => HR_I18N.t(s, w)

@@ -30,12 +30,6 @@
 //     dort; neue Seiten adressieren sie relativ als inc/…) ---
 routerAdd("GET", "/static/{path...}", $apis.static($os.dirFS(`${__hooks}/../pb_public`), false))
 
-// --- "/" → konfigurierte Startseite ---
-routerAdd("GET", "/{$}", (e) => {
-  const config = require(`${__hooks}/config.js`)
-  return e.redirect(302, "/" + (config.initial_page || "karte") + ".html")
-})
-
 // --- /karte  (inkl. der alten Druckansicht /karte?print) ---
 routerAdd("GET", "/karte", (e) => {
   const q = e.requestInfo().query || {}

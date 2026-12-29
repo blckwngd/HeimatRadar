@@ -5,19 +5,17 @@
 // WAS EIN FLOHMARKT IST: ein `settings`-Datensatz `heimatradar.market.<slug>`
 // (öffentlich lesbar, nur der Agent kann ihn schreiben), eine Ajna-Gruppe für
 // seine Organisation und ein Ordner `pb_public/<slug>/` mit erzeugten Seiten.
-// Der HAUPT-Flohmarkt hat den leeren Slug: Er steht weiter in
-// pb_hooks/config.js und agents/.env und liegt an der Wurzel der Website.
+// An der Wurzel der Website liegen nur Startseite, Login und Assistent.
 //
 // PERSÖNLICHES GEHÖRT NICHT IN DIESEN DATENSATZ. Er ist für jeden lesbar; an
 // wen Benachrichtigungen gehen, ergibt sich deshalb aus der Gruppe.
 
 export const MARKET_KEY_PREFIX = 'heimatradar.market.'
-export const ROOT_STATE_KEY = 'heimatradar.root'
 
 /** Ordner und Seitennamen, die ein Slug nicht verdecken darf. */
 export const RESERVED_SLUGS = new Set(['inc', 'lang', 'api', 'static', 'assets', 'admin', 'www',
   'index', 'karte', 'registrierung', 'registriert', 'login', 'druck', 'konto', 'orga', 'freigabe',
-  'flohmaerkte', 'einstellungen', 'root', 'de', 'en', 'tr', 'pl', 'uk'])
+  'flohmaerkte', 'einstellungen', 'start', 'root', 'de', 'en', 'tr', 'pl', 'uk'])
 
 /** „Bad Hönningen" → „bad-hoenningen" */
 export function slugify(text) {
@@ -120,21 +118,21 @@ export function validateMarket(data, now = new Date()) {
   return { ok: Object.keys(errors).length === 0, value, errors }
 }
 
-/** „09:00", „16:30" → „9-16:30 Uhr", wie es in der Hauptkonfiguration steht. */
+/** „09:00", „16:30" → „9-16:30 Uhr". */
 export function timeText(from, to) {
   const short = (s) => { const [h, m] = s.split(':'); return Number(h) + (m === '00' ? '' : ':' + m) }
   return `${short(from)}-${short(to)} Uhr`
 }
 
 /**
- * Website-Konfiguration eines Flohmarkts: technische Vorgaben (Sprachen,
- * Gruppierung, Freigabepflicht) vom Haupt-Flohmarkt, alles Örtliche von hier.
+ * Website-Konfiguration eines Flohmarkts: technische Vorgaben der Installation
+ * plus alles Örtliche. Ohne gefundenen Ort zeigt die Karte ganz Deutschland.
  */
-export function siteConfig(rootConfig, market) {
+export function siteConfig(defaults, market) {
   return {
-    ...rootConfig,
-    initial_page: 'karte',
-    initial_coords: market.coords || rootConfig.initial_coords,
+    ...defaults,
+    initial_coords: market.coords || [51.16, 10.45],
+    initial_zoom: market.coords ? defaults.initial_zoom : 6,
     event_plz: market.zip, event_ort: market.city, event_land: market.country,
     event_datum: market.date,
     event_zeit: timeText(market.time_from, market.time_to),

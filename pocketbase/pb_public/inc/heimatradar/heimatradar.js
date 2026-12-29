@@ -662,15 +662,15 @@ class HeimatRadarClient {
     this.config = config
     this.ajna = new AjnaClient({ id: 'hr', url: config.pocketbase_uri })
     this.pb = this.ajna.pb
-    this.market = config.market || ''      // leer = Haupt-Flohmarkt
+    this.market = config.market || ''      // leer = Startseite der Installation
   }
 
   /** Gehört das Objekt zu diesem Flohmarkt? */
   inMarket(o) { return String((o.state && o.state.market) || '') === this.market }
 
-  /** Filter für PocketBase. Für den Haupt-Flohmarkt sortiert erst inMarket() aus: Dort fehlt das Feld. */
+  /** Filter für PocketBase. */
   _marketFilter(type) {
-    return `type = "${type}"` + (this.market ? ` && state.market = "${this.market}"` : '')
+    return `type = "${type}" && state.market = "${this.market}"`
   }
 
   async _list(filter) {
@@ -749,10 +749,8 @@ class HeimatRadarClient {
   /**
    * Bin ich in der Orga-Gruppe?
    *
-   * Die Kennung der Gruppe steht als öffentlich lesbare Instanz-Einstellung
-   * (`heimatradar.orga_gruppe`, gesetzt vom Agenten aus ORGA_GRUPPE) — nicht in
-   * der App-Konfiguration, damit sie nicht an zwei Stellen auseinanderlaufen
-   * kann. Ohne Eintrag gibt es keine Orga-Sicht.
+   * Die Kennung der Gruppe steht in der config.json des Flohmarkts; der Agent
+   * trägt sie ein.
    */
   async istOrganisator() {
     const me = this.ajna.currentUser()
@@ -768,9 +766,7 @@ class HeimatRadarClient {
   }
 
   async _istOrganisatorJetzt(me) {
-    // Weitere Flohmärkte tragen ihre Gruppe in der config.json.
-    if (this.market) return this._inGroup(this.config.orga_gruppe, me)
-    return this._inGroupOfSetting('heimatradar.orga_gruppe', me)
+    return this._inGroup(this.config.orga_gruppe, me)
   }
 
   /** Darf ich neue Flohmärkte anlegen? */
@@ -889,7 +885,7 @@ class HeimatRadarClient {
   /** Nimmt dieser Flohmarkt Anmeldungen an? */
   async signupOpen() {
     const s = await this.ajna.publicSettings()
-    let v = s[this.market ? 'heimatradar.market.' + this.market : 'heimatradar.root']
+    let v = s['heimatradar.market.' + this.market]
     if (typeof v === 'string') { try { v = JSON.parse(v) } catch (_) { v = null } }
     return !v || v.signup_open !== false
   }

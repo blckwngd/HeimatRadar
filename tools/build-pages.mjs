@@ -14,7 +14,7 @@
 //   • wendet lang/de.js an, falls vorhanden: deutsche UMFORMULIERUNGEN je
 //     Veranstaltung (Datum im Titel, eigener Datenschutzhinweis …). Original
 //     → neuer Text, die Vorlage bleibt unberührt,
-//   • erzeugt config.json aus pb_hooks/config.js,
+//   • erzeugt config.json aus den Voreinstellungen und pb_hooks/config.js,
 //   • warnt, welche deutschen Sätze in lang/en.js noch keine Übersetzung haben.
 //
 // AUSGABE IST STATISCH. Kein Server-Rendering, keine Template-Engine im
@@ -46,16 +46,21 @@ const die = (msg) => {
   console.error(`\x1b[31m✗ ${msg}\x1b[0m`); process.exit(1)
 }
 
-// ─── Konfiguration: die frontend-tauglichen Felder aus pb_hooks/config.js ──
-// EINE Quelle für Website und Server. Ausdrücklich als Positivliste: sonst
-// landete beim nächsten neuen Feld womöglich `admin_token` im Browser.
-const PUBLIC_CONFIG_KEYS = [
-  'pocketbase_uri', 'languages', 'initial_page', 'initial_coords', 'initial_zoom',
-  'event_plz', 'event_ort', 'event_land', 'enable_entry_edit', 'enable_clustering',
-  'cluster_radius', 'cluster_max_zoom', 'requireEntryValidation',
-  'event_datum', 'event_zeit', 'event_gebiet', 'kontakt_mail', 'kontakt_telefon', 'kontakt_verantwortlich',
-  'event_aufraeumen_tage',
-]
+// ─── Konfiguration ─────────────────────────────────────────────────────────
+// Technische Vorgaben der Website. pb_hooks/config.js darf sie übersteuern, muss
+// es aber nicht geben. Termin, Ort und Kontakt gehören zum einzelnen Flohmarkt
+// und kommen aus dem Assistenten (agents/markets.mjs, siteConfig).
+// Zugleich die POSITIVLISTE dessen, was aus config.js in den Browser gelangt.
+export const SITE_DEFAULTS = {
+  pocketbase_uri: '',
+  languages: { de: 'Deutsch', en: 'English', tr: 'Türkçe', pl: 'Polski', uk: 'Українська' },
+  initial_zoom: 15,
+  requireEntryValidation: true,
+  enable_entry_edit: true,
+  enable_clustering: true,
+  cluster_radius: 45,
+  cluster_max_zoom: 18,
+}
 
 /**
  * Platzhalter, die in übersetzbaren Texten aus der Konfiguration gefüllt werden.
@@ -94,7 +99,7 @@ export function textWerte(cfg) {
  * nicht für Node). Deckt String, Zahl, Bool, Array und flaches Objekt ab —
  * mehr steht in dieser Datei nicht.
  */
-export function parseHookConfig(text, keys = PUBLIC_CONFIG_KEYS) {
+export function parseHookConfig(text, keys = Object.keys(SITE_DEFAULTS)) {
   const out = {}
   for (const key of keys) {
     const m = text.match(new RegExp(`^\\s*${key}\\s*:\\s*(.+?),?\\s*$`, 'm'))
@@ -112,8 +117,15 @@ export function parseHookConfig(text, keys = PUBLIC_CONFIG_KEYS) {
 }
 
 export function readHookConfig() {
-  if (!existsSync(HOOK_CONFIG)) return null
-  return parseHookConfig(readFileSync(HOOK_CONFIG, 'utf8'))
+  return { ...SITE_DEFAULTS, ...(existsSync(HOOK_CONFIG) ? parseHookConfig(readFileSync(HOOK_CONFIG, 'utf8')) : {}) }
+}
+
+/** config.json der Startseite schreiben, falls sie sich ändert. */
+export function writeConfigJson(cfg, outDir = OUT) {
+  const dest = join(outDir, 'config.json'), json = JSON.stringify(cfg, null, 2) + '\n'
+  if (existsSync(dest) && readFileSync(dest, 'utf8') === json) return false
+  writeFileSync(dest, json, { mode: 0o644 })
+  return true
 }
 
 // ─── Vorlagen ──────────────────────────────────────────────────────────────
@@ -288,13 +300,11 @@ async function ladeKatalog(code) {
 function renderPage(page, cfg, deUeber, keys = null) {
   let html = expandIncludes(readFileSync(join(SRC, page), 'utf8').replace(/\r\n/g, '\n'))
   if (deUeber) html = umformulieren(html, deUeber, `frontend/${page}`)
-  // NACH der Umformulierung: so darf auch ein umformulierter deutscher Satz
-  // Platzhalter enthalten. Und VOR dem Sammeln, weil erst dieser Schritt den
-  // Schlüssel ausdrücklich hinschreibt — sonst sammelte der Abgleich den
-  // gefüllten Satz und meldete lang/en.js als lückenhaft.
-  html = einsetzenAusKonfig(html, textWerte(cfg), `frontend/${page}`)
   if (keys) sammleSchluessel(html).forEach(k => keys.add(k))
-  html = sprachenEintragen(html, cfg?.languages)
+  // NACH der Umformulierung: so darf auch ein umformulierter deutscher Satz
+  // Platzhalter enthalten.
+  if (cfg.market) html = einsetzenAusKonfig(html, textWerte(cfg), `frontend/${page}`)
+  html = sprachenEintragen(html, cfg.languages)
   const banner = '<!-- ERZEUGT von tools/build-pages.mjs aus frontend/' + page
     + ' — NICHT hier ändern.\n     Struktur und deutsche Texte stehen in frontend/, Übersetzungen in'
     + ' inc/heimatradar/lang/. -->\n'
@@ -303,24 +313,38 @@ function renderPage(page, cfg, deUeber, keys = null) {
 
 const templates = () => readdirSync(SRC).filter(f => f.endsWith('.html'))
 
-/** Seiten, die es nur beim Haupt-Flohmarkt gibt. */
-const ROOT_ONLY = new Set(['flohmaerkte.html'])
+/** Seiten, die es nur an der Wurzel gibt. */
+const ROOT_ONLY = new Set(['start.html', 'flohmaerkte.html'])
+
+/**
+ * Was an der Wurzel liegt: Datei → Vorlage. Die Startseite steht dort auch unter
+ * den Namen der Flohmarkt-Seiten: Gibt es nur einen Flohmarkt, leitet sie auf
+ * dessen Seite weiter, sonst zeigt sie die Auswahl. So bleiben alte Adressen
+ * wie /karte.html auf Flyern gültig.
+ */
+export const ROOT_PAGES = {
+  'login.html': 'login.html', 'flohmaerkte.html': 'flohmaerkte.html', 'einstellungen.html': 'einstellungen.html',
+  ...Object.fromEntries(['index', 'karte', 'registrierung', 'registriert', 'druck', 'konto', 'orga', 'freigabe']
+    .map(n => [n + '.html', 'start.html'])),
+}
+
+/** Deutsche Umformulierungen aus lang/de.js, null ohne Datei. */
+export const loadWordings = () => ladeKatalog('de')
 
 /** Bibliothek und Symbol liegen EINMAL an der Wurzel, die Seiten eine Ebene tiefer. */
 export const eineEbeneTiefer = (html) =>
   html.replace(/\b(src|href)="(inc\/|favicon\.ico")/g, '$1="../$2')
 
 /**
- * Die Seiten eines weiteren Flohmarkts nach pb_public/<slug>/ schreiben.
+ * Die Seiten eines Flohmarkts nach pb_public/<slug>/ schreiben.
  * Aufgerufen vom Agenten: beim Start für alle, sonst nach jeder Änderung.
- * Umformulierungen aus lang/de.js gelten nur für den Haupt-Flohmarkt.
  * @returns {number} geschriebene Dateien
  */
-export function writeMarketPages(slug, cfg, outDir = OUT) {
+export function writeMarketPages(slug, cfg, wordings = null, outDir = OUT) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error(`ungültiger Slug: ${slug}`)
   // ERST alles rendern, DANN schreiben — wie beim Hauptlauf unten.
   const files = templates().filter(p => !ROOT_ONLY.has(p))
-    .map(p => [p, eineEbeneTiefer(renderPage(p, cfg, null))])
+    .map(p => [p, eineEbeneTiefer(renderPage(p, cfg, wordings))])
   files.push(['config.json', JSON.stringify(cfg, null, 2) + '\n'])
   const dir = join(outDir, slug)
   mkdirSync(dir, { recursive: true, mode: 0o755 })
@@ -369,26 +393,15 @@ const put = (dest, content) => {
   return true
 }
 
-// 1) config.json aus pb_hooks/config.js. Sie ist abgeleitet und deshalb (wie
-//    config.js selbst) nicht im Git — sie entsteht bei jedem Lauf neu.
-if (cfg) {
-  const json = JSON.stringify(cfg, null, 2) + '\n'
-  if (put(join(OUT, 'config.json'), json)) changed.push('config.json')
-} else {
-  console.warn('⚠ pb_hooks/config.js nicht gefunden — config.json bleibt unverändert')
-}
+// 1) config.json. Abgeleitet und deshalb nicht im Git.
+if (put(join(OUT, 'config.json'), JSON.stringify(cfg, null, 2) + '\n')) changed.push('config.json')
 
-// 2) Seiten — ERST alle rendern, DANN schreiben. Ein Abbruch (fehlender
-//    Baustein, kaputte Umformulierung) hinterlässt so keinen halb
-//    aktualisierten pb_public-Ordner; `npm start` schaltet diesen Generator
-//    vor, und das wäre genau der Moment, in dem niemand hinschaut.
-const pages = templates()
-if (!pages.length) die('keine Vorlagen in frontend/')
-const rendered = []
+// 2) Seiten der Wurzel — ERST alle rendern, DANN schreiben: Ein Abbruch
+//    hinterlässt so keinen halb aktualisierten Ordner. Die Seiten der einzelnen
+//    Flohmärkte schreibt der Agent.
 const keys = new Set()
-for (const page of pages) {
-  rendered.push([page, renderPage(page, cfg, deUeber, keys)])
-}
+for (const page of templates()) renderPage(page, cfg, deUeber, keys)
+const rendered = Object.entries(ROOT_PAGES).map(([page, template]) => [page, renderPage(template, cfg, deUeber)])
 for (const [page, html] of rendered) {
   if (put(join(OUT, page), html)) changed.push(page)
 }

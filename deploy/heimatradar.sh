@@ -26,6 +26,7 @@ status() {
     const a = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
     console.log("  Website:                   " + a.publicUrl)
     if (a.ajnaUrl) console.log("  Ajna-Client (Verwaltung):  " + a.ajnaUrl)
+    console.log("  Flohmärkte anlegen:        " + a.publicUrl + "/flohmaerkte.html")
     console.log("  Verwaltung (PocketBase):   " + a.publicUrl + "/_/")
   ' "$ROOT/.installer.json"
 }

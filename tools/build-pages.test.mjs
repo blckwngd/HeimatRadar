@@ -10,8 +10,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
-  einsetzenAusKonfig, textWerte, TEXT_PLATZHALTER,
+  einsetzenAusKonfig, textWerte, TEXT_PLATZHALTER, SITE_DEFAULTS, ROOT_PAGES,
   sammleSchluessel, umformulieren, parseHookConfig, expandIncludes, looksLikeHtml,
 } from './build-pages.mjs'
 
@@ -150,22 +151,29 @@ test('eine deutsche Umformulierung darf selbst Platzhalter enthalten', () => {
   assert.match(out, /data-i18n="Termin: \{datum\}"/)
 })
 
-test('die neuen Schlüssel kommen auch aus der echten Konfigurationsvorlage', () => {
-  // parseHookConfig liest config.js per Regex — ein neuer Schlüssel, der dort
-  // nicht gelesen wird, fiele still unter den Tisch.
-  const text = [
+test('config.js übersteuert nur technische Vorgaben', () => {
+  const cfg = parseHookConfig([
     'module.exports = {',
+    '  languages: { de: "Deutsch", pl: \'Polski\' },',
+    '  requireEntryValidation: false,',
+    '  cluster_radius: 30,',
     '  event_datum: "30.05.2026",',
-    '  event_zeit: "9-16 Uhr",',
-    '  event_gebiet: "ganz Musterstadt",',
-    '  kontakt_mail: "info@example.org",',
-    '  kontakt_telefon: "01234/567890",',
+    '  admin_token: "geheim",',
     '}',
-  ].join('\n')
-  const cfg = parseHookConfig(text)
-  assert.equal(cfg.event_datum, '30.05.2026')
-  assert.equal(cfg.kontakt_telefon, '01234/567890')
-  assert.equal(textWerte(cfg).gebiet, 'ganz Musterstadt')
+  ].join('\n'))
+  assert.deepEqual(cfg, { languages: { de: 'Deutsch', pl: 'Polski' }, requireEntryValidation: false, cluster_radius: 30 })
+})
+
+test('die Vorlage config.example.js nennt genau die Voreinstellungen', () => {
+  const text = readFileSync(new URL('../pocketbase/pb_hooks/config.example.js', import.meta.url), 'utf8')
+  assert.deepEqual(parseHookConfig(text), SITE_DEFAULTS)
+})
+
+test('an der Wurzel liegen keine Seiten mit Platzhaltern', () => {
+  for (const vorlage of new Set(Object.values(ROOT_PAGES))) {
+    const html = expandIncludes(readFileSync(new URL('../frontend/' + vorlage, import.meta.url), 'utf8'))
+    for (const name of Object.keys(TEXT_PLATZHALTER)) assert.ok(!html.includes('{' + name + '}'), vorlage + ' {' + name + '}')
+  }
 })
 
 // ─── Bestandshelfer, damit ein Umbau sie nicht still bricht ───────────────

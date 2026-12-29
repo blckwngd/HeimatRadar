@@ -2,12 +2,9 @@
 //
 // agents/hr-setup.mjs — Einrichtungsassistent für den HeimatRadar-Agenten.
 //
-// Der Agent braucht ein knappes Dutzend Werte, und drei davon sind
-// erfahrungsgemäß die Stolpersteine:
-//
-//   • das Superuser-Passwort (steht nirgends, wird oft geändert),
-//   • ADMIN_TOKEN, ohne das die Freigabe-Links aus der Mail nicht funktionieren,
-//   • SMTP, das ohne Test erst beim ersten echten Eintrag auffällt.
+// Drei Angaben sind erfahrungsgemäß die Stolpersteine: das Superuser-Passwort,
+// der Google-Schlüssel und SMTP, das ohne Test erst beim ersten echten Eintrag
+// auffällt.
 //
 // Deshalb fragt der Assistent nicht nur ab, sondern PRÜFT: PocketBase
 // erreichbar, Superuser-Login gültig, Ajna-Schema vorhanden, Geocoding-Key
@@ -22,7 +19,7 @@
 //
 // Aufruf:  npm run setup        (oder: node hr-setup.mjs)
 
-import { readFileSync, existsSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
@@ -33,7 +30,6 @@ import nodemailer from 'nodemailer'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ENV_PATH = resolve(__dirname, '.env')
-const CONFIG_PATH = resolve(__dirname, '..', 'pocketbase', 'pb_hooks', 'config.js')
 
 // ─── Darstellung ───────────────────────────────────────────────────────────
 const USE_COLOR = !!process.stdout.isTTY && !process.env.NO_COLOR
@@ -94,13 +90,6 @@ async function confirm(question, def = true) {
 // Gemeinsam mit tools/installer.mjs (Server-Installer): agents/env-datei.mjs.
 import { readEnv, writeEnv, ENV_LAYOUT } from './env-datei.mjs'
 export { readEnv, writeEnv, ENV_LAYOUT }
-
-// ─── pb_hooks/config.js ────────────────────────────────────────────────────
-/** Einzelnen String-Wert aus config.js lesen (ohne die Datei auszuführen). */
-export function configValue(text, key) {
-  const m = text.match(new RegExp(`^\\s*${key}\\s*:\\s*"([^"]*)"`, 'm'))
-  return m ? m[1] : null
-}
 
 // ─── Prüfungen ─────────────────────────────────────────────────────────────
 async function req(url, opts = {}, timeoutMs = 8000) {
@@ -199,14 +188,9 @@ async function main() {
 
   const prev = readEnv()
   const val = { ...prev }
-  let cfgText = existsSync(CONFIG_PATH) ? readFileSync(CONFIG_PATH, 'utf8') : null
-  if (!cfgText) {
-    warnLine(`pocketbase/pb_hooks/config.js nicht gefunden — Werte von dort können nicht `
-      + `abgeglichen werden. (Aus config.example.js kopieren.)`)
-  }
 
-  // ── 1/6 PocketBase ────────────────────────────────────────────────────
-  header('Schritt 1/6 · PocketBase')
+  // ── 1/5 PocketBase ────────────────────────────────────────────────────
+  header('Schritt 1/5 · PocketBase')
   hint('Die HeimatRadar-Instanz, an der der Agent andockt. Muss laufen, sonst kann '
     + 'der Assistent nichts prüfen.')
   let pbUrl
@@ -219,8 +203,8 @@ async function main() {
   }
   val.HR_PB_URL = pbUrl
 
-  // ── 2/6 Superuser ─────────────────────────────────────────────────────
-  header('Schritt 2/6 · Superuser')
+  // ── 2/5 Superuser ─────────────────────────────────────────────────────
+  header('Schritt 2/5 · Superuser')
   hint('Der Agent meldet sich als PocketBase-Superuser an: Er muss unbestätigte '
     + 'Einträge sehen (die gehören ihm nicht), Kontaktdaten anderer Nutzer lesen und '
     + 'Freigaben setzen. Ein normaler Benutzer kann das nicht.')
@@ -250,55 +234,37 @@ async function main() {
     }
   }
 
-  // ── 3/6 Admin-Token ───────────────────────────────────────────────────
-  header('Schritt 3/6 · Admin-Token')
-  hint('Geheimnis, mit dem der Agent die Annehmen/Ablehnen-Links in der '
-    + 'Benachrichtigungs-Mail signiert und beim Klick selbst prüft. Nur der Agent '
-    + 'kennt es (agents/.env) — der Server braucht es nicht.')
-  if (val.ADMIN_TOKEN) infoLine(`Token gesetzt (${val.ADMIN_TOKEN.slice(0, 4)}…, ${val.ADMIN_TOKEN.length} Zeichen)`)
-  if (!val.ADMIN_TOKEN && await confirm('Neues, zufälliges Token erzeugen?', true)) {
-    val.ADMIN_TOKEN = randomBytes(24).toString('base64url')
-    ok('Token erzeugt')
-  } else {
-    val.ADMIN_TOKEN = await ask('ADMIN_TOKEN', val.ADMIN_TOKEN || '')
+  // Geheimnis hinter den Annehmen/Ablehnen-Links. Keine Frage wert.
+  if (!val.ADMIN_TOKEN) val.ADMIN_TOKEN = randomBytes(24).toString('base64url')
+
+  // ── 3/5 Website ───────────────────────────────────────────────────────
+  header('Schritt 3/5 · Website')
+  hint('Die Adresse der Website steht in den Links der Mails und muss von außen erreichbar '
+    + 'sein. Die Betreiber-Adresse gehört der Person, die im Browser Flohmärkte anlegt; '
+    + 'sie bekommt beim ersten Start des Agenten eine Mail mit ihrem Zugang.')
+  val.PUBLIC_BASE_URL = (await ask('Öffentliche Adresse der Website', val.PUBLIC_BASE_URL || pbUrl)).replace(/\/$/, '')
+  if (/127\.0\.0\.1|localhost/.test(val.PUBLIC_BASE_URL)) {
+    warnLine('Die Adresse zeigt auf localhost — Links in Mails funktionieren dann nur auf diesem Rechner.')
   }
-  if (!val.ADMIN_TOKEN) warnLine('Ohne Token funktionieren die Freigabe-Links nicht.')
-  else ok('Token vorhanden')
+  val.BETREIBER_EMAIL = await ask('E-Mail-Adresse der betreibenden Person', val.BETREIBER_EMAIL || val.ADMIN_EMAIL || '')
+  if (!val.BETREIBER_EMAIL) warnLine('Ohne diese Adresse kann noch niemand Flohmärkte anlegen.')
 
-  // ── 4/6 Veranstaltung + Geocoding ─────────────────────────────────────
-  header('Schritt 4/6 · Veranstaltungsort und Geocoding')
-  hint('Teilnehmende geben nur Straße und Hausnummer an; Ort und PLZ kommen von hier. '
-    + 'Ohne Google-Maps-Key wird nicht geocodiert — Einträge bleiben dann ohne '
-    + 'Koordinaten und tauchen auf der Karte nicht auf.')
-  val.EVENT_PLZ = await ask('PLZ', val.EVENT_PLZ || (cfgText ? configValue(cfgText, 'event_plz') : '') || '')
-  val.EVENT_ORT = await ask('Ort', val.EVENT_ORT || (cfgText ? configValue(cfgText, 'event_ort') : '') || '')
-  val.EVENT_LAND = await ask('Land', val.EVENT_LAND || (cfgText ? configValue(cfgText, 'event_land') : '') || 'Deutschland')
-
+  // ── 4/5 Kartenpins ────────────────────────────────────────────────────
+  header('Schritt 4/5 · Kartenpins')
+  hint('Ein Google-Maps-Schlüssel rechnet Adressen in Koordinaten um. Ohne ihn erscheinen '
+    + 'Stände in der Liste, aber nicht als Pin auf der Karte.')
   for (;;) {
-    val.GOOGLE_MAPS_API_KEY = await ask('Google-Maps-API-Key (leer = kein Geocoding)', val.GOOGLE_MAPS_API_KEY || '')
-    if (!val.GOOGLE_MAPS_API_KEY) { warnLine('Kein Key — Geocoding bleibt aus.'); break }
-    const probe = `Hauptstraße 1, ${val.EVENT_PLZ} ${val.EVENT_ORT}, ${val.EVENT_LAND}`
-    const g = await checkGeocoding(val.GOOGLE_MAPS_API_KEY, probe)
-    if (g.ok && g.zero) { ok('Key gültig (Beispieladresse ergab keinen Treffer — das ist in Ordnung)'); break }
-    if (g.ok) { ok(`Key gültig · Testabfrage: ${g.where} → ${g.lat?.toFixed(5)}, ${g.lon?.toFixed(5)}`); break }
+    val.GOOGLE_MAPS_API_KEY = await ask('Google-Maps-API-Key (leer = keine Pins)', val.GOOGLE_MAPS_API_KEY || '')
+    if (!val.GOOGLE_MAPS_API_KEY) { warnLine('Kein Key — Stände bleiben ohne Pin.'); break }
+    const g = await checkGeocoding(val.GOOGLE_MAPS_API_KEY, 'Unter den Linden 1, 10117 Berlin, Deutschland')
+    if (g.ok) { ok('Key geprüft'); break }
     failLine(`Geocoding-Test fehlgeschlagen: ${g.why}`)
     if (await confirm('Key erneut eingeben?', true)) continue
     warnLine('ungeprüft übernommen'); break
   }
 
-  // ── 5/6 Benachrichtigung ──────────────────────────────────────────────
-  header('Schritt 5/6 · Benachrichtigung')
-  hint('An diese Adresse geht die Mail mit den Annehmen/Ablehnen-Links. Die Basis-URL '
-    + 'steht in diesen Links und in der Bestätigungsmail an Teilnehmende — sie muss von '
-    + 'außen erreichbar sein, nicht nur vom Server selbst.')
-  val.ADMIN_EMAIL = await ask('Admin-E-Mail (Organisation)', val.ADMIN_EMAIL || '')
-  val.PUBLIC_BASE_URL = (await ask('Öffentliche Basis-URL', val.PUBLIC_BASE_URL || pbUrl)).replace(/\/$/, '')
-  if (/127\.0\.0\.1|localhost/.test(val.PUBLIC_BASE_URL)) {
-    warnLine('Basis-URL zeigt auf localhost — Links in Mails funktionieren dann nur auf diesem Rechner.')
-  }
-
-  // ── 6/6 SMTP ──────────────────────────────────────────────────────────
-  header('Schritt 6/6 · Mailversand (SMTP)')
+  // ── 5/5 SMTP ──────────────────────────────────────────────────────────
+  header('Schritt 5/5 · Mailversand (SMTP)')
   hint('Ohne SMTP-Host protokolliert der Agent Mails nur (Dry-Run) — praktisch zum '
     + 'Testen, aber Teilnehmende bekommen dann nichts.')
   val.SMTP_HOST = await ask('SMTP-Host (leer = Dry-Run)', val.SMTP_HOST || '')
@@ -315,10 +281,10 @@ async function main() {
     const s = await checkSmtp(val)
     if (s.ok) {
       ok('SMTP-Verbindung und Anmeldung in Ordnung')
-      if (val.ADMIN_EMAIL && await confirm(`Testmail an ${val.ADMIN_EMAIL} senden?`, false)) {
+      if (val.BETREIBER_EMAIL && await confirm(`Testmail an ${val.BETREIBER_EMAIL} senden?`, false)) {
         try {
           await s.transport.sendMail({
-            from: val.SMTP_FROM, to: val.ADMIN_EMAIL,
+            from: val.SMTP_FROM, to: val.BETREIBER_EMAIL,
             subject: 'HeimatRadar — Testmail aus der Einrichtung',
             text: 'Wenn du das liest, kann der HeimatRadar-Agent Mails versenden.',
           })
@@ -355,17 +321,16 @@ async function main() {
   const shown = [
     ['PocketBase', val.HR_PB_URL],
     ['Superuser', val.HR_SU_EMAIL],
-    ['Veranstaltung', `${val.EVENT_PLZ} ${val.EVENT_ORT}, ${val.EVENT_LAND}`],
     ['Geocoding', val.GOOGLE_MAPS_API_KEY ? 'aktiv' : `${C.yellow}aus${C.reset}`],
-    ['Admin-Mail', val.ADMIN_EMAIL || `${C.yellow}—${C.reset}`],
+    ['Betreiber', val.BETREIBER_EMAIL || `${C.yellow}—${C.reset}`],
     ['Öffentliche URL', val.PUBLIC_BASE_URL],
     ['Mailversand', val.SMTP_HOST ? `${val.SMTP_HOST}:${val.SMTP_PORT}` : `${C.yellow}Dry-Run${C.reset}`],
   ]
   for (const [k, v] of shown) console.log(`   ${C.dim}${k.padEnd(16)}${C.reset}${v}`)
 
   console.log('')
-  hint('Weiter geht es mit `npm start` im Ordner agents/. Wurde config.js geändert, '
-    + 'PocketBase vorher neu starten — Hook-Änderungen werden sonst nicht übernommen.')
+  hint('Weiter geht es mit `npm start` im Ordner agents/. Danach im Browser '
+    + `${val.PUBLIC_BASE_URL}/flohmaerkte.html öffnen und den ersten Flohmarkt anlegen.`)
   console.log('')
 }
 

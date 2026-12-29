@@ -23,7 +23,7 @@
   </article>
 
   <article id="team" hidden>
-    <h3 data-i18n>Organisation</h3>
+    <h3 id="teamTitel" data-i18n>Organisation</h3>
     <div class="hr-table-wrap"><table class="hr-table"><tbody id="teamListe"></tbody></table></div>
     <form id="teamForm" class="hr-form" novalidate>
       <label><span data-i18n>Person per E-Mail-Adresse aufnehmen</span>
@@ -38,6 +38,7 @@
 <script>
   // Termin, Kontakt und Organisation eines Flohmarkts. Schreiben darf der
   // Agent; er prüft, ob der Auftrag aus der Organisation dieses Ortes kommt.
+  // An der Wurzel der Website verwaltet dieselbe Seite die Betreiber.
   HR.ready.then(async ({ client }) => {
     const t = (s, w) => HR_I18N.t(s, w)
     const $ = (id) => document.getElementById(id)
@@ -53,9 +54,10 @@
       catch (e) { console.error(command, e); return { ok: false, code: '' } }
     }
 
-    // Der Haupt-Flohmarkt steht in config.js auf dem Server; hier gibt es für
-    // ihn nur die Organisation.
-    if (client.market) {
+    if (!client.market) {
+      $('teamTitel').dataset.i18n = 'Betreiber'
+      $('teamTitel').textContent = t('Betreiber')
+    } else {
       let markt = (await client.ajna.publicSettings())['heimatradar.market.' + client.market]
       if (typeof markt === 'string') markt = JSON.parse(markt)
       marktFuellen(form, markt || {})
@@ -86,7 +88,7 @@
         const weg = document.createElement('button')
         weg.type = 'button'; weg.className = 'hr-mini secondary outline'; weg.textContent = t('entfernen')
         weg.addEventListener('click', async () => {
-          if (!confirm(t('{wer} aus der Organisation entfernen?', { wer: p.email }))) return
+          if (!confirm(t('{wer} entfernen?', { wer: p.email }))) return
           weg.disabled = true
           const e = await auftrag('team_remove', { member: p.id })
           fehler(e.ok ? '' : auftragFehler(e.code))

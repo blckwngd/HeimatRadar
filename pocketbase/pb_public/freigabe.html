@@ -1,4 +1,4 @@
-<!-- ERZEUGT von tools/build-pages.mjs aus frontend/freigabe.html — NICHT hier ändern.
+<!-- ERZEUGT von tools/build-pages.mjs aus frontend/start.html — NICHT hier ändern.
      Struktur und deutsche Texte stehen in frontend/, Übersetzungen in inc/heimatradar/lang/. -->
 <!DOCTYPE html>
 <html data-languages="de,en,tr,pl,uk" lang="de" data-theme="light">
@@ -16,7 +16,7 @@
   <script src="inc/heimatradar/heimatradar.js"></script>
   <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
-  <title data-i18n>Eintrag freigeben</title>
+  <title data-i18n>Flohmärkte</title>
 </head>
 <body>
 
@@ -63,11 +63,11 @@
   </div>
 </nav>
 
-  <article>
-    <h2 data-i18n>Eintrag freigeben</h2>
-    <p id="status" aria-live="polite" data-i18n>Einen Moment …</p>
-    <p><a href="karte.html" role="button" class="secondary" data-i18n>Zur Karte aller Stände</a></p>
-  </article>
+  <div id="auswahl" hidden>
+    <h2 data-i18n>Flohmärkte</h2>
+    <p id="leer" hidden data-i18n>Es gibt noch keinen Flohmarkt.</p>
+    <div id="liste"></div>
+  </div>
 
   <footer class="hr-footer">
   <small data-i18n><a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> ist Open Source 💚</small>
@@ -75,65 +75,49 @@
 </main>
 
 <script>
-  // Der Link aus der Admin-Mail: ?id=…&aktion=annehmen|ablehnen&token=…
-  //
-  // Diese Seite schickt das Kommando ANONYM über Ajnas generische Route
-  // (/api/agents/heimatradar/command) an den HeimatRadar-Agenten. Der Server
-  // prüft nichts und kennt kein Geheimnis — er reicht durch. Der Agent prüft
-  // das Token, das er selbst signiert hat, und antwortet über ein Chat-Topic,
-  // auf das diese Seite hört. So braucht Ajna keine HeimatRadar-Routen.
+  // Startseite der Installation. Bei genau einem Flohmarkt geht es gleich
+  // weiter, sonst wird ausgewählt. Dieselbe Seite liegt auch unter karte.html,
+  // registrierung.html usw. und führt dann auf die gleichnamige Seite des
+  // Flohmarkts, damit alte Adressen gültig bleiben.
   HR.ready.then(async ({ client }) => {
-    const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
-    const status = document.getElementById('status')
-    const sag = (text, art) => { status.textContent = text; status.className = art ? 'hr-' + art : '' }
+    const t = (s, w) => HR_I18N.t(s, w)
+    const datei = location.pathname.split('/').pop()
+    const seite = /^(karte|registrierung|registriert|druck|konto|orga|freigabe)\.html$/.test(datei) ? datei : 'karte.html'
 
-    const p = new URLSearchParams(location.search)
-    const id = p.get('id') || '', aktion = p.get('aktion') || '', token = p.get('token') || ''
-    if (!/^[a-z0-9]{15}$/.test(id) || !['annehmen', 'ablehnen'].includes(aktion) || !token) {
-      return sag(t('Dieser Link ist unvollständig.'), 'error')
-    }
+    let einstellungen = {}
+    try { einstellungen = await client.ajna.publicSettings() }
+    catch (e) { console.error('Flohmärkte nicht lesbar:', e) }
+    const tag = (m) => String(m.date).split('.').reverse().join('-')
+    const alle = Object.entries(einstellungen)
+      .filter(([key]) => key.startsWith('heimatradar.market.'))
+      .map(([, v]) => { try { return typeof v === 'string' ? JSON.parse(v) : v } catch (_) { return null } })
+      .filter(m => m && m.slug && m.date)
+      .sort((a, b) => tag(a).localeCompare(tag(b)))
+    // Vergangene nur zeigen, wenn nichts anderes ansteht.
+    const heute = new Date().toLocaleDateString('sv-SE')
+    const kommende = alle.filter(m => tag(m) >= heute)
+    const maerkte = kommende.length ? kommende : alle
 
-    // Antwortadresse: zufällig je Aufruf, damit niemand fremde Antworten liest.
-    const antwort = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '')
-    let fertig = false
-    try {
-      await client.pb.realtime.subscribe('chat:' + antwort, (msg) => {
-        const m = typeof msg === 'string' ? JSON.parse(msg) : msg
-        fertig = true
-        sag(t(m.text || ''), m.meta && m.meta.ok ? 'ok' : 'error')
-      })
-    } catch (err) { console.warn('[freigabe] kein Rückkanal:', err.message) }
+    if (maerkte.length === 1) return location.replace(maerkte[0].slug + '/' + seite + location.search)
 
-    // Das Token selbst verlässt die Seite NICHT: Realtime-Topics sind für jedes
-    // angemeldete Konto mitlesbar. Gesendet wird ein Nachweis, gebunden an
-    // Aktion, Objekt, Antwortadresse und Zeit — für Mitleser wertlos, weil die
-    // Antwortadresse nur einmal gilt (siehe nachweisGueltig im Agenten).
-    if (!(window.crypto && crypto.subtle && crypto.subtle.importKey)) {
-      return sag(t('Diese Seite braucht eine sichere Verbindung (https).'), 'error')
+    for (const m of maerkte) {
+      const art = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p')
+      h.textContent = m.name
+      p.textContent = `${m.date} · ${m.zip} ${m.city}`
+      const knopf = (text, ziel, art) => {
+        const a = document.createElement('a')
+        a.href = `${m.slug}/${ziel}${location.search}`; a.setAttribute('role', 'button'); a.className = art
+        a.dataset.i18n = text; a.textContent = t(text)
+        return a
+      }
+      const zeile = document.createElement('p')
+      if (seite === 'karte.html' || seite === 'registrierung.html') zeile.append(knopf('Karte', 'karte.html', ''), ' ', knopf('Stand anmelden', 'registrierung.html', 'secondary'))
+      else zeile.append(knopf('Weiter', seite, ''))
+      art.append(h, p, zeile)
+      document.getElementById('liste').append(art)
     }
-    const nachweis = async (schluessel, text) => {
-      const enc = new TextEncoder()
-      const key = await crypto.subtle.importKey('raw', enc.encode(schluessel), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-      const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(text)))
-      return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    }
-    const ts = Date.now()
-    const proof = await nachweis(token, `${aktion}:${id}:${antwort}:${ts}`)
-
-    sag(t(aktion === 'annehmen' ? 'Eintrag wird angenommen …' : 'Eintrag wird abgelehnt …'))
-    let res
-    try { res = await client.ajna.sendAgentCommand('heimatradar', aktion, { id, ts, antwort, proof }) }
-    catch (err) {
-      console.warn('[freigabe]', err)
-      return sag(t('Der Aufruf ist fehlgeschlagen. Bitte später erneut versuchen.'), 'error')
-    }
-    // delivered = 0: niemand hört zu — der Agent läuft gerade nicht.
-    if (!res || !res.delivered) {
-      return sag(t('Der HeimatRadar-Dienst läuft gerade nicht. Bitte später erneut versuchen — der Link bleibt gültig.'), 'error')
-    }
-    setTimeout(() => {
-      if (!fertig) sag(t('Keine Rückmeldung erhalten. Prüfe auf der Karte, ob der Stand erschienen ist.'), 'error')
-    }, 15000)
+    document.getElementById('leer').hidden = maerkte.length > 0
+    document.getElementById('auswahl').hidden = false
   })
 </script>
 

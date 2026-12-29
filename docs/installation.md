@@ -10,8 +10,8 @@ Domain, ein Befehl. Alles andere macht der Installer.
 |---|---|---|
 | **Linux-Server** mit Debian 12 oder Ubuntu 22.04+ | alles läuft dort | root-Zugang (SSH), 1 GB RAM genügt |
 | **Domain**, die auf den Server zeigt | HTTPS, Freigabe-Links, Standortabfrage | A-Eintrag beim Domain-Anbieter auf die IP des Servers; Ports 80 und 443 offen |
-| **E-Mail-Adresse** der Verwaltung | Anmeldename, Benachrichtigungen | |
-| optional: **Google-Maps-API-Schlüssel** | Kartenpins aus Adressen | „Geocoding API“ aktivieren, siehe [Konfiguration](konfiguration.md) |
+| **deine E-Mail-Adresse** | Anmeldename | |
+| optional: **Google-Maps-API-Schlüssel** | Kartenpins aus Adressen | „Geocoding API“ aktivieren, siehe [Einstellungen](konfiguration.md) |
 | optional: **SMTP-Zugang** | Mailversand | Server, Port, Benutzer, Passwort deines Mail-Anbieters |
 
 Ohne Domain läuft alles über die IP-Adresse und ohne HTTPS — zum Ausprobieren
@@ -33,28 +33,40 @@ Das Skript erledigt vier Dinge und sagt bei jedem, was es tut:
    `/opt/heimatradar`, Ajna nach `/opt/heimatradar/ajna`.
 3. **PocketBase** (Datenbank + API, eine einzige Datei) und die Abhängigkeiten
    des Agenten und des Ajna-Clients.
-4. **Einrichtungsassistent** — fünf Fragen mit Erklärtext:
+4. **Einrichtungsassistent** — vier Fragen mit Erklärtext:
 
 | Schritt | Frage | Was passiert damit |
 |---|---|---|
 | 1 | Domain (und Subdomain für den Ajna-Client, Vorgabe `ajna.<Domain>`) | Caddy holt die Zertifikate, PocketBase kennt seine öffentliche Adresse |
-| 2 | E-Mail-Adresse der Verwaltung | Superuser-Login (Passwort wird erzeugt), Empfänger der Benachrichtigungen |
-| 3 | Postleitzahl, Ort, Land | Adressvervollständigung bei der Anmeldung; die Kartenmitte wird daraus bestimmt |
-| 4 | Google-Maps-Schlüssel (optional) | Kartenpins; wird mit einer echten Abfrage geprüft |
-| 5 | SMTP (optional) | Benachrichtigung, Bestätigung, Passwort-Mail; Verbindung wird geprüft |
+| 2 | deine E-Mail-Adresse | dein Zugang, um Flohmärkte anzulegen und die Datenbank zu verwalten (Passwort wird erzeugt) |
+| 3 | Google-Maps-Schlüssel (optional) | Kartenpins; wird mit einer echten Abfrage geprüft |
+| 4 | SMTP (optional) | Benachrichtigung, Bestätigung, Passwort-Mail; Verbindung wird geprüft |
 
-Nach einer Zusammenfassung richtet der Assistent alles ein: Konfiguration,
-Datenbank mit Superuser, drei Dienste (`heimatradar-pocketbase`,
-`heimatradar-agent`, `heimatradar-ajna-api`), Caddy, den Befehl `heimatradar`
+Nach Ort und Termin fragt er nicht: Das gibst du danach im Browser ein.
+
+Nach einer Zusammenfassung richtet der Assistent alles ein: Datenbank mit
+Superuser, drei Dienste (`heimatradar-pocketbase`, `heimatradar-agent`,
+`heimatradar-ajna-api`), Caddy, den Befehl `heimatradar`
 und die Instanz-Einstellungen (Adresse, Mailversand, Proxy-Vertrauen, tägliche
 Sicherung, Ajna-Client nur für Superuser).
 
 Am Ende stehen die **Zugangsdaten** auf dem Bildschirm und in
-`/root/heimatradar-zugangsdaten.txt` (nur für root lesbar). Anmeldename ist
-die E-Mail-Adresse, das Passwort ist zufällig erzeugt. Du kannst es in der
-Verwaltung (`https://<Domain>/_/`) ändern — trage es dann auch in
-`/opt/heimatradar/agents/.env` bei `HR_SU_PASSWORD` ein und starte den
-Agenten neu (`heimatradar neustart`), sonst kann er sich nicht mehr anmelden.
+`/root/heimatradar-zugangsdaten.txt` (nur für root lesbar).
+
+## Der erste Flohmarkt
+
+`https://<Domain>/flohmaerkte.html` öffnen, mit den Zugangsdaten anmelden und dem
+Assistenten folgen. Alles Weitere:
+[Flohmärkte anlegen und organisieren](flohmaerkte.md).
+
+## Passwörter
+
+Die Zugangsdaten gelten für zwei getrennte Konten:
+
+| Konto | wofür | Passwort ändern |
+|---|---|---|
+| Website | Flohmärkte anlegen | in der Verwaltung unter *Collections → users* |
+| Verwaltung (`https://<Domain>/_/`) | Datenbank, Sicherungen | dort oben rechts. **Danach** auch in `/opt/heimatradar/agents/.env` bei `HR_SU_PASSWORD` eintragen und `heimatradar neustart` ausführen, sonst kann sich der Agent nicht mehr anmelden |
 
 ## Danach: der Befehl `heimatradar`
 
@@ -76,7 +88,7 @@ Ohne SMTP stehen die Annehmen/Ablehnen-Links im Protokoll des Agenten:
 |---|---|
 | `/opt/heimatradar` | HeimatRadar (Git-Klon); Website unter `pocketbase/pb_public`, Agent unter `agents/` |
 | `/opt/heimatradar/pocketbase/pb_data` | Datenbank, Sicherungen (`backups/`), hochgeladene Dateien |
-| `/opt/heimatradar/pocketbase/pb_hooks/config.js` | Veranstaltung, Kartenmitte, Sprachen — siehe [Konfiguration](konfiguration.md) |
+| `/opt/heimatradar/pocketbase/pb_public/<ort>/` | Seiten der einzelnen Flohmärkte; erzeugt der Agent |
 | `/opt/heimatradar/agents/.env` | Zugangsdaten des Agenten (Superuser, Google, SMTP); nur für `heimatradar` lesbar |
 | `/opt/heimatradar/ajna` | Ajna (Git-Klon): Web-Client und Backend für `ajna.<Domain>` |
 | `/etc/caddy/Caddyfile` | Webserver; erzeugt aus `deploy/Caddyfile.template` |
@@ -106,7 +118,7 @@ Vorgaben:
 ```bash
 cat > antworten.json <<'EOF'
 { "domain": "flohmarkt.example.org", "ajnaDomain": "ajna.flohmarkt.example.org",
-  "adminEmail": "orga@example.org", "plz": "56567", "ort": "Neuwied", "land": "Deutschland",
+  "adminEmail": "du@example.org",
   "googleKey": "", "smtpHost": "", "los": true }
 EOF
 HR_ANTWORTEN=$PWD/antworten.json bash install.sh
@@ -121,13 +133,15 @@ Antwortdatei stehen im Kopf von `tools/installer.mjs`.
 - **Kein Zertifikat, Seite nicht erreichbar:** `heimatradar logs caddy`. Meist
   zeigt die Domain noch nicht auf den Server oder Port 80/443 ist zu.
 - **Stände ohne Kartenpin:** kein oder ungültiger Google-Schlüssel —
-  `heimatradar setup` und Schritt 4 nachtragen; der Agent holt fehlende
+  `heimatradar setup` und Schritt 3 nachtragen; der Agent holt fehlende
   Koordinaten beim nächsten Start nach.
 - **Keine Mails:** `heimatradar logs agent` zeigt „DRY-RUN“, wenn kein SMTP
   gesetzt ist. Die Passwort-Mail an Teilnehmende verschickt PocketBase selbst —
   dessen SMTP steht in der Verwaltung unter *Settings → Mail settings* (der
   Assistent trägt beide gleich ein).
-- **Agent meldet sich nicht an:** Passwort in der Verwaltung geändert? Siehe
-  oben, `agents/.env` nachziehen.
+- **Agent meldet sich nicht an:** Passwort der Verwaltung geändert? Siehe
+  [Passwörter](#passwörter).
+- **„Dafür fehlt dir die Berechtigung“ beim Anlegen:** Das Konto gehört nicht zu
+  den Betreibern. `heimatradar logs agent` zeigt beim Start, ob es welche gibt.
 - **Alles auf Anfang:** Dienste stoppen, `/opt/heimatradar/pocketbase/pb_data`
   wegkopieren oder löschen, Installer erneut ausführen.
