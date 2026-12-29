@@ -68,6 +68,14 @@ Die Zugangsdaten gelten für zwei getrennte Konten:
 | Website | Flohmärkte anlegen | in der Verwaltung unter *Collections → users* |
 | Verwaltung (`https://<Domain>/_/`) | Datenbank, Sicherungen | dort oben rechts. **Danach** auch in `/opt/heimatradar/agents/.env` bei `HR_SU_PASSWORD` eintragen und `heimatradar neustart` ausführen, sonst kann sich der Agent nicht mehr anmelden |
 
+## Eigene Domains für einzelne Orte
+
+Ein Flohmarkt kann zusätzlich eine eigene Adresse bekommen, etwa
+`flohmarkt.bendorf.de`. Der Webserver ist darauf vorbereitet, siehe
+[Anleitung](flohmaerkte.md#eine-eigene-domain-für-einen-ort). Installationen von
+vor Januar 2027 brauchen dafür einmal `heimatradar update` und danach
+`heimatradar setup`.
+
 ## Danach: der Befehl `heimatradar`
 
 | Befehl | Wirkung |

@@ -51,4 +51,4 @@
         reverse_proxy 127.0.0.1:8090
     }
 }
-{{AJNA_BLOCK}}
+{{AJNA_BLOCK}}{{DOMAINS_BLOCK}}

@@ -25,3 +25,6 @@ pocketbase/pb_public/inc/heimatradar/lang/de.js
 # Seiten weiterer Flohmärkte: erzeugt der Agent aus den Einstellungen
 /pocketbase/pb_public/*/
 !/pocketbase/pb_public/inc/
+
+# Verweise für eigene Domains, legt der Agent an
+/pocketbase/domains/

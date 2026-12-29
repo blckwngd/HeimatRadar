@@ -18,6 +18,7 @@
   <article id="angaben" hidden>
     <form id="marktForm" class="hr-form" novalidate>
     <!--#include markt-form-->
+    <p id="domainStand" class="hr-note" role="status" hidden></p>
     <button type="submit" id="btnSpeichern" data-i18n>Speichern</button>
     </form>
   </article>
@@ -62,6 +63,8 @@
       if (typeof markt === 'string') markt = JSON.parse(markt)
       marktFuellen(form, markt || {})
       $('angaben').hidden = false
+      if (await client.istBetreiber()) form.querySelector('.nurBetreiber').hidden = false
+      domainZeigen(client, $('domainStand'))
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault()
         const btn = $('btnSpeichern')
@@ -71,6 +74,7 @@
         marktFehler(form, r.errors)?.focus()
         if (!r.ok) return fehler(auftragFehler(r.code))
         melde('Gespeichert.')
+        domainZeigen(client, $('domainStand'))
         if (!r.place_found) fehler(t('Der Ort wurde auf der Karte nicht gefunden. Bitte Postleitzahl und Ort in den Einstellungen prüfen.'))
       })
     }

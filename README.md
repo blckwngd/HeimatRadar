@@ -33,7 +33,8 @@ Aushang mit QR-Code am Bäcker.
   Anzahl. Name, E-Mail und Telefon sieht nur die Organisation. Sieben Tage nach
   dem Termin wird gelöscht.
 - **Beliebig viele Orte.** Ein Assistent im Browser legt Flohmärkte an, jeder mit
-  eigener Organisation und getrennten Teilnehmerdaten.
+  eigener Organisation und getrennten Teilnehmerdaten, auf Wunsch unter eigener
+  Domain.
 - **Mehrsprachig.** Deutsch, Englisch, Türkisch, Polnisch und Ukrainisch.
 - **Ein Server, ein Befehl.** Installer für Debian/Ubuntu mit automatischem
   HTTPS, Diensten, täglicher Sicherung und Zugangsdaten.

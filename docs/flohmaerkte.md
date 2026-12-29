@@ -87,10 +87,27 @@ Auftragsverarbeitung (Art. 28 DSGVO).
 
 ## Eine eigene Domain für einen Ort
 
-Eine Weiterleitung genügt. Auf dem Server in der Caddy-Konfiguration:
+Ein Flohmarkt kann zusätzlich unter einer eigenen Adresse erreichbar sein, zum
+Beispiel `flohmarkt.bendorf.de`. Das ist freiwillig und geht auch nachträglich.
 
-```
-flohmarkt.anderer-ort.de {
-    redir https://<deine-domain>/<ort>/karte.html
-}
-```
+1. **In HeimatRadar:** die Adresse bei **Eigene Domain** eintragen, im Assistenten
+   oder später in den Einstellungen des Flohmarkts. Das dürfen nur Betreiber.
+2. **Beim Anbieter der Domain:** einen CNAME-Eintrag anlegen. Das macht, wer die
+   Domain verwaltet, hier also `bendorf.de`.
+
+   | Name | Typ | Ziel |
+   |---|---|---|
+   | `flohmarkt` | CNAME | `<deine-domain>` |
+
+3. **Warten.** Bis der Eintrag wirkt, können einige Stunden vergehen. In den
+   Einstellungen steht, ob die Adresse schon erreichbar ist. Um HTTPS musst du
+   dich nicht kümmern.
+
+Sobald die Adresse erreichbar ist, steht sie in den Mails und im QR-Code der
+Druckansicht. Die normale Adresse `<deine-domain>/<ort>/` funktioniert weiter. An
+jeder der beiden Adressen meldet man sich einzeln an, mit demselben Passwort.
+
+Bleibt es bei „noch nicht erreichbar“, ist meist der CNAME-Eintrag falsch
+geschrieben. Wurde HeimatRadar nicht mit dem Installer eingerichtet, fehlt
+vielleicht der passende Teil im Webserver, siehe
+[Eigene Domains im Webserver](setup-bestehendes-ajna.md#eigene-domains-im-webserver).

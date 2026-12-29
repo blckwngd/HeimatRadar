@@ -107,6 +107,9 @@
       <label class="nurNeu" hidden><span data-i18n>Adresse der Website</span>
         <input type="text" name="slug" maxlength="40" autocapitalize="none" autocomplete="off" spellcheck="false">
         <small id="slugVorschau"></small></label>
+      <label class="nurBetreiber" hidden><span data-i18n>Eigene Domain</span>
+        <input type="text" name="domain" maxlength="200" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <small data-i18n>(optional) zum Beispiel flohmarkt.musterdorf.de</small></label>
     </section>
 
     <section class="hr-schritt" data-schritt="termin">
@@ -159,6 +162,7 @@
     <h3 data-i18n>Der Flohmarkt ist angelegt.</h3>
     <p><a id="fertigLink" href="#"></a></p>
     <p data-i18n>Die Organisator:innen haben eine Mail mit ihrem Zugang bekommen.</p>
+    <p id="fertigDomain" class="hr-note" role="status" hidden></p>
     <p id="fertigOhneOrt" class="hr-error" hidden data-i18n>Der Ort wurde auf der Karte nicht gefunden. Bitte Postleitzahl und Ort in den Einstellungen prüfen.</p>
     <p id="fertigTeam" class="hr-error" hidden></p>
     <button type="button" id="btnFertig" class="secondary" data-i18n>Zur Übersicht</button>
@@ -182,7 +186,7 @@
     const schritte = [...form.querySelectorAll('.hr-schritt')]
     const wurzel = new URL('.', location.href).href
     let aktuell = 0, slugVonHand = false
-    form.querySelector('.nurNeu').hidden = false
+    for (const el of form.querySelectorAll('.nurNeu, .nurBetreiber')) el.hidden = false
 
     const fehler = (text) => { $('fehler').textContent = text || ''; $('fehler').hidden = !text }
     const zeige = (id) => { for (const x of ['uebersicht', 'assistent', 'fertig']) $(x).hidden = x !== id }
@@ -243,6 +247,7 @@
         ['Name des Flohmarkts', m.name],
         ['Ort', `${m.zip} ${m.city}, ${m.country}`],
         ['Adresse der Website', wurzel + marktFeld(form, 'slug').value + '/'],
+        ...(m.domain ? [['Eigene Domain', m.domain]] : []),
         ['Termin', `${m.date.split('-').reverse().join('.')}, ${m.time_from}–${m.time_to}`],
         ['Kontakt', `${m.contact_email}, ${m.contact_phone}`],
         ['Verantwortlich für den Datenschutz', m.controller],
@@ -261,7 +266,7 @@
     function lueckenIm(abschnitt) {
       const errors = {}
       for (const el of abschnitt.querySelectorAll('[name]')) {
-        if (!el.value.trim() && !['area', 'country'].includes(el.name)) errors[el.name] = 'missing'
+        if (!el.value.trim() && !['area', 'country', 'domain'].includes(el.name)) errors[el.name] = 'missing'
         else if (!el.checkValidity()) errors[el.name] = 'invalid'
       }
       return errors
@@ -301,6 +306,7 @@
         $('fertigTeam').hidden = !r.failed.length
         $('fertigTeam').textContent = t('Nicht aufgenommen: {liste}', { liste: r.failed.join(', ') })
         zeige('fertig')
+        domainZeigen(client, $('fertigDomain'), r.slug)
       } catch (e) {
         console.error('Anlegen fehlgeschlagen:', e)
         fehler(auftragFehler(''))

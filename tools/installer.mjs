@@ -342,10 +342,11 @@ async function main() {
   // 4) Caddy
   const caddyfile = fuelle(readFileSync(join(DEPLOY, 'Caddyfile.template'), 'utf8'), {
     ACME_EMAIL: adminEmail,
-    GLOBAL_EXTRA: domain ? '' : '    auto_https off\n',
+    GLOBAL_EXTRA: domain ? '    on_demand_tls {\n        ask http://127.0.0.1:8182\n    }\n' : '    auto_https off\n',
     HSTS: domain ? '        Strict-Transport-Security "max-age=31536000; includeSubDomains"\n' : '',
     HR_SITE: domain || ':80',
     AJNA_SITE: mitAjna ? (domain ? ajnaDomain : ':8081') : '',
+    DOMAINS_BLOCK: domain ? fuelle(readFileSync(join(DEPLOY, 'Caddyfile.domains.template'), 'utf8'), { ROOT }) : '',
     AJNA_BLOCK: mitAjna ? fuelle(readFileSync(join(DEPLOY, 'Caddyfile.ajna.template'), 'utf8'), { AJNA_SITE: domain ? ajnaDomain : ':8081', AJNA_CLIENT: join(AJNA, 'client') }) : '',
   })
   mkdirSync('/etc/caddy', { recursive: true })

@@ -26,7 +26,7 @@
 //   node tools/build-pages.mjs           # erzeugen
 //   node tools/build-pages.mjs --check   # nur prüfen (Exit 1 = veraltet)
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync, lstatSync, readlinkSync, symlinkSync, unlinkSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -34,6 +34,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'frontend')
 const PARTIALS = join(SRC, '_partials')
 const OUT = join(ROOT, 'pocketbase', 'pb_public')
+const DOMAINS = join(ROOT, 'pocketbase', 'domains')
 const LANG_DIR = join(OUT, 'inc', 'heimatradar', 'lang')
 const HOOK_CONFIG = join(ROOT, 'pocketbase', 'pb_hooks', 'config.js')
 const CHECK = process.argv.includes('--check')
@@ -367,6 +368,29 @@ export function removeMarketPages(slug, outDir = OUT) {
   if (owner !== slug) return false
   rmSync(dir, { recursive: true, force: true })
   return true
+}
+
+/**
+ * Eigene Domains: pocketbase/domains/<domain> verweist auf den Seitenordner des
+ * Flohmarkts. Der Webserver findet darüber die Seiten und holt nur für Namen,
+ * die hier liegen, ein Zertifikat (deploy/Caddyfile.domains.template). So
+ * braucht eine neue Domain keine Änderung am Webserver.
+ * @param {Map<string,string>} wanted Domain → Slug
+ */
+export function linkDomains(wanted, dir = DOMAINS, outDir = OUT) {
+  if (!wanted.size && !existsSync(dir)) return
+  mkdirSync(dir, { recursive: true, mode: 0o755 })
+  const target = (slug) => join(outDir, slug)
+  for (const name of readdirSync(dir)) {
+    const link = join(dir, name)
+    if (!lstatSync(link).isSymbolicLink()) continue   // nicht von hier
+    const slug = wanted.get(name)
+    if (!slug || resolve(readlinkSync(link)) !== resolve(target(slug))) unlinkSync(link)
+  }
+  for (const [domain, slug] of wanted) {
+    const link = join(dir, domain)
+    if (!existsSync(link)) symlinkSync(target(slug), link, 'junction')   // Art zählt nur unter Windows
+  }
 }
 
 // ─── Lauf ──────────────────────────────────────────────────────────────────

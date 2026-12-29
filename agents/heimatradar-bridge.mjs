@@ -31,7 +31,7 @@ import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
 import { MARKET_KEY_PREFIX, slugProblem, validateMarket, siteConfig, parseDate, expiryOf, isEmail }
   from './markets.mjs'
-import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages } from '../tools/build-pages.mjs'
+import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages, linkDomains } from '../tools/build-pages.mjs'
 
 if (typeof globalThis.EventSource !== 'function') globalThis.EventSource = EventSource
 
@@ -261,11 +261,13 @@ const jsonValue = (v) => {
 function registerMarket(data) {
   const slug = data.slug
   const end = expiryOf(data.date, data.cleanup_days ?? 7)
+  const before = markets.get(slug)
   markets.set(slug, {
     slug, name: data.name, group: data.group,
     expiryIso: end && end.getTime() > Date.now() ? end.toISOString() : null,
     signupOpen: data.signup_open !== false,
     zip: data.zip, city: data.city, country: data.country, coords: data.coords || null,
+    domainLive: !!data.domain && before?.data.domain === data.domain && before.domainLive,
     data,
   })
   return markets.get(slug)
@@ -287,8 +289,48 @@ async function loadMarkets() {
   }
 }
 
+// ── Eigene Domain ──────────────────────────────────────────────────────────
+//
+// Ein Flohmarkt darf zusätzlich unter einer eigenen Domain erreichbar sein. In
+// Mails und QR-Codes steht sie ERST, WENN SIE ANTWORTET: Der DNS-Eintrag liegt
+// bei jemand anderem und kommt oft Tage später oder mit Tippfehler. Unter
+// `/<slug>/` bleiben die Seiten immer erreichbar.
+const DOMAIN_CHECK_MS = 60 * 60 * 1000
+const homeHost = () => new URL(cfg.publicBaseUrl).hostname
+
+function syncDomains() {
+  const wanted = new Map([...markets.values()].filter(m => m.data.domain).map(m => [m.data.domain, m.slug]))
+  try { linkDomains(wanted) } catch (err) { log('⚠ [domain] Verweise nicht angelegt: ' + (err?.message || err)) }
+}
+
+function domainProblem(domain, slug) {
+  if (!domain) return null
+  if (domain === homeHost()) return 'reserved'
+  return [...markets.values()].some(m => m.slug !== slug && m.data.domain === domain) ? 'taken' : null
+}
+
+/** Zeigt die Domain auf die Seiten dieses Flohmarkts? Beim ersten Mal entsteht dabei das Zertifikat. */
+async function checkDomain(market) {
+  const { domain } = market.data
+  if (!domain) return false
+  let live = false
+  try {
+    const r = await fetch(`https://${domain}/config.json`, { redirect: 'error', signal: AbortSignal.timeout(15000) })
+    live = r.ok && (await r.json()).market === market.slug
+  } catch { /* noch kein DNS-Eintrag, kein Zertifikat oder fremder Server */ }
+  if (markets.get(market.slug) === market && live !== market.domainLive) {
+    market.domainLive = live
+    log(`[domain] ${domain} (${market.slug}): ${live ? 'erreichbar' : 'nicht mehr erreichbar'}`)
+    buildPages(market)
+  }
+  return live
+}
+
+const checkDomains = () => Promise.all([...markets.values()].map(checkDomain))
+
 function buildPages(market) {
-  const n = writeMarketPages(market.slug, siteConfig(siteDefaults, market.data), wordings)
+  const urls = { home: cfg.publicBaseUrl.replace(/\/?$/, '/'), url: market.domainLive ? `https://${market.data.domain}/` : '' }
+  const n = writeMarketPages(market.slug, siteConfig(siteDefaults, market.data, urls), wordings)
   if (n) log(`[markt] ${market.slug}: ${n} Seite(n) erzeugt`)
 }
 
@@ -303,6 +345,7 @@ async function saveMarket(data) {
   await putSetting(MARKET_KEY_PREFIX + data.slug, data, 'Flohmarkt, verwaltet vom HeimatRadar-Agenten — Änderungen über einstellungen.html.')
   const m = registerMarket(data)
   buildPages(m)
+  syncDomains()
   return m
 }
 
@@ -661,6 +704,7 @@ const AKTIONEN = ['annehmen', 'ablehnen']
 
 /** Adresse einer Frontend-Seite — PUBLIC_BASE_URL ist, wo die Website liegt. */
 function seite(name, market = null) {
+  if (market?.domainLive) return `https://${market.data.domain}/${name}`
   const dir = market?.slug ? market.slug + '/' : ''
   return new URL(dir + name, cfg.publicBaseUrl.replace(/\/?$/, '/')).href
 }
@@ -1209,10 +1253,12 @@ const JOBS = {
     const slug = String(st.data?.slug || '')
     const problem = slugProblem(slug) || (markets.has(slug) ? 'taken' : null)
     if (problem) errors.slug = problem
+    const domainTaken = domainProblem(value.domain, slug)
+    if (domainTaken) errors.domain = domainTaken
     const team = [...new Set((Array.isArray(st.data?.team) ? st.data.team : []).map(m => String(m).trim().toLowerCase()).filter(Boolean))]
     if (!team.length) errors.team = 'missing'
     else if (team.length > 10 || !team.every(isEmail)) errors.team = 'invalid'
-    if (!ok || problem || errors.team) return { ok: false, code: 'fields', errors }
+    if (!ok || problem || domainTaken || errors.team) return { ok: false, code: 'fields', errors }
 
     const coords = await geocodePlace(value)
     const group = await ajna.pb.collection('groups').create({ name: `HeimatRadar ${slug}`, members: [] })
@@ -1240,8 +1286,12 @@ const JOBS = {
   async update(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
-    const { ok, value, errors } = validateMarket(st.data)
-    if (!ok) return { ok: false, code: 'fields', errors }
+    // Die Domain gehört zur Installation: nur Betreiber ändern sie.
+    const domain = await isOperator(userId) ? st.data?.domain : market.data.domain
+    const { ok, value, errors } = validateMarket({ ...st.data, domain })
+    const domainTaken = domainProblem(value.domain, market.slug)
+    if (domainTaken) errors.domain = domainTaken
+    if (!ok || domainTaken) return { ok: false, code: 'fields', errors }
     const moved = value.zip !== market.zip || value.city !== market.city || value.country !== market.country
     const coords = moved || !market.coords ? await geocodePlace(value) : market.coords
     const next = await saveMarket({ ...market.data, ...value, coords })
@@ -1250,6 +1300,12 @@ const JOBS = {
       await ensureContact(rec, next)
     }
     return { ok: true, code: 'saved', place_found: !!coords }
+  },
+
+  async domain_check(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market?.slug) return denied
+    return { ok: true, code: 'domain', domain: market.data.domain || '', live: await checkDomain(market), target: homeHost() }
   },
 
   async team_list(userId, st) {
@@ -1296,6 +1352,7 @@ const JOBS = {
       .then(r => ajna.pb.collection('settings').delete(r.id)).catch(err => { if (err?.status !== 404) throw err })
     await ajna.pb.collection('groups').delete(market.group).catch(err => log('[markt] Gruppe: ' + (err?.message || err)))
     removeMarketPages(market.slug)
+    syncDomains()
     return { ok: true, code: 'removed' }
   },
 }
@@ -1433,6 +1490,7 @@ async function main() {
   await checkExpiryCron()
   await ensureOperators()
   await loadMarkets()
+  syncDomains()
 
   await ajna.refreshObjects()   // lädt Objekte + aktiviert das Realtime-Abo (Ajna)
   await bootSweep()
@@ -1469,6 +1527,8 @@ async function main() {
   }, { public: true })
 
   log('[agent] läuft — warte auf Events. Strg+C zum Beenden.')
+  checkDomains()
+  setInterval(checkDomains, DOMAIN_CHECK_MS)
   findMissingPlaces().catch(err => log('[geo] Fehler: ' + (err?.message || err)))
 }
 

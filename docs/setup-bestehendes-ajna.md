@@ -43,6 +43,19 @@ Eine Konfigurationsdatei ist nicht nötig. Der Agent schreibt für jeden Flohmar
 einen Ordner nach `pocketbase/pb_public/`. Er muss deshalb auf demselben Rechner
 laufen und dort schreiben dürfen, und der Webserver muss die Dateien lesen können.
 
+### Eigene Domains im Webserver
+
+Nur nötig, wenn einzelne Flohmärkte eine eigene Domain bekommen sollen, etwa
+`flohmarkt.bendorf.de`. Einmal einrichten, danach genügt der Eintrag im Browser:
+
+1. `deploy/Caddyfile.domains.template` ans Ende des `Caddyfile` kopieren und
+   `{{ROOT}}` durch den Pfad zu HeimatRadar ersetzen.
+2. Den dort im Kopf genannten Teil `on_demand_tls` in den globalen Block ganz oben
+   übernehmen.
+3. Caddy neu starten.
+
+Caddy holt nur für Domains ein Zertifikat, die in HeimatRadar eingetragen sind.
+
 ## 2. Agent einrichten
 
 Der Agent geocodiert Adressen, benachrichtigt die Verwaltung und schaltet

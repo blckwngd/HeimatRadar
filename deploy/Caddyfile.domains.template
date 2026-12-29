@@ -1,0 +1,58 @@
+
+# ── Eigene Domains einzelner Flohmärkte ─────────────────────────────────
+# Fängt jede Domain auf, für die es oben keinen eigenen Block gibt. Der Agent
+# legt für jede eingetragene Domain einen Verweis unter pocketbase/domains/ an;
+# eine neue Domain braucht deshalb keine Änderung an dieser Datei.
+# Gehört dazu, in den globalen Block ganz oben:
+#   on_demand_tls {
+#       ask http://127.0.0.1:8182
+#   }
+
+# Auskunft für Caddy selbst: Gibt es die Domain? Nur dann holt es ein Zertifikat.
+http://127.0.0.1:8182 {
+    bind 127.0.0.1
+    root * {{ROOT}}/pocketbase/domains
+    rewrite * /{query.domain}/config.json
+    file_server
+}
+
+https:// {
+    tls {
+        on_demand
+    }
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+    encode gzip
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8090 {
+            flush_interval -1
+            transport http {
+                read_timeout 24h
+            }
+        }
+    }
+    # Bibliothek und Symbol liegen einmal für alle Flohmärkte.
+    @gemeinsam path /inc/* /favicon.ico
+    handle @gemeinsam {
+        root * {{ROOT}}/pocketbase/pb_public
+        header Cache-Control "no-cache"
+        file_server
+    }
+
+    @kurz path_regexp kurz ^/(karte|registrierung|login|druck|orga)$
+    redir @kurz /{re.kurz.1}.html?{query}
+
+    # Nur echte Domainnamen: {host} wird zum Ordnernamen.
+    @domain header_regexp Host ^[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]+)?$
+    handle @domain {
+        root * {{ROOT}}/pocketbase/domains/{host}
+        header Cache-Control "no-cache"
+        file_server
+    }
+    handle {
+        respond 404
+    }
+}

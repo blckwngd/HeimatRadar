@@ -5,7 +5,7 @@
 // die Felder geschrieben. So gibt es die Regeln genau einmal.
 
 const MARKT_FELDER = ['name', 'zip', 'city', 'country', 'area', 'date', 'time_from', 'time_to',
-  'contact_email', 'contact_phone', 'controller']
+  'contact_email', 'contact_phone', 'controller', 'domain']
 
 const MARKT_FEHLER = {
   missing: 'Bitte ausfüllen.',
@@ -55,6 +55,17 @@ function marktFehler(form, errors = {}) {
     erstes = erstes || el
   }
   return erstes
+}
+
+/** Prüfen lassen, ob die eigene Domain schon hierher zeigt, und das Ergebnis in `el` schreiben. */
+async function domainZeigen(client, el, market) {
+  el.hidden = true
+  const r = await client.runJob('domain_check', market ? { market } : {}).catch(() => null)
+  if (!r?.ok || !r.domain) return
+  el.textContent = HR_I18N.t(r.live ? '{domain} ist erreichbar.'
+    : '{domain} ist noch nicht erreichbar. Beim Anbieter der Domain einen CNAME-Eintrag auf {ziel} anlegen. Bis er wirkt, können einige Stunden vergehen.',
+  { domain: r.domain, ziel: r.target })
+  el.hidden = false
 }
 
 /** „Bad Hönningen" → „bad-hoenningen" (Vorschlag; maßgeblich prüft der Agent). */

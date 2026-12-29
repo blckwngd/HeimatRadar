@@ -67,7 +67,7 @@
     })
 
     // QR auf die interaktive Karte — bewusst nicht auf diese Druckseite.
-    const target = new URL('karte.html', window.location.href).href
+    const target = new URL('karte.html', config.market_url || window.location.href).href
     new QRCode(document.getElementById('qr'), {
       text: target, width: 132, height: 132,
       colorDark: '#000000', colorLight: '#ffffff',

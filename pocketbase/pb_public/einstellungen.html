@@ -89,6 +89,9 @@
       <label class="nurNeu" hidden><span data-i18n>Adresse der Website</span>
         <input type="text" name="slug" maxlength="40" autocapitalize="none" autocomplete="off" spellcheck="false">
         <small id="slugVorschau"></small></label>
+      <label class="nurBetreiber" hidden><span data-i18n>Eigene Domain</span>
+        <input type="text" name="domain" maxlength="200" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <small data-i18n>(optional) zum Beispiel flohmarkt.musterdorf.de</small></label>
     </section>
 
     <section class="hr-schritt" data-schritt="termin">
@@ -116,6 +119,7 @@
         <input type="text" name="controller" maxlength="160" autocomplete="off">
         <small data-i18n>Name und Anschrift, steht im Datenschutzhinweis</small></label>
     </section>
+    <p id="domainStand" class="hr-note" role="status" hidden></p>
     <button type="submit" id="btnSpeichern" data-i18n>Speichern</button>
     </form>
   </article>
@@ -162,6 +166,8 @@
       if (typeof markt === 'string') markt = JSON.parse(markt)
       marktFuellen(form, markt || {})
       $('angaben').hidden = false
+      if (await client.istBetreiber()) form.querySelector('.nurBetreiber').hidden = false
+      domainZeigen(client, $('domainStand'))
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault()
         const btn = $('btnSpeichern')
@@ -171,6 +177,7 @@
         marktFehler(form, r.errors)?.focus()
         if (!r.ok) return fehler(auftragFehler(r.code))
         melde('Gespeichert.')
+        domainZeigen(client, $('domainStand'))
         if (!r.place_found) fehler(t('Der Ort wurde auf der Karte nicht gefunden. Bitte Postleitzahl und Ort in den Einstellungen prüfen.'))
       })
     }

@@ -7,8 +7,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, existsSync, rmSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { slugify, slugProblem, parseDate, expiryOf, validateMarket, timeText, siteConfig, isEmail } from '../agents/markets.mjs'
-import { writeMarketPages, removeMarketPages, eineEbeneTiefer } from './build-pages.mjs'
+import { slugify, slugProblem, parseDate, expiryOf, validateMarket, timeText, siteConfig, isEmail, normalizeDomain } from '../agents/markets.mjs'
+import { writeMarketPages, removeMarketPages, eineEbeneTiefer, linkDomains } from './build-pages.mjs'
 
 const NOW = new Date(2027, 0, 15)
 const GOOD = {
@@ -58,6 +58,34 @@ test('Verfallsdatum: Ende des n-ten Tages, abschaltbar', () => {
 test('Uhrzeit kurz geschrieben', () => {
   assert.equal(timeText('09:00', '16:00'), '9-16 Uhr')
   assert.equal(timeText('09:30', '16:00'), '9:30-16 Uhr')
+})
+
+test('eigene Domain: wird bereinigt, Unsinn und Pfade abgewiesen', () => {
+  assert.equal(normalizeDomain(' https://Flohmarkt.Bendorf.de/ '), 'flohmarkt.bendorf.de')
+  assert.equal(normalizeDomain('flohmarkt.vallendär.de'), 'flohmarkt.xn--vallendr-6za.de')
+  assert.equal(normalizeDomain(''), '')
+  for (const bad of ['bendorf', '..', '../x.de', 'a.de/karte', 'a.de:8080', '10.0.0.1', 'a..de', '-a.de', 'x@a.de', 'a b.de', '[::1]', 'a.de?x', '0x7f.1']) {
+    assert.equal(normalizeDomain(bad), null, bad)
+  }
+  assert.equal(validateMarket({ ...GOOD, domain: 'a/b' }, NOW).errors.domain, 'invalid')
+  assert.equal(validateMarket(GOOD, NOW).value.domain, '')
+})
+
+test('Verweise für eigene Domains: anlegen, umhängen, entfernen, Fremdes bleibt', () => {
+  const out = mkdtempSync(join(tmpdir(), 'hr-domain-')), dir = join(out, 'domains')
+  try {
+    linkDomains(new Map(), dir, out)
+    assert.equal(existsSync(dir), false, 'ohne Domain kein Ordner')
+    for (const s of ['a', 'b']) { mkdirSync(join(out, s)); writeFileSync(join(out, s, 'config.json'), s) }
+    const read = (d) => readFileSync(join(dir, d, 'config.json'), 'utf8')
+    linkDomains(new Map([['x.de', 'a'], ['y.de', 'b']]), dir, out)
+    assert.equal(read('x.de') + read('y.de'), 'ab')
+    mkdirSync(join(dir, 'fremd'))
+    linkDomains(new Map([['x.de', 'b']]), dir, out)
+    assert.equal(read('x.de'), 'b')
+    assert.deepEqual(readdirSync(dir).sort(), ['fremd', 'x.de'])
+    assert.equal(readFileSync(join(out, 'a', 'config.json'), 'utf8'), 'a', 'Seiten bleiben')
+  } finally { rmSync(out, { recursive: true, force: true }) }
 })
 
 test('Pfade zeigen auf die gemeinsame Bibliothek, Seitenlinks bleiben im Ordner', () => {

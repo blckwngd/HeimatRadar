@@ -91,6 +91,11 @@ Die Entscheidungen dahinter:
   der Agent ihn zurück.
 - **Kontaktdaten hängen am Stand, nicht am Konto.** Ein Konto gilt für alle Orte,
   jede Organisation soll aber nur sehen, was ihr mitgeteilt wurde.
+- **Eine eigene Domain gilt erst, wenn sie antwortet.** Der Agent fragt stündlich
+  und nach jeder Änderung `https://<domain>/config.json` ab. Erst dann steht sie in
+  Mails (`market_url` in `config.json`). Caddy findet die Seiten über Verweise in
+  `pocketbase/domains/` und braucht deshalb keine Änderung je Domain. Ändern dürfen
+  sie nur Betreiber.
 - **Aufträge sind Datensätze, keine Agent-Kommandos.** Den Kommandokanal kann
   jedes angemeldete Konto mitlesen, und in Aufträgen stehen E-Mail-Adressen.
 - **Unbestätigte Konten bekommen ein neues Passwort, wenn sie in ein Team kommen.**

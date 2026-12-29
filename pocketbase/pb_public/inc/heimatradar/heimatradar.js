@@ -900,7 +900,8 @@ class HeimatRadarClient {
    */
   async runJob(command, params = {}) {
     const objects = this.pb.collection('objects')
-    const job = await objects.create({ type: JOB_TYPE, state: { market: this.market, ...params, command } })
+    // requestKey null: Sonst bricht das SDK einen zweiten Auftrag zur selben Zeit ab.
+    const job = await objects.create({ type: JOB_TYPE, state: { market: this.market, ...params, command } }, { requestKey: null })
     try {
       for (let i = 0; i < 45; i++) {
         await new Promise(r => setTimeout(r, i < 5 ? 400 : 1000))

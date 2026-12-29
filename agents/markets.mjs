@@ -52,6 +52,20 @@ export function expiryOf(eventDate, days) {
   return date
 }
 
+/**
+ * Eigene Domain eines Flohmarkts: „https://Flohmarkt.Bendorf.de/" →
+ * „flohmarkt.bendorf.de", leer bleibt leer, null bei Unsinn. Der Name wird zum
+ * Ordnernamen unter pocketbase/domains/, deshalb die enge Prüfung.
+ */
+export function normalizeDomain(input) {
+  const s = String(input ?? '').trim().replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  if (!s) return ''
+  if (/[\s/\\:@?#%]/.test(s)) return null
+  let host
+  try { host = new URL('https://' + s).hostname } catch { return null }   // macht aus Umlauten Punycode
+  return host.length <= 200 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$/.test(host) ? host : null
+}
+
 const EMAIL = /^[^\s@<>"'(),;:\\]+@[^\s@<>"'(),;:\\]+\.[A-Za-z0-9-]{2,}$/
 export const isEmail = (s) => typeof s === 'string' && s.length <= 100 && EMAIL.test(s)
 
@@ -115,6 +129,10 @@ export function validateMarket(data, now = new Date()) {
   if (!value.contact_phone) errors.contact_phone = 'missing'
   else if (!/^\+?[0-9 ()/-]{3,30}$/.test(value.contact_phone)) errors.contact_phone = 'invalid'
 
+  const domain = normalizeDomain(d.domain)
+  if (domain === null) errors.domain = 'invalid'
+  else value.domain = domain
+
   return { ok: Object.keys(errors).length === 0, value, errors }
 }
 
@@ -127,8 +145,10 @@ export function timeText(from, to) {
 /**
  * Website-Konfiguration eines Flohmarkts: technische Vorgaben der Installation
  * plus alles Örtliche. Ohne gefundenen Ort zeigt die Karte ganz Deutschland.
+ * `home` ist die Adresse der Installation, `url` die eigene Domain des
+ * Flohmarkts, sobald sie erreichbar ist.
  */
-export function siteConfig(defaults, market) {
+export function siteConfig(defaults, market, { home = '', url = '' } = {}) {
   return {
     ...defaults,
     initial_coords: market.coords || [51.16, 10.45],
@@ -142,6 +162,8 @@ export function siteConfig(defaults, market) {
     kontakt_verantwortlich: market.controller,
     market: market.slug,
     market_name: market.name,
+    home_url: home,
+    market_url: url,
     orga_gruppe: market.group,
   }
 }

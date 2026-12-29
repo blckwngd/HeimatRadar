@@ -88,7 +88,9 @@
         if (!ja) return
         for (const el of document.getElementsByClassName('isBetreiber')) {
           el.style.display = ''
-          el.href = BASE + 'flohmaerkte.html'   // gibt es nur an der Wurzel
+          // Gibt es nur an der Wurzel, unter einer eigenen Domain also nicht.
+          const eigene = config.market_url && window.location.href.startsWith(config.market_url)
+          el.href = (eigene ? config.home_url : BASE) + 'flohmaerkte.html'
         }
       }).catch(() => {})
     }
