@@ -381,9 +381,7 @@
     })
 
     const standDaten = (f) => ({ strasse: f.strasse, hausnummer: f.hausnummer, angebot: f.angebot, anzahl: f.anzahl,
-               icon: 'store', source: 'heimatradar',
-               // Ohne Freigabepflicht gleich verifiziert — der Agent veröffentlicht dann sofort.
-               verifiziert: !config.requireEntryValidation })
+               icon: 'store', source: 'heimatradar' })
 
     // Was nur die Organisation DIESES Flohmarkts erfährt.
     const kontaktDaten = (f, email) => ({ name: f.name, email: email || '', phone: f.telefon,

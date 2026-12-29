@@ -333,11 +333,11 @@ function buildPages(market) {
   if (n) log(`[markt] ${market.slug}: ${n} Seite(n) erzeugt`)
 }
 
-async function putSetting(key, value, note) {
+async function putSetting(key, value, note, isPublic = true) {
   const col = ajna.pb.collection('settings')
   const row = await col.getFirstListItem(`key = ${JSON.stringify(key)}`).catch(() => null)
-  if (row) return col.update(row.id, { value, public: true })
-  return col.create({ key, value, public: true, note })
+  if (row) return col.update(row.id, { value, public: isPublic })
+  return col.create({ key, value, public: isPublic, note })
 }
 
 async function saveMarket(data) {
@@ -359,10 +359,14 @@ async function marketOf(rec) {
       .filter(a => a.subject_type === 'group').map(a => String(a.subject)))
     const byGroup = [...markets.values()].filter(m => m.group && groups.has(String(m.group)))
     const own = byGroup.find(m => m.slug === claimed) || byGroup[0]
-    pinned.set(raw, own ? own.slug : claimed)
+    // Unbekanntes NICHT festhalten: Sonst bliebe ein Stand unbeaufsichtigt, der
+    // erst danach auf einen echten Flohmarkt umgetragen wird.
+    const slug = own ? own.slug : claimed
+    if (!markets.has(slug)) { log(`[markt] Stand ${raw}: unbekannter Flohmarkt "${slug}" — bleibt unbearbeitet`); return null }
+    pinned.set(raw, slug)
   }
   const market = markets.get(pinned.get(raw))
-  if (!market) { log(`[markt] Stand ${raw}: unbekannter Flohmarkt "${pinned.get(raw)}" — bleibt unbearbeitet`); return null }
+  if (!market) return null
   if (claimed !== market.slug) {
     log(`[markt] Stand ${raw}: Zugehörigkeit auf "${market.slug || 'Haupt-Flohmarkt'}" zurückgesetzt`)
     const st = { ...stateOf(rec), market: market.slug }
@@ -370,6 +374,94 @@ async function marketOf(rec) {
     rec.state = st
   }
   return market
+}
+
+// ── Freigaben ──────────────────────────────────────────────────────────────
+//
+// WAS FREIGEGEBEN IST, STEHT IN EINER INSTANZ-EINSTELLUNG, nicht am Stand. Die
+// teilnehmende Person besitzt ihren Stand: Sie darf `state.verifiziert` setzen,
+// ihm selbst Rechte geben (everyone:view) und ihn in ein öffentliches
+// Sammelobjekt hängen, dessen Rechte er erbt. Jedes davon hätte ihn an der
+// Organisation vorbei auf die Karte gebracht. Einstellungen kann nur dieser
+// Agent schreiben; alles am Stand wird danach ausgerichtet (syncApproval).
+const APPROVED_PREFIX = 'heimatradar.approved.'
+const approved = new Map()   // slug → Set roher Stand-IDs
+let approvalWrites = Promise.resolve()
+
+function saveApproved(slug) {
+  approvalWrites = approvalWrites.catch(() => {}).then(() => putSetting(APPROVED_PREFIX + slug, [...approved.get(slug)],
+    'Freigegebene Stände, geführt vom HeimatRadar-Agenten. Nicht von Hand ändern.', false))
+  return approvalWrites
+}
+
+/** Freigaben lesen. Beim ersten Mal gilt als freigegeben, was schon öffentlich ist. */
+async function loadApproved(slug) {
+  const row = await ajna.pb.collection('settings').getFirstListItem(`key = "${APPROVED_PREFIX}${slug}"`).catch(err => {
+    // Nur „gibt es nicht" ist ein erstes Mal. Bei jedem anderen Fehler lieber
+    // nicht starten, als die Liste aus den Ständen neu zu bilden.
+    if (err?.status === 404) return null
+    throw err
+  })
+  if (row) {
+    const ids = jsonValue(row.value)
+    approved.set(slug, new Set(Array.isArray(ids) ? ids : []))
+    return
+  }
+  const ids = new Set()
+  for (const rec of stallsOf(slug)) if (stateOf(rec).verifiziert && await hasEveryoneViewAce(rec.id)) ids.add(rawId(rec.id))
+  approved.set(slug, ids)
+  await saveApproved(slug)
+}
+
+/** Stände freigeben. Erst der Vermerk, dann die Wirkung. */
+async function approve(raws, market) {
+  const set = approved.get(market.slug), added = raws.filter(raw => !set.has(raw))
+  for (const raw of added) set.add(raw)
+  try { if (added.length) await saveApproved(market.slug) }
+  catch (err) { for (const raw of added) set.delete(raw); throw err }
+  for (const raw of raws) {
+    await inOrder(composite(raw), async () => {
+      const rec = ajna.getObjects().find(o => rawId(o.id) === raw)
+      if (rec) await syncApproval(rec, market)
+    })
+  }
+}
+
+/** Merkmal, Rechte und Sichtbarkeit eines Stands auf den Vermerk ausrichten. */
+async function syncApproval(rec, market, { withMail = true } = {}) {
+  const raw = rawId(rec.id), set = approved.get(market.slug)
+  if (rootConfig.requireEntryValidation === false && !set.has(raw)) { set.add(raw); await saveApproved(market.slug) }
+  const ok = set.has(raw)
+  if (rec.parent) {
+    await ajna.updateObject(composite(raw), { parent: '' })
+    log(`[freigabe] ${raw}: aus Sammelobjekt gelöst`)
+  }
+  if ((stateOf(rec).verifiziert === true) !== ok) {
+    if (!ok) log(`[freigabe] ${raw}: nicht freigegeben, Merkmal zurückgesetzt`)
+    const now = fresh(rec)
+    await ajna.updateObject(composite(raw), { state: { ...stateOf(now), verifiziert: ok } })
+  }
+  if (ok) return onVerified(rec, { withMail, market })
+  for (const ace of await ajna.listPermissions(composite(raw))) {
+    if (ace.subject_type === 'group' && String(ace.subject) === String(market.group)) continue
+    await ajna.removePermission(ace.id)
+    log(`[freigabe] ${raw}: nicht freigegeben, Recht für ${ace.subject_type} entfernt`)
+  }
+}
+
+/** Rechte an einem Stand geändert: Orga-Zugriff und Freigabe wiederherstellen. */
+function onPermissionEvent({ record }) {
+  const raw = String(record?.object || '')
+  if (!pinned.has(raw)) return
+  inOrder(composite(raw), async () => {
+    // Frisch holen: Beim Löschen eines Stands verschwinden erst seine Rechte.
+    const row = await ajna.pb.collection('objects').getOne(raw)
+    const rec = { ...row, id: composite(raw) }
+    const market = await marketOf(rec)
+    if (!market) return
+    await ensureGroupAce(rec.id, market.group, ORGA_RECHTE)
+    if (!approved.get(market.slug).has(raw)) await syncApproval(rec, market)
+  }).catch(err => { if (err?.status !== 404) log('[freigabe] Fehler: ' + (err?.message || err)) })
 }
 
 // ── Kontaktdaten je Stand ──────────────────────────────────────────────────
@@ -446,12 +538,11 @@ async function settleContact(contact) {
 // Bequemlichkeit. Gemessen an Ajnas Regeln:
 //
 //   sehen (nicht freigegebener Stand)   braucht `view`
-//   ein Flag setzen (verifiziert)       braucht `edit`
+//   einen Stand berichtigen             braucht `edit`
 //   eine ACE anlegen (= freigeben)      braucht `owner`
 //
 // Die Gruppe bekommt `view` + `edit` — nicht `owner`. Freigeben heisst für das
-// Dashboard deshalb „Flag setzen", und die WIRKUNG (everyone-ACE,
-// Bestätigungsmail) macht weiterhin dieser Agent. Damit bleibt alles
+// Dashboard deshalb: diesen Agenten beauftragen (Auftrag `approve`). Damit bleibt alles
 // Nebenwirkende an einer Stelle, und ein Helferkonto kann keine fremden
 // Rechte verteilen.
 let operatorGroupId = null
@@ -710,11 +801,10 @@ async function onFreigabe(evt) {
   const id = `${ajna.defaultClient.id}:${raw}`   // Ajna-Routinen erwarten die zusammengesetzte ID
 
   if (aktion === 'annehmen') {
-    const st = stateOf(rec)
-    if (st.verifiziert) return antwort(true, 'bereits', 'Dieser Eintrag war bereits angenommen.')
-    // Nur das Flag setzen — Freischalten (everyone:view) und Bestätigungsmail
-    // übernimmt onUpdate über das Update-Event, wie bei jeder anderen Änderung.
-    await ajna.updateObject(id, { state: { ...st, verifiziert: true } })
+    const market = await marketOf({ ...rec, id })
+    if (!market) return antwort(false, 'fehlt', 'Dieser Eintrag existiert nicht (mehr).')
+    if (approved.get(market.slug).has(raw)) return antwort(true, 'bereits', 'Dieser Eintrag war bereits angenommen.')
+    await approve([raw], market)
     return antwort(true, 'angenommen', 'Angenommen — der Stand erscheint in Kürze auf der Karte.')
   }
 
@@ -945,11 +1035,10 @@ async function onBereinigen(evt) {
 /**
  * Einen Stand ablehnen: Eintrag weg, Wegwerf-Konto weg.
  *
- * ZWEI WEGE FÜHREN HIERHER — der signierte Link aus der Admin-Mail und das
- * Flag `state.abgelehnt`, das die Orga-Sicht setzt. Das Dashboard kann nicht
- * selbst löschen: `objects.deleteRule` verlangt Besitz, und die Orga-Gruppe hat
- * bewusst nur `view` + `edit`. Also setzt sie ein Flag, und die Wirkung bleibt
- * hier — an einer Stelle, wie alles Nebenwirkende in diesem Agenten.
+ * ZWEI WEGE FÜHREN HIERHER — der signierte Link aus der Admin-Mail und der
+ * Auftrag `reject` der Orga-Sicht. Sie kann nicht selbst löschen:
+ * `objects.deleteRule` verlangt Besitz, und die Orga-Gruppe hat bewusst nur
+ * `view` + `edit`.
  *
  * DAS KONTO WIRD NUR GELÖSCHT, WENN ES WIRKLICH EIN WEGWERF-KONTO IST:
  * Ajnas `users.guest` oder HeimatRadars ältere Markierung
@@ -1058,10 +1147,8 @@ async function onNewEntry(rec) {
   // NICHT freigegebenen Stände zu sehen.
   if (await ensureGroupAce(rec.id, market.group, ORGA_RECHTE)) log(`[orga] ${rec.id} für die Orga-Gruppe sichtbar`)
   const contact = await ensureContact(rec, market)
-  await ensureExpiry(await fresh(rec), market)
-  // Ohne Freigabepflicht (requireEntryValidation=false) legt die Website den
-  // Stand schon als verifiziert an — dann sofort veröffentlichen.
-  if (st.verifiziert) await onVerified(rec, { withMail: true, market })
+  await ensureExpiry(fresh(rec), market)
+  await syncApproval(fresh(rec), market)
 
   const raw = rawId(rec.id)
   const accept = freigabeUrl('annehmen', raw, market)
@@ -1077,10 +1164,6 @@ async function onNewEntry(rec) {
 const fresh = (rec) => ajna.getObjects().find(o => o.id === rec.id) || rec
 
 async function onUpdate(rec) {
-  // ZUERST: abgelehnt heisst weg. Alles Weitere an einem Stand, der gleich
-  // gelöscht wird, wäre vergeudet — und ein Geocoding-Aufruf dafür kostet
-  // Google-Kontingent.
-  if (stateOf(rec).abgelehnt === true) { await ablehnen(rec); return }
   const market = await marketOf(rec)
   if (!market) return
   // Symbol/Angebot können sich beim Bearbeiten ändern → Darstellung nachziehen.
@@ -1097,8 +1180,7 @@ async function onUpdate(rec) {
     addrCache.set(rec.id, key)
     await setCoords(market, rec.id, st.strasse, st.hausnummer)
   }
-  // Verifiziert → öffentlich freischalten
-  if (stateOf(rec).verifiziert) await onVerified(rec, { withMail: true, market })
+  await syncApproval(fresh(rec), market)
 }
 
 async function onVerified(rec, { withMail, market }) {
@@ -1108,12 +1190,15 @@ async function onVerified(rec, { withMail, market }) {
   if (!withMail) return
   const contact = await ensureContact(rec, market)
   const to = stateOf(contact).email || (await ownerOf(rec))?.email
-  if (to) await sendMail(to, 'Deine Teilnahme ist bestätigt', confirmMailHtml(market, stateOf(rec), contact))
+  // Nicht abwarten: Eine Sammelfreigabe hinge sonst am Mailserver.
+  if (to) sendMail(to, 'Deine Teilnahme ist bestätigt', confirmMailHtml(market, stateOf(rec), contact))
+    .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
 }
 
 /** Stand gelöscht — zurückgezogen oder verfallen. */
 async function onStallDeleted(rec) {
   const raw = rawId(rec.id)
+  for (const [slug, set] of approved) if (set.delete(raw)) await saveApproved(slug)
   pinned.delete(raw); addrCache.delete(rec.id)
   for (const k of await contactsFor(raw)) await settleContact(k).catch(err => { if (err?.status !== 404) throw err })
 }
@@ -1166,7 +1251,29 @@ async function managedMarket(userId, st) {
   return (await isMember(userId, market) || await isOperator(userId)) ? market : null
 }
 
+/** Die Stände eines Auftrags, soweit sie zu diesem Flohmarkt gehören. */
+const stallsOfJob = (market, st) => {
+  const wanted = new Set((Array.isArray(st.stalls) ? st.stalls : []).slice(0, 500).map(String))
+  return stallsOf(market.slug).filter(o => wanted.has(rawId(o.id)))
+}
+
 const JOBS = {
+  async approve(userId, st) {
+    const market = markets.get(String(st.market || ROOT_SLUG))
+    if (!await isMember(userId, market)) return denied
+    const list = stallsOfJob(market, st)
+    await approve(list.map(o => rawId(o.id)), market)
+    return { ok: true, code: 'approved', count: list.length }
+  },
+
+  async reject(userId, st) {
+    const market = markets.get(String(st.market || ROOT_SLUG))
+    if (!await isMember(userId, market)) return denied
+    const list = stallsOfJob(market, st)
+    for (const rec of list) await ablehnen(rec)
+    return { ok: true, code: 'rejected', count: list.length }
+  },
+
   async list(userId) {
     if (!await isOperator(userId)) return denied
     return { ok: true, code: 'list', markets: [...markets.values()].filter(m => m.slug).map(m => ({
@@ -1190,6 +1297,8 @@ const JOBS = {
     let market
     try {
       market = await saveMarket({ slug, ...value, coords, group: group.id, signup_open: true, cleanup_days: 7, created_at: new Date().toISOString() })
+      approved.set(slug, new Set())
+      await saveApproved(slug)
     } catch (err) {
       // Halb angelegt wäre schlimmer als gar nicht: alles wieder wegräumen.
       markets.delete(slug)
@@ -1258,6 +1367,9 @@ const JOBS = {
     const row = await ajna.pb.collection('settings').getFirstListItem(`key = "${MARKET_KEY_PREFIX}${market.slug}"`)
     await ajna.pb.collection('settings').delete(row.id)
     markets.delete(market.slug)
+    approved.delete(market.slug)
+    await ajna.pb.collection('settings').getFirstListItem(`key = "${APPROVED_PREFIX}${market.slug}"`)
+      .then(r => ajna.pb.collection('settings').delete(r.id)).catch(err => { if (err?.status !== 404) throw err })
     await ajna.pb.collection('groups').delete(market.group).catch(err => log('[markt] Gruppe: ' + (err?.message || err)))
     removeMarketPages(market.slug)
     return { ok: true, code: 'removed' }
@@ -1300,6 +1412,7 @@ async function bootSweep() {
   const all = ajna.getObjects().filter(o => o.type === TYPE)
   log(`[sweep] ${all.length} Stände geprüft`)
   let nachgetragen = 0, verfallNachgetragen = 0
+  for (const slug of markets.keys()) await loadApproved(slug)
   for (const rec of all) {
     try {
       addrCache.set(rec.id, addrKey(rec))
@@ -1313,7 +1426,7 @@ async function bootSweep() {
       if (await ensureGroupAce(rec.id, market.group, ORGA_RECHTE)) nachgetragen++
       await ensureContact(rec, market)
       if (await ensureExpiry(fresh(rec), market)) verfallNachgetragen++
-      if (st.verifiziert) await onVerified(rec, { withMail: false, market })
+      await syncApproval(fresh(rec), market, { withMail: false })
     } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
   }
   // Kontaktdaten, deren Stand verschwand, während der Agent nicht lief. Zehn
@@ -1423,6 +1536,9 @@ async function main() {
       })
     } catch (err) { log('[event] Fehler: ' + (err?.message || err)) }
   })
+
+  // Rechte melden sich nicht als Objekt-Ereignis.
+  await ajna.pb.collection('object_permissions').subscribe('*', onPermissionEvent)
 
   // Freigabe-Links aus der Admin-Mail: Der Klick landet auf freigabe.html, die
   // Seite schickt ein ANONYMES Kommando über Ajnas generische Route. Legitim

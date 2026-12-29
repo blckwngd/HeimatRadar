@@ -155,11 +155,10 @@
   // Stände auftauchen, liegt allein an der ACE, die der Agent der Orga-Gruppe
   // beim Anlegen einträgt (`view` + `edit`). Ajnas `listRule` entscheidet.
   //
-  // UND DIE SEITE LÖST KEINE WIRKUNG AUS. Freigeben heisst hier: ein Flag im
-  // `state` setzen — mehr erlaubt `edit` nicht, und mehr soll ein Helferkonto
-  // auch nicht können. Die everyone-ACE, die Bestätigungsmail und das Löschen
-  // beim Ablehnen macht der Agent. Damit bleibt alles Nebenwirkende an einer
-  // Stelle, und zwar an der, die auch die Mail-Links bedient.
+  // UND DIE SEITE LÖST KEINE WIRKUNG AUS. Freigeben und Ablehnen sind Aufträge
+  // an den Agenten; er prüft, ob sie aus der Organisation dieses Ortes kommen.
+  // Ein Merkmal am Stand genügt nicht: Das könnte auch die teilnehmende Person
+  // setzen.
   HR.ready.then(async ({ client, config }) => {
     const t = (s, w) => (window.HR_I18N ? HR_I18N.t(s, w) : s)
     const $ = (id) => document.getElementById(id)
@@ -176,29 +175,19 @@
 
     const rawOf = (o) => String(o.id).replace(/^[^:]+:/, '')
     const stOf = (o) => (o.state && typeof o.state === 'object') ? o.state : {}
-    const istOffen = (st) => !st.verifiziert && st.abgelehnt !== true
+    const istOffen = (st) => !st.verifiziert
 
     let staende = []
     const auswahl = new Set()
 
-    /** Flag setzen und auf das Realtime-Echo warten — der Agent handelt danach. */
-    async function setzeFlag(o, feld) {
-      const st = stOf(o)
-      const neu = Object.assign({}, st)
-      neu[feld] = true
-      await client.ajna.updateObject(o.id, { state: neu })
-    }
-
     async function freigeben(ids) {
-      const liste = staende.filter(o => ids.includes(rawOf(o)) && istOffen(stOf(o)))
-      if (!liste.length) return
-      let fehler = 0
-      for (const o of liste) {
-        try { await setzeFlag(o, 'verifiziert') }
-        catch (e) { fehler++; console.error('Freigabe fehlgeschlagen:', rawOf(o), e) }
-      }
+      const stalls = staende.filter(o => ids.includes(rawOf(o)) && istOffen(stOf(o))).map(rawOf)
+      if (!stalls.length) return
+      let r = null
+      try { r = await client.runJob('approve', { stalls }) }
+      catch (e) { console.error('Freigabe fehlgeschlagen:', e) }
       auswahl.clear()
-      if (fehler) zeigeFehler('Nicht alle Freigaben haben geklappt. Bitte die Liste neu laden.')
+      if (!r?.ok || r.count < stalls.length) zeigeFehler('Nicht alle Freigaben haben geklappt. Bitte die Liste neu laden.')
       else melde('Freigegeben — die Stände erscheinen in Kürze auf der Karte.')
       await laden()
     }
@@ -208,8 +197,9 @@
       const wo = `${st.strasse || ''} ${st.hausnummer || ''}`.trim()
       if (!confirm(t('„{wo}" ablehnen? Der Eintrag wird gelöscht.', { wo: wo || '?' }))) return
       try {
-        await setzeFlag(o, 'abgelehnt')
-        melde('Abgelehnt — der Eintrag wird gelöscht.')
+        const r = await client.runJob('reject', { stalls: [rawOf(o)] })
+        if (!r.ok) throw new Error(r.code)
+        melde('Abgelehnt — der Eintrag wurde gelöscht.')
         await laden()
       } catch (e) {
         console.error('Ablehnen fehlgeschlagen:', e)
@@ -329,7 +319,6 @@
       const tdStatus = document.createElement('td')
       tdStatus.dataset.label = t('Status')
       if (st.verifiziert) { tdStatus.className = 'hr-status-ok'; tdStatus.textContent = t('freigegeben') }
-      else if (st.abgelehnt === true) { tdStatus.className = 'hr-status-wartet'; tdStatus.textContent = t('wird gelöscht …') }
       else { tdStatus.className = 'hr-status-wartet'; tdStatus.textContent = t('offen') }
       tr.appendChild(tdStatus)
 
@@ -343,25 +332,23 @@
         ok.addEventListener('click', () => freigeben([raw]))
         tdAkt.appendChild(ok)
       }
-      if (st.abgelehnt !== true) {
-        const nein = document.createElement('button')
-        nein.type = 'button'
-        nein.className = 'hr-mini secondary outline'
-        nein.textContent = t('ablehnen')
-        nein.addEventListener('click', () => ablehnen(o))
-        tdAkt.appendChild(nein)
-        // Der Weg zum Formular. Bleibt ein Link — eine Verwalterin arbeitet
-        // die Liste durch und will den Stand oft in einem neuen Reiter öffnen,
-        // ohne die Liste zu verlieren. Er SIEHT aber aus wie der Knopf daneben
-        // (`role="button"` plus dieselben Klassen); vorher stand hier blauer
-        // unterstrichener Text zwischen zwei Knöpfen.
-        const bearb = document.createElement('a')
-        bearb.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
-        bearb.setAttribute('role', 'button')
-        bearb.className = 'hr-mini secondary outline'
-        bearb.textContent = t('bearbeiten')
-        tdAkt.appendChild(bearb)
-      }
+      const nein = document.createElement('button')
+      nein.type = 'button'
+      nein.className = 'hr-mini secondary outline'
+      nein.textContent = t('ablehnen')
+      nein.addEventListener('click', () => ablehnen(o))
+      tdAkt.appendChild(nein)
+      // Der Weg zum Formular. Bleibt ein Link — eine Verwalterin arbeitet
+      // die Liste durch und will den Stand oft in einem neuen Reiter öffnen,
+      // ohne die Liste zu verlieren. Er SIEHT aber aus wie der Knopf daneben
+      // (`role="button"` plus dieselben Klassen); vorher stand hier blauer
+      // unterstrichener Text zwischen zwei Knöpfen.
+      const bearb = document.createElement('a')
+      bearb.href = 'registrierung.html?stand=' + encodeURIComponent(raw)
+      bearb.setAttribute('role', 'button')
+      bearb.className = 'hr-mini secondary outline'
+      bearb.textContent = t('bearbeiten')
+      tdAkt.appendChild(bearb)
       tr.appendChild(tdAkt)
       return tr
     }
@@ -386,7 +373,7 @@
       const rang = (o) => {
         const st = stOf(o)
         if (istOffen(st)) return st.adresse_unklar === true ? 0 : 1
-        return st.abgelehnt === true ? 2 : 3
+        return 2
       }
       staende.sort((a, b) => rang(a) - rang(b))
       for (const raw of [...auswahl]) {
