@@ -27,15 +27,39 @@ const t = (text, werte) => (window.HR_I18N
 
 // ─── Darstellung der Stände ────────────────────────────────────────────────
 
-// Symbol je Standtyp. Emoji statt Icon-Font: keine Abhängigkeit, überall da.
+// Symbol je Standtyp, gezeichnet auf 24×24. Keine Emojis: Die sehen auf jedem
+// Gerät anders aus und waren in der Nadel kaum zu erkennen.
+const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="none"/>`
 const STAND_SYMBOL = {
-  cart: '🛒', food: '🍽', coffee: '☕', info: 'ℹ',
-  parking: 'P', toilet: '🚻', store: '🛍',
+  store: '<path d="M4.5 2.5h15L22 9a2.5 2.5 0 0 1-5 .6 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0A2.5 2.5 0 0 1 2 9z" fill="#fff" stroke="none"/><path d="M4.7 13.5v8M19.3 13.5v8M4.7 16.3h14.6"/>',
+  cart: '<path d="M2 3.5h3.2l2.6 11.3h10.4L20.7 7H6.2"/>' + dot(9.3, 19.6, 1.9) + dot(17, 19.6, 1.9),
+  food: '<path d="M4.5 2.5V8a3 3 0 0 0 6 0V2.5M7.5 2.5v19M17.5 21.5v-19c-2.6 1.6-3.6 4.6-3.6 8.5 0 1.6 1.2 2.6 3.6 2.6"/>',
+  coffee: '<path d="M3.5 9.5h13v6a4.5 4.5 0 0 1-4.5 4.500H8a4.5 4.5 0 0 1-4.5-4.500zM16.5 11h1.300a2.7 2.7 0 0 1 0 5.400h-1.300M7.5 2.500v3.500M12.5 2.500v3.5"/>',
+  info: dot(12, 4.7, 2.4) + '<path d="M12 11v10" stroke-width="4"/>',
+  parking: '<path d="M7.5 21.500v-19h5.300a5.4 5.4 0 0 1 0 10.800H7.5" stroke-width="3.6"/>',
+  toilet: dot(6.5, 4, 2.3) + dot(17.5, 4, 2.3) + '<path d="M6.5 9.500v11.5" stroke-width="4.4"/><path d="M17.5 8.500l3.6 7.500h-7.200zM17.5 16v5" stroke-width="2.4" fill="#fff"/>',
+}
+
+/** Nadel am Bildschirm: weißes Symbol auf grünem Grund. */
+function standIcon(kind) {
+  const size = [40, 48]
+  return L.divIcon({
+    html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 48" width="${size[0]}" height="${size[1]}" aria-hidden="true">
+      <path d="M20 46C20 46 37 28.5 37 19A17 17 0 1 0 3 19C3 28.5 20 46 20 46Z"
+            fill="#357a0d" stroke="#ffffff" stroke-width="2.5"/>
+      <g transform="translate(8.6 7.6) scale(.95)" fill="none" stroke="#ffffff" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round">${STAND_SYMBOL[kind] || STAND_SYMBOL.store}</g>
+    </svg>`,
+    className: 'hr-pin',
+    iconSize: size,
+    iconAnchor: [20, 46],
+    popupAnchor: [0, -42],
+  })
 }
 
 /**
- * Nadel als Inline-SVG. `label` steht im Kopf der Nadel — im Druck die
- * laufende Nummer aus der Liste, am Bildschirm das Symbol des Standtyps.
+ * Nadel für den Druck, als Inline-SVG. `label` steht im Kopf der Nadel: die
+ * laufende Nummer aus der Liste.
  * `count > 1` setzt zusätzlich ein Abzeichen: so viele Stände teilen sich
  * diese Nadel (siehe groupNearby).
  *
@@ -43,9 +67,8 @@ const STAND_SYMBOL = {
  * Abzeichen ist, OHNE dass die Nadelspitze aus der Mitte rutscht: die Spitze
  * sitzt bei x=15, das ist in einer 38 breiten Box ab -4 exakt die Hälfte.
  */
-function markerIcon(label, opts = {}) {
-  const size = opts.print ? [30, 35] : [34, 40]
-  const fs = opts.print ? 12 : 13
+function numberIcon(label, opts = {}) {
+  const size = [30, 35], fs = 12
   const badge = opts.count > 1 ? `
       <circle cx="27" cy="4" r="7.5" fill="#1d4d06" stroke="#ffffff" stroke-width="1.8"/>
       <text x="27" y="4" text-anchor="middle" dominant-baseline="central"
@@ -281,6 +304,12 @@ function updateSummary(staende, config) {
   const el = document.getElementById('summary')
   if (!el) return
   const gesamt = staende.reduce((n, s) => n + (parseInt(s.anzahl, 10) || 0), 0)
+  if (staende.length === 1) {
+    el.innerHTML = t(gesamt > 1
+      ? 'Es sind bereits <b>{staende} Stände an einem Standort</b> registriert.'
+      : 'Es ist bereits <b>ein Stand</b> registriert.', { staende: gesamt })
+    return
+  }
   el.innerHTML = t(config.mode === 'print'
     ? '{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.'
     : 'Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.',
@@ -333,16 +362,16 @@ function updateMap(staende, config) {
     }
     seen[stand.id] = true
     const latlng = [stand.lat, stand.lon]
-    const label = config.mode === 'print' ? stand.nr : (STAND_SYMBOL[stand.icon] || STAND_SYMBOL.store)
+    const icon = config.mode === 'print' ? numberIcon(stand.nr) : standIcon(stand.icon)
     const title = `${stand.nr}. ${stand.strasse} ${stand.hausnummer}`
     let m = markersById[stand.id]
     if (m) {
       m.setLatLng(latlng)
-      m.setIcon(markerIcon(label, { print: config.mode === 'print' }))
+      m.setIcon(icon)
       m.setPopupContent(popupHtml(stand, config))
     } else {
       m = L.marker(latlng, {
-        icon: markerIcon(label, { print: config.mode === 'print' }),
+        icon,
         title,
         // Nur für die Organisation, und nur, wenn die Seite einen Weg zum
         // Speichern mitgibt. Ein ziehbarer Marker ohne `onMove` wäre eine
@@ -424,7 +453,7 @@ function layoutPrint(staende, config) {
   for (const id in markersById) { markerLayer.removeLayer(markersById[id]); delete markersById[id] }
   for (const g of groups) {
     const m = L.marker([g.lat, g.lon], {
-      icon: markerIcon(g.nr, { print: true, count: g.members.length }),
+      icon: numberIcon(g.nr, { count: g.members.length }),
       title: g.members.map(s => `${s.strasse} ${s.hausnummer}`).join(' · '),
       interactive: false,
     })
@@ -653,7 +682,7 @@ function setupGps(config) {
       b.title = t('Mein Standort')
       // Der Knopf wird nur einmal gebaut — beim Sprachwechsel nachziehen.
       window.addEventListener('hr:languagechange', () => { b.title = t('Mein Standort') })
-      b.innerHTML = '📍'
+      b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>'
       L.DomEvent.on(b, 'click', (ev) => {
         L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev)
         if (lastPos) map.setView(lastPos, Math.max(map.getZoom(), 16))

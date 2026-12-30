@@ -40,6 +40,8 @@ export const texte = {
   "am {datum}, {zeit}, in {gebiet}": "{datum}, {zeit}, {gebiet}",
   "{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.": "Stoiska: {staende}, adresy: {orte} – numery na mapie odpowiadają liście.",
   "Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.": "Zgłoszone dotąd <b>stoiska: {staende}, adresy: {orte}</b>.",
+  "Es sind bereits <b>{staende} Stände an einem Standort</b> registriert.": "Zgłoszone dotąd <b>stoiska: {staende}, pod jednym adresem</b>.",
+  "Es ist bereits <b>ein Stand</b> registriert.": "Zgłoszono dotąd <b>jedno stoisko</b>.",
   "Mein Standort": "Moja lokalizacja",
   "Stände werden geladen …": "Ładowanie stoisk …",
   "Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!": "Nie zgłoszono jeszcze żadnych stoisk. Zajrzyj tu później!",
@@ -76,7 +78,7 @@ export const texte = {
   "Login fehlgeschlagen.": "Logowanie nie powiodło się.",
 
   // ── allgemein ─────────────────────────────────────────────────────────
-  "ausloggen": "wyloguj się",
+  "Ausloggen": "Wyloguj się",
   "Stand": "stoisko",
   "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> od <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> to oprogramowanie open source 💚",
 
@@ -331,6 +333,6 @@ export const texte = {
   "Zu dieser E-Mail-Adresse gibt es schon ein Konto. Wir haben dir einen Link geschickt. Damit kannst du deine Stände ändern und weitere eintragen.": "Dla tego adresu e-mail istnieje już konto. Wysłaliśmy Ci link, dzięki któremu możesz zmieniać swoje stoiska i dodawać kolejne.",
   "„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt eine Mail.": "Odrzucić „{wo}”? Wpis zostanie usunięty. Ta osoba otrzyma wiadomość e-mail.",
   "„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt eine Mail.": "Usunąć „{wo}”? Stoisko zniknie z mapy. Ta osoba otrzyma wiadomość e-mail.",
-  "☾ Dunkle Ansicht": "☾ Tryb ciemny",
-  "☀ Helle Ansicht": "☀ Tryb jasny",
+  "Dunkle Ansicht": "Tryb ciemny",
+  "Helle Ansicht": "Tryb jasny",
 }

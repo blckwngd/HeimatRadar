@@ -40,6 +40,8 @@ export const texte = {
   "am {datum}, {zeit}, in {gebiet}": "{datum}, {zeit}, {gebiet}",
   "{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.": "{orte} adreste {staende} tezgâh – haritadaki numaralar listedekilerle aynıdır.",
   "Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.": "Şu ana kadar <b>{orte} adreste {staende} tezgâh</b> kaydedildi.",
+  "Es sind bereits <b>{staende} Stände an einem Standort</b> registriert.": "Şu ana kadar <b>bir adreste {staende} tezgâh</b> kaydedildi.",
+  "Es ist bereits <b>ein Stand</b> registriert.": "Şu ana kadar <b>bir tezgâh</b> kaydedildi.",
   "Mein Standort": "Konumum",
   "Stände werden geladen …": "Tezgâhlar yükleniyor …",
   "Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!": "Henüz kayıtlı tezgâh yok. Lütfen daha sonra tekrar bakın!",
@@ -74,7 +76,7 @@ export const texte = {
   "Login fehlgeschlagen.": "Giriş başarısız.",
 
   // ── allgemein ─────────────────────────────────────────────────────────
-  "ausloggen": "çıkış yap",
+  "Ausloggen": "Çıkış yap",
   "Stand": "tezgâh",
   "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> tarafından geliştirilen <a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> açık kaynaklıdır 💚",
 
@@ -329,6 +331,6 @@ export const texte = {
   "Zu dieser E-Mail-Adresse gibt es schon ein Konto. Wir haben dir einen Link geschickt. Damit kannst du deine Stände ändern und weitere eintragen.": "Bu e-posta adresiyle zaten bir hesap var. Size bir bağlantı gönderdik. Bununla tezgâhlarınızı değiştirebilir ve yenilerini ekleyebilirsiniz.",
   "„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt eine Mail.": "“{wo}” reddedilsin mi? Kayıt silinecek. Kişiye bir e-posta gönderilir.",
   "„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt eine Mail.": "“{wo}” silinsin mi? Tezgâh haritadan kaldırılır. Kişiye bir e-posta gönderilir.",
-  "☾ Dunkle Ansicht": "☾ Koyu görünüm",
-  "☀ Helle Ansicht": "☀ Açık görünüm",
+  "Dunkle Ansicht": "Koyu görünüm",
+  "Helle Ansicht": "Açık görünüm",
 }

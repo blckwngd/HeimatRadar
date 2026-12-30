@@ -16,8 +16,12 @@
   function showButton() {
     const b = document.getElementById('themeToggle')
     if (!b) return
-    const text = root.dataset.theme === 'dark' ? '☀ Helle Ansicht' : '☾ Dunkle Ansicht'
-    b.textContent = window.HR_I18N ? HR_I18N.t(text) : text
+    const text = root.dataset.theme === 'dark' ? 'Helle Ansicht' : 'Dunkle Ansicht'
+    const label = window.HR_I18N ? HR_I18N.t(text) : text
+    const span = b.querySelector('span')
+    if (span) span.textContent = label
+    // Auf breiten Bildschirmen steht nur das Symbol da.
+    b.title = label; b.setAttribute('aria-label', label)
   }
 
   apply()

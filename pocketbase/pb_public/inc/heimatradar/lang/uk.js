@@ -40,6 +40,8 @@ export const texte = {
   "am {datum}, {zeit}, in {gebiet}": "{datum}, {zeit}, {gebiet}",
   "{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.": "Торгових місць: {staende}, адрес: {orte} – номери на карті відповідають списку.",
   "Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.": "Уже зареєстровано <b>торгових місць: {staende}, адрес: {orte}</b>.",
+  "Es sind bereits <b>{staende} Stände an einem Standort</b> registriert.": "Уже зареєстровано <b>торгових місць: {staende}, за однією адресою</b>.",
+  "Es ist bereits <b>ein Stand</b> registriert.": "Уже зареєстровано <b>одне торгове місце</b>.",
   "Mein Standort": "Моє місцезнаходження",
   "Stände werden geladen …": "Завантаження торгових місць …",
   "Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!": "Ще не зареєстровано жодного торгового місця. Завітайте сюди пізніше!",
@@ -76,7 +78,7 @@ export const texte = {
   "Login fehlgeschlagen.": "Не вдалося увійти.",
 
   // ── allgemein ─────────────────────────────────────────────────────────
-  "ausloggen": "вийти",
+  "Ausloggen": "Вийти",
   "Stand": "торгове місце",
   "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> від <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> – програма з відкритим кодом 💚",
 
@@ -331,6 +333,6 @@ export const texte = {
   "Zu dieser E-Mail-Adresse gibt es schon ein Konto. Wir haben dir einen Link geschickt. Damit kannst du deine Stände ändern und weitere eintragen.": "Для цієї адреси ел. пошти вже є обліковий запис. Ми надіслали вам посилання, за яким можна змінити свої місця та додати нові.",
   "„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt eine Mail.": "Відхилити «{wo}»? Запис буде видалено. Людина отримає лист.",
   "„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt eine Mail.": "Видалити «{wo}»? Місце зникне з карти. Людина отримає лист.",
-  "☾ Dunkle Ansicht": "☾ Темний режим",
-  "☀ Helle Ansicht": "☀ Світлий режим",
+  "Dunkle Ansicht": "Темний режим",
+  "Helle Ansicht": "Світлий режим",
 }

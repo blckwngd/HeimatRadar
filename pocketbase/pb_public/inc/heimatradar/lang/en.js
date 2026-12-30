@@ -45,6 +45,8 @@ export const texte = {
   "am {datum}, {zeit}, in {gebiet}": "on {datum}, {zeit}, in {gebiet}",
   "{staende} Stände an {orte} Standorten — die Nummern auf der Karte entsprechen der Liste.": "{staende} stalls at {orte} locations — the numbers on the map match the list.",
   "Es sind bereits <b>{staende} Stände an {orte} Standorten</b> registriert.": "<b>{staende} stalls at {orte} locations</b> have signed up so far.",
+  "Es sind bereits <b>{staende} Stände an einem Standort</b> registriert.": "<b>{staende} stalls at one location</b> have signed up so far.",
+  "Es ist bereits <b>ein Stand</b> registriert.": "<b>One stall</b> has signed up so far.",
   "Mein Standort": "My location",
   "Stände werden geladen …": "Loading stalls …",
   "Es sind noch keine Stände eingetragen. Schau später noch einmal vorbei!": "No stalls have been registered yet. Please check back later!",
@@ -79,7 +81,7 @@ export const texte = {
   "Login fehlgeschlagen.": "Login failed.",
 
   // ── allgemein ─────────────────────────────────────────────────────────
-  "ausloggen": "log out",
+  "Ausloggen": "Log out",
   "Stand": "stall",
   "HeimatRadar by ReThink e.V. ist Open Source 💚": "<a href='https://github.com/blckwngd/HeimatRadar' target='_blank'>HeimatRadar</a> by <a href='https://www.rethink-ev.de' target='_blank'>ReThink e.V.</a> is Open Source 💚",
 
@@ -334,6 +336,6 @@ export const texte = {
   "Zu dieser E-Mail-Adresse gibt es schon ein Konto. Wir haben dir einen Link geschickt. Damit kannst du deine Stände ändern und weitere eintragen.": "There is already an account for this e-mail address. We have sent you a link that lets you change your stalls and add more.",
   "„{wo}“ ablehnen? Der Eintrag wird gelöscht. Die Person bekommt eine Mail.": "Reject “{wo}”? The entry will be deleted. The person will receive an e-mail.",
   "„{wo}“ löschen? Der Stand verschwindet von der Karte. Die Person bekommt eine Mail.": "Delete “{wo}”? The stall disappears from the map. The person will receive an e-mail.",
-  "☾ Dunkle Ansicht": "☾ Dark mode",
-  "☀ Helle Ansicht": "☀ Light mode",
+  "Dunkle Ansicht": "Dark mode",
+  "Helle Ansicht": "Light mode",
 }
