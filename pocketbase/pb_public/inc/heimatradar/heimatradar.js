@@ -364,11 +364,14 @@ function updateMap(staende, config) {
     const latlng = [stand.lat, stand.lon]
     const icon = config.mode === 'print' ? numberIcon(stand.nr) : standIcon(stand.icon)
     const title = `${stand.nr}. ${stand.strasse} ${stand.hausnummer}`
+    const html = popupHtml(stand, config)
     let m = markersById[stand.id]
     if (m) {
-      m.setLatLng(latlng)
-      m.setIcon(icon)
-      m.setPopupContent(popupHtml(stand, config))
+      // Nur anfassen, was sich geändert hat: Leaflet blendet ein offenes
+      // Infofenster beim Neusetzen kurz aus.
+      if (!m.getLatLng().equals(latlng)) m.setLatLng(latlng)
+      if (m.options.icon.options.html !== icon.options.html) m.setIcon(icon)
+      if (m.getPopup().getContent() !== html) m.setPopupContent(html)
     } else {
       m = L.marker(latlng, {
         icon,
@@ -380,7 +383,7 @@ function updateMap(staende, config) {
       })
       // Schmaler und links eingerückt, damit die Bedienknöpfe der Karte auf dem
       // Handy nichts vom Text verdecken.
-      m.bindPopup(popupHtml(stand, config), {
+      m.bindPopup(html, {
         maxWidth: Math.min(300, map.getSize().x - 110),
         autoPanPaddingTopLeft: [KNOPFLEISTE_PX, 10],
         autoPanPaddingBottomRight: [10, 10],
@@ -583,6 +586,7 @@ function initHeimatRadar(client, config) {
 
   let initialFitDone = false
   let fokusErledigt = false
+  let gezeichnet = null
   const render = (objects) => {
     const staende = objects.filter(o => o.type === STAND_TYPE && client.inMarket(o)).map(toStand)
     // Ein gesuchter Stand ohne Koordinaten kommt in die Ortsmitte: Nur dort
@@ -590,6 +594,11 @@ function initHeimatRadar(client, config) {
     const gesucht = config.focusStall && staende.find(s => String(s.id).replace(/^[^:]+:/, '') === config.focusStall)
     if (gesucht && config.canMove && !(gesucht.lat && gesucht.lon)) [gesucht.lat, gesucht.lon] = config.initialCoords
     staende.sort(compareStreetAddress)
+    // Gemeldet wird jede Änderung auf der Instanz. Läuft dort noch anderes, sind
+    // das mehrere pro Sekunde, die mit den Ständen nichts zu tun haben.
+    const stand = JSON.stringify(staende)
+    if (stand === gezeichnet) return
+    gezeichnet = stand
     hrStands = staende
 
     if (isPrint) {
