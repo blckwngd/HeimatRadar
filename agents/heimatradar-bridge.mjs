@@ -22,7 +22,7 @@
 // Mail über eigenes SMTP (nodemailer); ohne SMTP-Config Dry-Run (nur Log).
 // Konfiguration via .env (siehe .env.example). Start:  npm start
 
-import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypto'
@@ -32,8 +32,10 @@ import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
 import { MARKET_KEY_PREFIX, slugProblem, validateMarket, validateImprint, siteConfig, timeText, parseDate, expiryOf, isEmail }
   from './markets.mjs'
-import { textToHtml, pdfName, isPdf, PDF_PUBLIC_NAME } from './confirmation.mjs'
-import { MAILS, validateTemplate, renderTemplate, confirmedWithNote } from './mail-templates.mjs'
+import { typeOf, FILES_MAX, FILE_MAX_BYTES } from './mail-files.mjs'
+import { MAILS, validateTemplate, renderTemplate, placeImages } from './mail-templates.mjs'
+import { createMailStore } from './mail-store.mjs'
+import { createMailings } from './mailing.mjs'
 import '../pocketbase/pb_public/inc/heimatradar/address.js'   // legt HR_ADDRESS an, dieselben Regeln wie im Formular
 import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages, linkDomains } from '../tools/build-pages.mjs'
 
@@ -110,6 +112,8 @@ if (cfg.smtp.host) {
   mailer = nodemailer.createTransport({
     host: cfg.smtp.host, port: cfg.smtp.port, secure: cfg.smtp.secure,
     auth: cfg.smtp.user ? { user: cfg.smtp.user, pass: cfg.smtp.pass } : undefined,
+    // Die Vorgaben von nodemailer sind Minuten; so lange wartet keine Seite auf ihren Auftrag.
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
   })
 }
 let mailOk = true   // steht in status.json, siehe writeStatus
@@ -367,60 +371,90 @@ async function saveMarket(data) {
 
 // ── Mails an Teilnehmende ─────────────────────────────────────────────────
 //
-// Texte und PDF pflegt jede Organisation selbst (einstellungen.html), die
-// Standardtexte stehen in mail-templates.mjs. Gespeichert ist nur, was davon abweicht.
-//
-// NICHT IN `settings`: Den Flohmarkt-Datensatz kann jeder lesen, und auch
-// Einträge mit public=false sieht jedes angemeldete Konto. In den Mails kann aber
-// etwas stehen, das nur Teilnehmende angeht. Texte und PDF liegen deshalb als
-// Dateien in pb_data; PocketBases Sicherung nimmt sie von dort mit. Im
-// Seitenordner liegt nur bei „Link" eine Kopie des PDFs.
-const mailSettings = new Map()   // slug → { templates: { <mail>: { subject, html } }, pdf_mode, pdf: { name, size } | null }
+// Texte, Bilder und Dateien pflegt jede Organisation selbst (einstellungen.html),
+// die Standardtexte stehen in mail-templates.mjs, die Ablage in mail-store.mjs.
 const MAIL_DIR = resolve(__dirname, '../pocketbase/pb_data/heimatradar')
-const mailSettingsPath = (slug) => resolve(MAIL_DIR, slug + '.json')
-const pdfPath = (slug) => resolve(MAIL_DIR, slug + '.pdf')
-const publicPdfPath = (slug) => resolve(__dirname, '../pocketbase/pb_public', slug, PDF_PUBLIC_NAME)
-const mailSettingsOf = (slug) => mailSettings.get(slug) || { templates: {}, pdf_mode: 'link', pdf: null }
+const mailStore = createMailStore({ dataDir: MAIL_DIR, publicDir: resolve(__dirname, '../pocketbase/pb_public') })
+const mailings = createMailings({ dataDir: MAIL_DIR, send: sendMailingTo, pauseMs: Number(process.env.MAIL_PAUSE_MS || 2000), log })
 
-/** Kopie im Seitenordner anlegen oder entfernen. */
-function publishPdf(slug) {
-  const info = mailSettingsOf(slug), target = publicPdfPath(slug)
-  if (info.pdf && info.pdf_mode === 'link' && existsSync(pdfPath(slug))) copyFileSync(pdfPath(slug), target)
-  else rmSync(target, { force: true })
-}
+const isApproved = (rec, slug) => approved.get(slug)?.has(rawId(rec.id)) === true
+const addressOf = (rec) => { const st = stateOf(rec); return `${st.strasse ?? ''} ${st.hausnummer ?? ''}`.trim() }
 
-function loadMailSettings(slug) {
-  if (existsSync(mailSettingsPath(slug))) {
-    const { text, templates = {}, ...rest } = JSON.parse(readFileSync(mailSettingsPath(slug), 'utf8'))
-    // Erste Fassung (31.12.2026): ein Zusatztext statt anpassbarer Mails.
-    if (text && !templates.confirmed) templates.confirmed = confirmedWithNote(textToHtml(text))
-    mailSettings.set(slug, { pdf_mode: 'link', pdf: null, ...rest, templates })
-  }
-  publishPdf(slug)
-}
-
-function saveMailSettings(slug, info) {
-  mkdirSync(MAIL_DIR, { recursive: true, mode: 0o750 })
-  writeFileSync(mailSettingsPath(slug), JSON.stringify(info, null, 2) + '\n', { mode: 0o640 })
-  mailSettings.set(slug, info)
-  publishPdf(slug)
-}
-
-/** Eine der Mails aus mail-templates.mjs verschicken. `link`: persönlicher Link oder null. */
-async function sendParticipantMail(to, key, market, st, contact, link = null) {
-  const info = mailSettingsOf(market.slug), attachments = []
-  let pdf = null
-  if (key === 'confirmed' && info.pdf) {
-    if (!existsSync(pdfPath(market.slug))) log(`[mail] ${market.slug}: PDF fehlt auf der Platte, Mail geht ohne raus`)
-    else if (info.pdf_mode === 'attach') attachments.push({ filename: info.pdf.name, path: pdfPath(market.slug), contentType: 'application/pdf' })
-    else pdf = seite(PDF_PUBLIC_NAME, market)
-  }
-  const { data } = market
-  const { subject, html } = renderTemplate(info.templates[key] || MAILS[key], {
-    name: stateOf(contact).name || '', adresse: `${st.strasse ?? ''} ${st.hausnummer ?? ''}`.trim(), flohmarkt: market.name,
+/** Eine der Mails aus mail-templates.mjs mit den Angaben zu diesen Ständen (einer Person) füllen. */
+function composeMail(key, market, stalls, contact, link = null) {
+  const { data } = market, { mode, list } = mailStore.filesOf(market.slug, key)
+  const files = list.filter(file => {
+    const there = existsSync(mailStore.filePath(market.slug, file.id))
+    if (!there) log(`[mail] ${market.slug}: Datei ${file.id} fehlt auf der Platte, Mail geht ohne raus`)
+    return there
+  })
+  const all = stallsOf(market.slug).filter(o => isApproved(o, market.slug))
+  const mail = renderTemplate(mailStore.of(market.slug).templates[key] || MAILS[key], {
+    name: stateOf(contact).name || '', adresse: [...new Set(stalls.map(addressOf))].join(' und '), flohmarkt: market.name,
+    wochentag: parseDate(data.date)?.toLocaleDateString('de-DE', { weekday: 'long' }) || '',
     termin: data.date, uhrzeit: timeText(data.time_from, data.time_to), kontakt: data.contact_email,
-  }, { karte: seite('karte.html', market), standlink: link?.url || null, pdf })
-  await sendMail(to, subject, html, { replyTo: data.contact_email, attachments })
+    standzahl: all.reduce((sum, o) => sum + Math.max(1, Number(stateOf(o).anzahl) || 1), 0),
+    standorte: new Set(all.map(addressOf)).size,
+  }, { karte: seite('karte.html', market), druck: seite('druck.html', market), standlink: link?.url || null },
+  mode === 'link' ? files.map(({ id, name }) => ({ name, url: seite(`dateien/${id}/${encodeURIComponent(name)}`, market) })) : [])
+  return { ...mail, mode, files }
+}
+
+/** @param stalls Stände EINER Person. @param link persönlicher Link oder null. */
+async function sendParticipantMail(to, key, market, stalls, contact, link = null) {
+  const { subject, html, mode, files } = composeMail(key, market, stalls, contact, link)
+  const attachments = mode === 'link' ? [] : files.map(({ id, name }) =>
+    ({ filename: name, path: mailStore.filePath(market.slug, id), contentType: typeOf(name) }))
+  // Bilder eingebettet statt verlinkt: Viele Programme laden fremde Bilder erst auf Nachfrage.
+  const body = placeImages(html, (name) => {
+    const path = mailStore.imagePath(market.slug, name), cid = `${name}@heimatradar`
+    if (!existsSync(path)) return null
+    if (!attachments.some(a => a.cid === cid)) attachments.push({ filename: name, path, cid, contentType: typeOf(name), contentDisposition: 'inline' })
+    return 'cid:' + cid
+  })
+  await sendMail(to, subject, body, { replyTo: market.data.contact_email, attachments })
+}
+
+/** Wie oben, und festhalten, dass die Mail raus ist. */
+async function sendAndRecord(to, key, market, stalls, contact, link) {
+  await sendParticipantMail(to, key, market, stalls, contact, link)
+  if (mailer) mailings.record(market.slug, key, stalls.map(o => rawId(o.id)))
+}
+
+/** Wohin geht Post zu diesem Stand? Den persönlichen Link gibt es nur für die Adresse des Kontos. */
+async function recipientOf(rec, market) {
+  const contact = await ensureContact(rec, market), owner = await ownerOf(rec)
+  const to = stateOf(contact).email || owner?.email || ''
+  return { to, contact, linkFor: owner?.email && owner.email === to ? owner : null }
+}
+
+/** Personen mit freigegebenen Ständen: eine je Mail-Adresse. `without`: Stände ohne Adresse. */
+async function participantsOf(market) {
+  const contacts = await ajna.pb.collection('objects').getFullList({
+    filter: ajna.pb.filter(`type = "${CONTACT_TYPE}" && state.market = {:m}`, { m: market.slug }) })
+  const people = new Map(), without = []
+  for (const rec of stallsOf(market.slug).filter(o => isApproved(o, market.slug))) {
+    const raw = rawId(rec.id)
+    // Der Besitzer muss passen: Kontaktdatensätze kann jedes Konto anlegen.
+    const contact = contacts.find(k => k.owner === rec.owner && stateOf(k).stall === raw)
+    const to = stateOf(contact).email || (await ownerOf(rec))?.email
+    if (!to) { without.push(raw); continue }
+    const key = to.toLowerCase()
+    if (!people.has(key)) people.set(key, [])
+    people.get(key).push(raw)
+  }
+  return { people: [...people.values()], without }
+}
+
+/** Eine Person einer Rundmail bedienen. false = kein freigegebener Stand mehr da. */
+async function sendMailingTo(slug, key, raws) {
+  const market = markets.get(slug)
+  const stalls = market ? stallsOf(slug).filter(o => raws.includes(rawId(o.id)) && isApproved(o, slug)) : []
+  if (!stalls.length) return false
+  const { to, contact, linkFor } = await recipientOf(stalls[0], market)
+  if (!to) return false
+  await sendParticipantMail(to, key, market, stalls, contact, linkFor && await ownStallsLink(linkFor, market))
+  return true
 }
 
 const stallsOf = (slug) => ajna.getObjects().filter(o => o.type === TYPE
@@ -1207,7 +1241,7 @@ async function ablehnen(rec) {
   const wasPublic = !!market && !!approved.get(market.slug)?.has(raw)
   await ajna.deleteObject(id)
   if (to && market) {
-    sendParticipantMail(to, wasPublic ? 'removed' : 'rejected', market, stateOf(rec), contact)
+    sendParticipantMail(to, wasPublic ? 'removed' : 'rejected', market, [rec], contact)
       .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
   }
   addrCache.delete(id)
@@ -1314,7 +1348,7 @@ async function onNewEntry(rec) {
   if (owner?.email) {
     // Eine Störung beim Mailversand darf die Organisation nicht um ihre Nachricht bringen.
     const link = await ownStallsLink(owner, market)
-    await sendParticipantMail(owner.email, 'received', market, stateOf(fresh(rec)), contact, link)
+    await sendAndRecord(owner.email, 'received', market, [fresh(rec)], contact, link)
       .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
   }
 
@@ -1361,13 +1395,10 @@ async function onVerified(rec, { withMail, market }) {
   await publish(rec.id)
   log(`[ace] ${rec.id} öffentlich freigeschaltet (everyone:view)`)
   if (!withMail) return
-  const contact = await ensureContact(rec, market)
-  const owner = await ownerOf(rec)
-  const to = stateOf(contact).email || owner?.email
-  // Den persönlichen Link nur an die Adresse des Kontos.
-  const link = owner?.email && owner.email === to ? await ownStallsLink(owner, market) : null
+  const { to, contact, linkFor } = await recipientOf(rec, market)
+  const link = linkFor && await ownStallsLink(linkFor, market)
   // Nicht abwarten: Eine Sammelfreigabe hinge sonst am Mailserver.
-  if (to) sendParticipantMail(to, 'confirmed', market, stateOf(rec), contact, link)
+  if (to) sendAndRecord(to, 'confirmed', market, [rec], contact, link)
     .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
 }
 
@@ -1376,6 +1407,7 @@ async function onStallDeleted(rec) {
   const raw = rawId(rec.id)
   for (const [slug, set] of approved) if (set.delete(raw)) await saveApproved(slug)
   pinned.delete(raw); addrCache.delete(rec.id)
+  for (const slug of markets.keys()) mailings.forget(slug, raw)
   for (const k of await contactsFor(raw)) await settleContact(k).catch(err => { if (err?.status !== 404) throw err })
 }
 
@@ -1436,7 +1468,10 @@ const stallsOfJob = (market, st) => {
 
 const usedTickets = new Set()
 
-/** Eine hochgeladene Datei abholen und aus der Durchgangsablage löschen. null = nicht von dieser Person oder kein PDF. */
+/**
+ * Eine hochgeladene Datei abholen und aus der Durchgangsablage löschen. null = nicht von dieser Person.
+ * Was darin steckt, prüft der Aufrufer.
+ */
 async function takeUpload(userId, id) {
   if (!/^[a-z0-9]{15}$/.test(id)) return null
   const col = ajna.pb.collection('fleamarket_uploads')
@@ -1446,8 +1481,7 @@ async function takeUpload(userId, id) {
     const url = ajna.pb.files.getURL(rec, rec.file, { token: await ajna.pb.files.getToken() })
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) })
     if (!r.ok) throw new Error('Datei nicht lesbar: ' + r.status)
-    const buf = Buffer.from(await r.arrayBuffer())
-    return isPdf(buf) ? buf : null
+    return Buffer.from(await r.arrayBuffer())
   } finally { await col.delete(id).catch(() => {}) }
 }
 
@@ -1458,6 +1492,36 @@ async function sweepUploads() {
   // 404: Instanz ohne die Tabelle, dort gibt es nichts aufzuräumen.
   const old = await col.getFullList({ filter: `created < "${before}"` }).catch(err => { if (err?.status === 404) return []; throw err })
   for (const rec of old) await col.delete(rec.id).catch(() => {})
+}
+
+/** Prüft einen Versandauftrag und findet die Empfänger. Nur für die Organisation selbst, wie die Freigabe. */
+async function mailTarget(userId, st) {
+  const market = markets.get(String(st.market || '')), key = String(st.mail || '')
+  const problem = (code) => ({ problem: { ok: false, code } })
+  if (!await isMember(userId, market)) return { problem: denied }
+  const mail = Object.hasOwn(MAILS, key) ? MAILS[key] : null
+  if (!mail || !(st.stall ? mail.single : mail.broadcast)) return problem('not_possible')
+  if (mail.ownText && !mailStore.of(market.slug).templates[key]) return problem('no_text')
+  if (!mailer) return problem('no_mailer')
+  if (st.stall) {
+    const stalls = stallsOf(market.slug).filter(o => rawId(o.id) === String(st.stall))
+    if (!stalls.length || (mail.single === 'approved' && !isApproved(stalls[0], market.slug))) return problem('not_possible')
+    const recipient = await recipientOf(stalls[0], market)
+    if (!recipient.to) return problem('no_address')
+    return { market, key, stalls, stallIds: [rawId(stalls[0].id)], ...recipient, recipients: [], count: 1, already: 0, without: [] }
+  }
+  const { people, without } = await participantsOf(market)
+  const open = people.filter(ids => !mailings.lastSent(market.slug, key, ids))
+  const recipients = st.only_new === true ? open : people, sample = recipients[0] || people[0] || []
+  return { market, key, stalls: stallsOf(market.slug).filter(o => sample.includes(rawId(o.id))), stallIds: sample,
+    recipients, count: recipients.length, already: people.length - open.length, without }
+}
+
+async function broadcastJob(userId, st, action) {
+  const market = markets.get(String(st.market || ''))
+  if (!await isMember(userId, market)) return denied
+  action(market.slug)
+  return { ok: true, code: 'status', status: mailings.status(market.slug) }
 }
 
 const JOBS = {
@@ -1573,51 +1637,81 @@ const JOBS = {
     return { ok: true, code: 'saved', place_found: !!coords }
   },
 
-  /** Mails an Teilnehmende: aktuelle Fassung, Standardtext und mögliche Links. */
+  /** Mails an Teilnehmende: aktuelle Fassung, Standardtext, mögliche Links und Dateien. */
   async mails_get(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
-    const { templates, pdf, pdf_mode } = mailSettingsOf(market.slug)
+    const { templates } = mailStore.of(market.slug)
     const mails = Object.fromEntries(Object.entries(MAILS).map(([key, { links, subject, html }]) =>
-      [key, { ...(templates[key] || { subject, html }), links, standard: { subject, html } }]))
-    return { ok: true, code: 'mails', mails, pdf, pdf_mode }
+      [key, { ...(templates[key] || { subject, html }), links, standard: { subject, html }, files: mailStore.filesOf(market.slug, key) }]))
+    return { ok: true, code: 'mails', mails, limits: { files: FILES_MAX, file_bytes: FILE_MAX_BYTES } }
   },
 
+  /** Text und Dateien einer Mail. `files`: Kennungen, die bleiben. `uploads`: [{ id, name }]. */
   async mail_save(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
     const key = String(st.mail || ''), { ok, errors, value, standard } = validateTemplate(key, st.data)
     if (!ok) return { ok: false, code: 'fields', errors }
-    const info = mailSettingsOf(market.slug), templates = { ...info.templates, [key]: value }
-    // Den Standardtext nicht festschreiben: So wirken spätere Verbesserungen.
-    if (standard) delete templates[key]
-    saveMailSettings(market.slug, { ...info, templates })
-    return { ok: true, code: 'saved', mail: value }
+    const list = (x) => (Array.isArray(x) ? x : []), uploads = list(st.data.uploads)
+    if (uploads.length > FILES_MAX) return { ok: false, code: 'fields', errors: { files: 'files' } }
+    const added = []
+    for (const u of uploads) added.push({ name: String(u?.name || ''), buf: await takeUpload(userId, String(u?.id || '')) })
+    const before = JSON.stringify(mailStore.of(market.slug).templates[key])
+    const problem = mailStore.saveMail(market.slug, key, { template: standard ? null : value, mode: st.data.mode, keep: list(st.data.files).map(String), added })
+    if (problem) return { ok: false, code: 'fields', errors: { files: problem } }
+    if (MAILS[key].ownText && JSON.stringify(mailStore.of(market.slug).templates[key]) !== before) mailings.reset(market.slug, key)
+    return { ok: true, code: 'saved', mail: { ...value, files: mailStore.filesOf(market.slug, key) } }
   },
 
-  async pdf_save(userId, st) {
+  /** Bild für einen Mailtext. Es bleibt nur, wenn die Mail danach gespeichert wird. */
+  async image_add(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
-    let { pdf } = mailSettingsOf(market.slug)
-    if (st.data?.upload) {
-      const file = await takeUpload(userId, String(st.data.upload))
-      if (!file) return { ok: false, code: 'fields', errors: { pdf: 'pdf' } }
-      mkdirSync(MAIL_DIR, { recursive: true, mode: 0o750 })
-      writeFileSync(pdfPath(market.slug), file, { mode: 0o640 })
-      pdf = { name: pdfName(st.data.pdf_name), size: file.length }
+    const buf = await takeUpload(userId, String(st.upload || '')), src = buf && mailStore.addImage(market.slug, buf)
+    return src ? { ok: true, code: 'saved', src } : { ok: false, code: 'image' }
+  },
+
+  /**
+   * Was ginge an wen? Mit `stall` für diesen Stand, sonst als Rundmail mit den
+   * Angaben der ersten Person. Der persönliche Link steht hier OHNE Zugang:
+   * Damit könnte sich die Organisation als diese Person anmelden.
+   */
+  async mail_preview(userId, st) {
+    const target = await mailTarget(userId, st)
+    if (target.problem) return target.problem
+    const { market, key, stalls, stallIds, recipients, count, already, without } = target
+    const contact = stalls.length ? await ensureContact(stalls[0], market) : null
+    const { subject, html, mode, files } = composeMail(key, market, stalls, contact, { url: seite('konto.html', market) })
+    return { ok: true, code: 'preview', subject, html, mode, files: files.map(f => f.name), count, already, without,
+      email: st.stall ? target.to : '', last_sent: st.stall ? mailings.lastSent(market.slug, key, stallIds) : '' }
+  },
+
+  async mail_send(userId, st) {
+    const target = await mailTarget(userId, st)
+    if (target.problem) return target.problem
+    if (!st.stall) return denied
+    const { market, key, stalls, to, contact, linkFor } = target
+    try { await sendAndRecord(to, key, market, stalls, contact, linkFor && await ownStallsLink(linkFor, market)) }
+    catch (err) {
+      log('[mail] Fehler: ' + (err?.message || err))
+      return { ok: false, code: err?.command === 'RCPT TO' ? 'rejected_address' : 'mail_failed' }
     }
-    saveMailSettings(market.slug, { ...mailSettingsOf(market.slug), pdf, pdf_mode: st.data?.pdf_mode === 'attach' ? 'attach' : 'link' })
-    return { ok: true, code: 'saved', pdf }
+    return { ok: true, code: 'sent' }
   },
 
-  async pdf_remove(userId, st) {
-    const market = await managedMarket(userId, st)
-    if (!market?.slug) return denied
-    const info = mailSettingsOf(market.slug)
-    if (info.pdf) saveMailSettings(market.slug, { ...info, pdf: null })
-    rmSync(pdfPath(market.slug), { force: true })
-    return { ok: true, code: 'saved' }
+  async broadcast_start(userId, st) {
+    const target = await mailTarget(userId, { ...st, stall: '' })
+    if (target.problem) return target.problem
+    const { market, key, recipients, count } = target
+    // Verschickt wird genau an so viele, wie auf der Seite standen.
+    if (!count || count !== Number(st.count)) return { ok: false, code: 'changed' }
+    if (!mailings.start(market.slug, key, recipients)) return { ok: false, code: 'busy' }
+    return { ok: true, code: 'started', status: mailings.status(market.slug) }
   },
+  broadcast_status: (userId, st) => broadcastJob(userId, st, () => {}),
+  broadcast_stop: (userId, st) => broadcastJob(userId, st, (slug) => mailings.halt(slug)),
+  broadcast_resume: (userId, st) => broadcastJob(userId, st, (slug) => mailings.resume(slug)),
 
   async domain_check(userId, st) {
     const market = await managedMarket(userId, st)
@@ -1665,8 +1759,8 @@ const JOBS = {
     await ajna.pb.collection('settings').delete(row.id)
     markets.delete(market.slug)
     approved.delete(market.slug)
-    mailSettings.delete(market.slug)
-    for (const path of [pdfPath(market.slug), mailSettingsPath(market.slug)]) rmSync(path, { force: true })
+    mailStore.remove(market.slug)
+    mailings.remove(market.slug)
     await ajna.pb.collection('settings').getFirstListItem(`key = "${APPROVED_PREFIX}${market.slug}"`)
       .then(r => ajna.pb.collection('settings').delete(r.id)).catch(err => { if (err?.status !== 404) throw err })
     await ajna.pb.collection('groups').delete(market.group).catch(err => log('[markt] Gruppe: ' + (err?.message || err)))
@@ -1759,18 +1853,19 @@ async function adoptOldStalls(market) {
 async function bootSweep() {
   const all = ajna.getObjects().filter(o => o.type === TYPE)
   log(`[sweep] ${all.length} Stände geprüft`)
-  for (const slug of markets.keys()) { await loadApproved(slug); loadMailSettings(slug) }
+  for (const slug of markets.keys()) { await loadApproved(slug); mailStore.load(slug) }
   for (const rec of all) {
     try { await bringUpToDate(rec) } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
   }
+  const present = new Set(all.map(o => rawId(o.id)))
+  for (const slug of markets.keys()) mailings.load(slug, present)
   // Kontaktdaten, deren Stand verschwand, während der Agent nicht lief. Zehn
   // Minuten Abstand: Das Formular legt den Kontakt VOR dem Stand an.
-  const vorhanden = new Set(all.map(o => rawId(o.id)))
   const alt = (o) => Date.now() - Date.parse(String(o.created).replace(' ', 'T')) > JOB_TTL_MS
   for (const o of await ajna.pb.collection('objects').getFullList({ filter: `type = "${CONTACT_TYPE}" || type = "${JOB_TYPE}"` })) {
     try {
       if (o.type === JOB_TYPE) { if (alt(o) || stateOf(o).done) await ajna.pb.collection('objects').delete(o.id); continue }
-      if (!vorhanden.has(stateOf(o).stall) && alt(o)) await settleContact(o)
+      if (!present.has(stateOf(o).stall) && alt(o)) await settleContact(o)
     } catch (e) { log(`[sweep] ${o.id} Fehler: ${e?.message || e}`) }
   }
 }

@@ -107,6 +107,12 @@ Die Entscheidungen dahinter:
   sofort den ganzen Bestand.
 - **Texte aus dem Assistenten dürfen kein HTML enthalten.** Alle Orte teilen sich
   eine Herkunft; ein eingeschleustes Skript läse bei den anderen mit.
+  Dasselbe gilt für Dateien zu Mails: kein HTML, kein SVG.
+- **Rundmails gehen einzeln raus, mit Pause und Protokoll auf der Platte.** Bricht der
+  Agent mitten in einer Mail ab, gilt sie als nicht zugestellt und wird nicht
+  wiederholt: lieber eine nachsehen als jemandem doppelt schreiben.
+- **Die Vorschau einer Mail enthält den persönlichen Link ohne Zugang.** Sonst könnte
+  sich die Organisation als diese Person anmelden.
 
 ## Ajna-Bibliothek und Hooks aktualisieren
 

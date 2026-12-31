@@ -31,6 +31,8 @@
         <select id="mailSelect">
           <option value="received" data-i18n>Anmeldung eingegangen</option>
           <option value="confirmed" data-i18n>Teilnahme bestätigt</option>
+          <option value="upcoming" data-i18n>Bald geht es los</option>
+          <option value="message" data-i18n>Freie Nachricht</option>
           <option value="rejected" data-i18n>Stand nicht aufgenommen</option>
           <option value="removed" data-i18n>Stand entfernt</option>
         </select>
@@ -45,54 +47,67 @@
           <button type="button" data-cmd="heading" aria-pressed="false" data-i18n>Überschrift</button>
           <button type="button" data-cmd="list" aria-pressed="false" data-i18n>Liste</button>
           <button type="button" data-cmd="link" aria-pressed="false" data-i18n>Link</button>
+          <button type="button" data-cmd="image" data-i18n>Bild</button>
           <select data-insert aria-label="Platzhalter einfügen" data-i18n-attr="aria-label">
             <option value="" data-i18n>Platzhalter einfügen</option>
             <option value="{name}" data-i18n>Name der Person</option>
             <option value="{adresse}" data-i18n>Adresse des Stands</option>
             <option value="{flohmarkt}" data-i18n>Name des Flohmarkts</option>
+            <option value="{wochentag}" data-i18n>Wochentag</option>
             <option value="{termin}" data-i18n>Datum</option>
             <option value="{uhrzeit}" data-i18n>Uhrzeit</option>
+            <option value="{standzahl}" data-i18n>Anzahl der Stände</option>
+            <option value="{standorte}" data-i18n>Anzahl der Adressen</option>
             <option value="{kontakt}" data-i18n>E-Mail für Rückfragen</option>
             <option value="{karte}" data-i18n>Link zur Karte</option>
+            <option value="{druck}" data-i18n>Link zu Karte und Liste zum Ausdrucken</option>
             <option value="{standlink}" data-i18n>Persönlicher Link zum Stand</option>
-            <option value="{pdf}" data-i18n>Link zum PDF</option>
+            <option value="{dateien}" data-i18n>Links zu den Dateien</option>
           </select>
         </div>
         <div class="hr-editor-link" data-linkform hidden>
           <select aria-label="Linkziel" data-i18n-attr="aria-label">
             <option value="" data-i18n>Webadresse</option>
             <option value="{karte}" data-text="Zur Karte" data-i18n>Link zur Karte</option>
+            <option value="{druck}" data-text="Karte und Liste zum Ausdrucken" data-i18n>Link zu Karte und Liste zum Ausdrucken</option>
             <option value="{standlink}" data-text="Stand ansehen oder ändern" data-i18n>Persönlicher Link zum Stand</option>
-            <option value="{pdf}" data-text="Weitere Informationen (PDF)" data-i18n>Link zum PDF</option>
           </select>
           <input type="text" inputmode="url" placeholder="https://…" aria-label="Webadresse" data-i18n-attr="aria-label" autocapitalize="none" autocomplete="off" spellcheck="false">
           <button type="button" data-apply data-i18n>Übernehmen</button>
           <button type="button" data-cancel class="secondary outline" data-i18n>Abbrechen</button>
         </div>
+        <div class="hr-editor-link" data-imageform hidden>
+          <input type="file" accept="image/*" aria-label="Bilddatei" data-i18n-attr="aria-label">
+          <input type="text" maxlength="150" placeholder="Beschreibung" aria-label="Beschreibung" data-i18n-attr="placeholder aria-label" autocomplete="off">
+          <select aria-label="Größe" data-i18n-attr="aria-label">
+            <option value="160" data-i18n>klein</option>
+            <option value="320" data-i18n>mittel</option>
+            <option value="560" data-i18n>groß</option>
+          </select>
+          <button type="button" data-apply data-i18n>Übernehmen</button>
+          <button type="button" data-delete class="secondary outline" data-i18n>Bild entfernen</button>
+          <button type="button" data-cancel class="secondary outline" data-i18n>Abbrechen</button>
+          <small class="hr-editor-fehler" data-imageerror role="alert" hidden data-i18n>Das Bild ließ sich nicht übernehmen. Bitte ein anderes Format versuchen.</small>
+        </div>
         <div class="hr-editor-text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="mailTextLabel" lang="de"></div>
       </div>
       <textarea name="html" hidden></textarea>
       <small class="hr-feldhinweis" data-i18n>Platzhalter in geschweiften Klammern füllt der Versand aus. Ein Absatz entfällt, wenn es seinen Link nicht gibt.</small>
+      <label><span data-i18n>Dateien zu dieser Mail</span>
+        <input type="file" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.csv,.ics">
+        <small data-i18n>(optional) höchstens fünf, je Datei bis 5 MB, zusammen bis 8 MB</small></label>
+      <ul id="mailFiles" class="hr-dateien" hidden></ul>
+      <label id="mailModeRow"><span data-i18n>Dateien verschicken als</span>
+        <select name="mode">
+          <option value="attach" data-i18n>Anhang</option>
+          <option value="link" data-i18n>Link, die Dateien sind öffentlich abrufbar</option>
+        </select></label>
       <div class="hr-actions">
         <button type="submit" data-i18n>Speichern</button>
         <button type="button" id="mailStandard" class="secondary outline" data-i18n>Standard-Text verwenden</button>
       </div>
     </form>
 
-    <h3 data-i18n>PDF zur Bestätigung</h3>
-    <form id="pdfForm" class="hr-form" novalidate>
-      <label><span data-i18n>PDF-Datei</span>
-        <input type="file" name="pdf" accept="application/pdf,.pdf">
-        <small data-i18n>(optional) höchstens 3 MB, ersetzt die bisherige Datei</small></label>
-      <p id="pdfCurrent" class="hr-note" hidden><span id="pdfCurrentName"></span>
-        <button type="button" id="pdfRemove" class="hr-mini secondary outline" data-i18n>entfernen</button></p>
-      <label><span data-i18n>PDF verschicken als</span>
-        <select name="pdf_mode">
-          <option value="link" data-i18n>Link, die Datei ist öffentlich abrufbar</option>
-          <option value="attach" data-i18n>Anhang</option>
-        </select></label>
-      <button type="submit" data-i18n>Speichern</button>
-    </form>
   </article>
 
   <article id="impressum" hidden>
@@ -197,15 +212,16 @@
     async function mails() {
       const r = await auftrag('mails_get')
       if (!r.ok) return fehler(auftragFehler(r.code))
-      mailEditor(r.mails)
-      pdfEditor(r)
+      mailEditor(r.mails, r.limits)
       $('mails').hidden = false
+      if (location.hash === '#mails') $('mails').scrollIntoView()
     }
 
-    function mailEditor(all) {
-      const f = $('mailForm'), select = $('mailSelect'), subject = marktFeld(f, 'subject')
+    function mailEditor(all, limits) {
+      const f = $('mailForm'), select = $('mailSelect'), subject = marktFeld(f, 'subject'), mode = marktFeld(f, 'mode'), picker = marktFeld(f, 'files')
       let key = select.value, before = ''
-      const now = () => JSON.stringify([subject.value, editor.get()])
+      let files = []        // [{ id, name, size }] gespeichert, [{ file, name, size }] neu gewählt
+      const now = () => JSON.stringify([subject.value, editor.get(), files.length ? mode.value : '', files.map(x => x.id || [x.name, x.size])])
       // Vergleich mit dem Standard im Browser: beide Seiten einmal durch denselben Parser.
       const parsed = (html) => { const d = document.createElement('template'); d.innerHTML = html; return d.innerHTML }
       const state = () => {
@@ -214,63 +230,80 @@
         $('mailState').textContent = t(isStandard ? 'Standard-Text' : 'Eigener Text')
         $('mailStandard').disabled = isStandard
       }
-      const editor = createEditor($('mailEditor'), () => state())
+      async function uploadImage(file) {
+        const r = await auftrag('image_add', { upload: await client.uploadFile(file) })
+        if (!r.ok) throw new Error(r.code)
+        return r.src
+      }
+      const editor = createEditor($('mailEditor'), () => state(), uploadImage)
       subject.addEventListener('input', state)
+
+      function showFiles() {
+        const list = $('mailFiles')
+        list.textContent = ''
+        for (const x of files) {
+          const li = document.createElement('li'), name = document.createElement('span'), remove = document.createElement('button')
+          const kb = Math.max(1, Math.round(x.size / 1024))
+          name.textContent = `${x.name} (${kb < 1024 ? kb + ' KB' : (kb / 1024).toFixed(1) + ' MB'})`
+          remove.type = 'button'; remove.className = 'hr-mini secondary outline'; remove.textContent = t('entfernen')
+          remove.setAttribute('aria-label', t('{wer} entfernen', { wer: x.name }))
+          remove.addEventListener('click', () => { files = files.filter(y => y !== x); showFiles(); picker.focus() })
+          li.append(name, remove)
+          list.append(li)
+        }
+        list.hidden = $('mailModeRow').hidden = !files.length
+      }
+      picker.addEventListener('change', () => {
+        const picked = [...picker.files], allowed = picker.accept.split(',')
+        picker.value = ''
+        const bad = picked.some(p => !p.size || p.size > limits.file_bytes || !allowed.some(e => p.name.toLowerCase().endsWith(e)))
+        marktFehler(f, bad ? { files: 'file' } : {})
+        if (bad) return
+        // Gleicher Name = neue Fassung.
+        files = [...files.filter(x => !picked.some(p => p.name === x.name)), ...picked.map(file => ({ file, name: file.name, size: file.size }))]
+        if (files.length > limits.files) marktFehler(f, { files: 'files' })
+        showFiles()
+      })
+
       const show = ({ subject: s, html }) => { subject.value = s; editor.set(html); marktFehler(f); state() }
-      const open = () => { key = select.value; editor.allowLinks(all[key].links); show(all[key]); before = now() }
+      const open = () => {
+        key = select.value
+        editor.allowLinks(all[key].links)
+        show(all[key])
+        files = [...all[key].files.list]
+        mode.value = all[key].files.mode
+        showFiles()
+        before = now()
+      }
       select.addEventListener('change', () => {
         if (now() !== before && !confirm(t('Die Änderungen sind nicht gespeichert. Trotzdem wechseln?'))) { select.value = key; return }
         open()
       })
       window.addEventListener('beforeunload', (e) => { if (now() !== before) e.preventDefault() })
-      window.addEventListener('hr:languagechange', state)
+      window.addEventListener('hr:languagechange', () => { state(); showFiles() })
       $('mailStandard').addEventListener('click', () => show(all[key].standard))
+      async function save(html) {
+        const uploads = []
+        for (const { file, name } of files.filter(x => x.file)) {
+          try { uploads.push({ id: await client.uploadFile(file), name }) }
+          catch (e) { if (e?.status === 400) return { ok: false, code: 'fields', errors: { files: 'file' } }; throw e }
+        }
+        return auftrag('mail_save', { mail: key, data: { subject: subject.value, html, mode: mode.value, files: files.filter(x => x.id).map(x => x.id), uploads } })
+      }
       f.addEventListener('submit', async (ev) => {
         ev.preventDefault()
         const html = editor.get(), saving = key
-        if (all[key].links.includes('standlink') && !html.includes('{standlink}')
+        if (/^(received|confirmed)$/.test(key) && !html.includes('{standlink}')
           && !confirm(t('Der persönliche Link fehlt. Ohne ihn kommt die Person nicht direkt zu ihrem Stand. Trotzdem speichern?'))) return
-        const s = await submitForm(f, () => auftrag('mail_save', { mail: saving, data: { subject: subject.value, html } }))
+        // Bis zur Antwort nicht wechseln: Sonst gehörten Text und Dateien zu zwei Mails.
+        select.disabled = true
+        const s = await submitForm(f, () => save(html))
+        select.disabled = false
         if (!s.ok) return
         Object.assign(all[saving], s.mail)
-        if (key === saving) { show(all[key]); before = now() }
+        open()
       })
       open()
-    }
-
-    function pdfEditor({ pdf, pdf_mode }) {
-      const f = $('pdfForm'), MAX_BYTES = 3 * 1024 * 1024
-      marktFeld(f, 'pdf_mode').value = pdf_mode
-      const showPdf = (p) => {
-        $('pdfCurrent').hidden = !p
-        $('pdfCurrentName').textContent = p ? `${p.name} (${Math.max(1, Math.round(p.size / 1024))} KB)` : ''
-      }
-      showPdf(pdf)
-      async function save() {
-        const file = marktFeld(f, 'pdf').files[0]
-        const invalid = { ok: false, code: 'fields', errors: { pdf: 'pdf' } }
-        let upload = ''
-        if (file) {
-          if (!file.size || file.size > MAX_BYTES) return invalid
-          try { upload = await client.uploadPdf(file) }
-          catch (e) { if (e?.status === 400) return invalid; throw e }
-        }
-        return auftrag('pdf_save', { data: { pdf_mode: marktFeld(f, 'pdf_mode').value, upload, pdf_name: file ? file.name : '' } })
-      }
-      f.addEventListener('submit', async (ev) => {
-        ev.preventDefault()
-        const s = await submitForm(f, save)
-        if (!s.ok) return
-        marktFeld(f, 'pdf').value = ''
-        showPdf(s.pdf)
-      })
-      $('pdfRemove').addEventListener('click', async () => {
-        if (!confirm(t('PDF-Datei entfernen?'))) return
-        const d = await auftrag('pdf_remove')
-        if (!d.ok) return fehler(auftragFehler(d.code))
-        showPdf(null)
-        melde('Gespeichert.')
-      })
     }
 
     async function team() {

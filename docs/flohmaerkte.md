@@ -51,7 +51,9 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
   *Auf der Karte zeigen* führt direkt zur Nadel.
 - **Pin verschieben:** Als Organisation kannst du Pins auf der Karte an die
   richtige Stelle ziehen. Vor dem Speichern wird nachgefragt.
-- **Adressen für Rundmail:** Die E-Mail-Adressen aller freigegebenen Stände
+- **Mail senden:** Eine Mail an diese eine Person, siehe [Mails verschicken](#mails-verschicken).
+- **Rundmail an alle Teilnehmenden:** ebenso, an alle freigegebenen Stände.
+- **Adressen für Rundmail**, falls du lieber mit deinem eigenen Mailprogramm schreibst: Die E-Mail-Adressen aller freigegebenen Stände
   kommen per Mail an die Organisation. Bitte immer ins **BCC** setzen.
 - **Anmeldung schließen:** Der Schalter oben auf der Seite. Er gilt nur für
   diesen Flohmarkt und lässt sich jederzeit wieder umlegen.
@@ -73,23 +75,51 @@ neu ins Team kommt, bekommt eine Mail mit dem Zugang.
 ## Mails anpassen
 
 Unter **Anmeldungen → Einstellungen → Mails an Teilnehmende**. Anpassen lassen sich
-Betreff und Text dieser vier Mails, für jeden Flohmarkt einzeln: *Anmeldung
-eingegangen*, *Teilnahme bestätigt*, *Stand nicht aufgenommen*, *Stand entfernt*.
+Betreff, Text und Dateien dieser Mails, für jeden Flohmarkt einzeln:
+
+| Mail | geht raus |
+|---|---|
+| Anmeldung eingegangen, Teilnahme bestätigt, Stand nicht aufgenommen, Stand entfernt | automatisch |
+| Bald geht es los, Freie Nachricht | wenn du sie verschickst |
 
 - **Platzhalter** wie `{name}` oder `{adresse}` füllt der Versand aus. Einfügen lassen
   sie sich über die Auswahl in der Werkzeugleiste, im Betreff von Hand.
-- **Links:** Text markieren und *Link* wählen. Ziel ist eine Webadresse, die Karte, der
-  persönliche Link zum Stand oder das PDF. Gibt es ein Ziel nicht, zum Beispiel kein
-  PDF, entfällt der ganze Absatz.
+- **Links:** Text markieren und *Link* wählen. Ziel ist eine Webadresse, die Karte, die
+  Druckansicht oder der persönliche Link zum Stand. Gibt es ein Ziel nicht, entfällt der
+  ganze Absatz.
+- **Bilder:** *Bild* wählen, Datei aussuchen. Große Fotos werden verkleinert, der
+  Aufnahmeort wird dabei entfernt. Ein Klick auf das Bild ändert Größe und Beschreibung.
+- **Einfügen** aus einer vorhandenen Mail oder aus Word übernimmt Absätze, Fettes, Listen
+  und Links, aber keine Bilder, Farben und Schriften.
 - **Persönlicher Link:** Bitte in *Anmeldung eingegangen* stehen lassen. Er ist der Weg
   zum eigenen Stand ohne Passwort.
 - **Standard-Text verwenden** setzt den mitgelieferten Text ein. Danach speichern.
-- **PDF zur Bestätigung:** höchstens 3 MB, als Link oder als Anhang. Den Link kann jeder
-  öffnen, der ihn kennt, und er zeigt immer die aktuelle Datei. Ein Anhang steht nur in
-  der Mail, landet aber eher im Spam.
+- **Dateien:** bis zu fünf je Mail, einzeln höchstens 5 MB, zusammen 8 MB. Möglich sind
+  PDF, JPG, PNG, Word, Excel, PowerPoint, LibreOffice, Text, CSV und Kalender (ICS).
+  *Anhang* steckt in der Mail, große Anhänge landen eher im Spam. Einen *Link* kann jeder
+  öffnen, der ihn kennt; eine neue Datei mit gleichem Namen behält ihn. `{dateien}`
+  bestimmt, wo die Links stehen, sonst kommen sie ans Ende.
 
 Wer schon eine Mail hat, bekommt nach einer Änderung keine neue. Mails mit Passwort-
 oder Zugangslink sind fest, damit sich niemand aussperrt.
+
+## Mails verschicken
+
+Auf der Seite *Anmeldungen*. Vor dem Senden siehst du die fertige Mail.
+
+- **Zum Testen** zuerst *Mail senden* bei deinem eigenen Stand.
+- **Rundmail an alle Teilnehmenden:** *Bald geht es los* oder *Freie Nachricht*. Sie geht
+  an alle freigegebenen Stände. Jede Person bekommt eine eigene Mail, auch wenn sie
+  mehrere Stände hat, und sieht keine fremden Adressen.
+- **Nur an Personen, die diese Mail noch nicht bekommen haben:** für Nachzügler.
+- Der Versand dauert einige Minuten und läuft weiter, wenn du die Seite schließt.
+  *Anhalten* und *Fortsetzen* gehen jederzeit. Gibt es eine Störung beim Mail-Anbieter,
+  hält er von selbst an.
+- **Nicht zugestellt** nennt Adressen, die der Mailserver sofort abgelehnt hat. Kommt eine
+  Mail erst später zurück, steht das nur im Postfach des Absenders.
+
+Mail-Anbieter begrenzen, wie viele Mails am Tag oder in der Stunde rausgehen dürfen.
+Vor der ersten großen Rundmail lohnt ein Blick in deren Bedingungen.
 
 ## Nach dem Flohmarkt
 

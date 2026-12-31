@@ -1,7 +1,7 @@
 // editor.js — kleiner Texteditor für die Mails eines Flohmarkts (einstellungen.html).
 //
 // Eigenbau statt Bibliothek: Gebraucht werden fett, kursiv, Überschrift, Liste,
-// Link und Platzhalter, das kann der Browser selbst. `document.execCommand` gilt
+// Link, Bild und Platzhalter, das kann der Browser selbst. `document.execCommand` gilt
 // als veraltet, ein Ersatz fehlt aber, und alle Browser führen es aus.
 //
 // SICHERHEIT LIEGT NICHT HIER: Was gespeichert und verschickt wird, baut der
@@ -9,15 +9,69 @@
 //
 // Das Markup mit den Knöpfen steht in der Seite, damit der Generator seine Texte
 // für die Übersetzung findet:
-//   [data-cmd]      Knopf: bold | italic | heading | list | link
+//   [data-cmd]      Knopf: bold | italic | heading | list | link | image
 //   [data-insert]   Auswahl: fügt ihren Wert an der Schreibmarke ein
 //   [data-linkform] Eingabe für ein Linkziel
+//   [data-imageform] Datei, Beschreibung und Größe eines Bilds
 
-function createEditor(root, onChange) {
+const PASTE_TAGS = { P: 'p', DIV: 'p', TD: 'p', BLOCKQUOTE: 'p', H1: 'h2', H2: 'h2', H3: 'h2', H4: 'h2', H5: 'h2', H6: 'h2',
+  UL: 'ul', OL: 'ol', LI: 'li', B: 'b', STRONG: 'b', I: 'i', EM: 'i', A: 'a', BR: 'br' }
+
+/** Eingefügtes HTML auf die Auszeichnungen des Editors kürzen. Farben, Schriften und Bilder bleiben weg. */
+function cleanPaste(html) {
+  const esc = (s) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const walk = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return esc(node.data.replace(/\s+/g, ' '))
+    if (node.nodeType !== Node.ELEMENT_NODE || /^(SCRIPT|STYLE|TITLE|TEMPLATE|SVG)$/i.test(node.nodeName)) return ''
+    const inner = [...node.childNodes].map(walk).join(''), weight = node.style?.fontWeight || ''
+    let tag = PASTE_TAGS[node.nodeName]
+    if (tag === 'br') return '<br>'
+    if (!inner.trim()) return tag === 'p' || tag === 'li' ? '' : inner
+    if (tag === 'b' && /^(normal|[1-4]00)$/.test(weight)) tag = null                     // Google Docs umschließt alles mit <b>
+    else if (node.nodeName === 'SPAN' && /^(bold|[6-9]00)$/.test(weight)) tag = 'b'
+    if (!tag) return inner
+    if (tag === 'a') {
+      const href = node.getAttribute('href') || ''
+      return /^(https?:|mailto:)/i.test(href) ? `<a href="${esc(href)}">${inner}</a>` : inner
+    }
+    if (tag === 'li') return `<li>${inner.replace(/<\/p>\s*<p>/g, '<br>').replace(/<\/?(p|h2)>/g, '')}</li>`
+    if ((tag === 'p' || tag === 'h2' || tag === 'b' || tag === 'i') && /<(p|h2|ul|ol)>/.test(inner)) return inner
+    return `<${tag}>${inner}</${tag}>`
+  }
+  return walk(new DOMParser().parseFromString(html, 'text/html').body).trim()
+}
+
+/** Foto auf Mailgröße bringen. Aufnahmeort und Kameradaten gehen dabei verloren, das ist gewollt. */
+async function shrinkImage(file, maxWidth = 1120, maxBytes = 700 * 1024) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')
+  const toBlob = (type, quality) => new Promise(r => canvas.toBlob(r, type, quality))
+  for (let width = Math.min(maxWidth, bitmap.width); ; width = Math.round(width * 0.7)) {
+    canvas.width = width
+    canvas.height = Math.max(1, Math.round(bitmap.height * width / bitmap.width))
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    // Logos bleiben PNG, damit durchsichtige Flächen durchsichtig bleiben.
+    const png = file.type === 'image/png' ? await toBlob('image/png') : null
+    if (png && png.size <= maxBytes) return new File([png], 'bild.png', { type: 'image/png' })
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.globalCompositeOperation = 'source-over'
+    const jpg = await toBlob('image/jpeg', 0.85)
+    if (jpg.size <= maxBytes || width < 200) return new File([jpg], 'bild.jpg', { type: 'image/jpeg' })
+  }
+}
+
+/** @param uploadImage async (file) => Adresse des Bilds; wirft, wenn es nicht geht. */
+function createEditor(root, onChange, uploadImage) {
   const area = root.querySelector('[contenteditable]')
   const linkForm = root.querySelector('[data-linkform]')
   const target = linkForm.querySelector('select'), url = linkForm.querySelector('input')
   const insert = root.querySelector('[data-insert]')
+  const imageForm = root.querySelector('[data-imageform]'), imageError = root.querySelector('[data-imageerror]')
+  const imageFile = imageForm.querySelector('[type=file]'), imageAlt = imageForm.querySelector('[type=text]'), imageSize = imageForm.querySelector('select')
+  const imageApply = imageForm.querySelector('[data-apply]'), imageDelete = imageForm.querySelector('[data-delete]')
+  let image = null      // das Bild, das gerade bearbeitet wird
   let saved = null      // Auswahl, bevor der Fokus in ein anderes Feld wandert
 
   const run = (cmd, value) => document.execCommand(cmd, false, value)
@@ -53,6 +107,7 @@ function createEditor(root, onChange) {
 
   function openLink() {
     remember()
+    closeImage()
     const href = parentTag('A')?.getAttribute('href') || ''
     const known = [...target.options].some(o => o.value && o.value === href && !o.hidden)
     target.value = known ? href : ''
@@ -80,6 +135,40 @@ function createEditor(root, onChange) {
     showState()
   }
 
+  function closeImage() { imageForm.hidden = true; imageError.hidden = true; image = null }
+  function openImage(img = null) {
+    remember()
+    linkForm.hidden = true
+    image = img
+    imageFile.value = ''
+    imageAlt.value = img ? img.alt : ''
+    const width = Number(img?.getAttribute('width')) || 320
+    imageSize.value = [...imageSize.options].map(o => o.value).sort((a, b) => Math.abs(a - width) - Math.abs(b - width))[0]
+    imageDelete.hidden = !img
+    imageError.hidden = true
+    imageForm.hidden = false
+    ;(img ? imageAlt : imageFile).focus()
+  }
+  async function applyImage() {
+    const file = imageFile.files[0], target = image
+    if (!file && !target) { imageFile.focus(); return }
+    imageError.hidden = true
+    imageApply.disabled = true; imageApply.ariaBusy = 'true'
+    let src = target?.getAttribute('src')
+    try { if (file) src = await uploadImage(await shrinkImage(file)) }
+    catch (e) { console.error('[bild]', e); imageError.hidden = false; return }
+    finally { imageApply.disabled = false; imageApply.ariaBusy = 'false' }
+    if (imageForm.hidden || image !== target) return      // inzwischen abgebrochen oder andere Mail gewählt
+    const img = target || document.createElement('img')
+    img.setAttribute('src', src)
+    img.setAttribute('alt', imageAlt.value.trim())
+    img.setAttribute('width', imageSize.value)
+    restore()
+    if (!target) run('insertHTML', img.outerHTML)
+    closeImage()
+    onChange()
+  }
+
   /** Browser setzen die Liste IN den Absatz; daraus führt Enter dann nicht mehr heraus. */
   function unwrapLists() {
     const s = window.getSelection(), at = [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset]
@@ -95,13 +184,14 @@ function createEditor(root, onChange) {
     heading: () => run('formatBlock', parentTag('H2') ? 'p' : 'h2'),
     list: () => { run('insertUnorderedList'); unwrapLists() },
     link: openLink,
+    image: () => openImage(),
   }
   for (const b of root.querySelectorAll('[data-cmd]')) {
     b.addEventListener('mousedown', (e) => e.preventDefault())   // Auswahl im Text behalten
     b.addEventListener('click', () => {
       if (!selection()) restore()
       commands[b.dataset.cmd]()
-      if (b.dataset.cmd !== 'link') { onChange(); showState() }
+      if (b.dataset.cmd !== 'link' && b.dataset.cmd !== 'image') { onChange(); showState() }
     })
   }
   insert.addEventListener('change', () => {
@@ -121,26 +211,40 @@ function createEditor(root, onChange) {
     if (e.key === 'Escape') { linkForm.hidden = true; restore() }
   })
 
+  imageApply.addEventListener('click', applyImage)
+  imageDelete.addEventListener('click', () => { image?.remove(); closeImage(); restore(); onChange() })
+  imageForm.querySelector('[data-cancel]').addEventListener('click', () => { closeImage(); restore() })
+  imageForm.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target === imageAlt) { e.preventDefault(); applyImage() }
+    if (e.key === 'Escape') { closeImage(); restore() }
+  })
+
   area.addEventListener('focus', () => { try { run('styleWithCSS', false); run('defaultParagraphSeparator', 'p') } catch (_) {} })
   area.addEventListener('blur', remember)
   area.addEventListener('input', onChange)
   document.addEventListener('selectionchange', () => { if (selection()) { remember(); showState() } })
-  // Nur Text übernehmen: Aus Word und Webseiten käme sonst deren Gestaltung mit.
+  // Nur einfache Auszeichnungen: Aus Word und Webseiten käme sonst deren Gestaltung mit.
   area.addEventListener('paste', (e) => {
     e.preventDefault()
-    run('insertText', e.clipboardData.getData('text/plain'))
+    const html = cleanPaste(e.clipboardData.getData('text/html'))
+    if (html) { run('insertHTML', html); unwrapLists() }
+    else run('insertText', e.clipboardData.getData('text/plain'))
+    onChange()
   })
   area.addEventListener('drop', (e) => e.preventDefault())
   // Links im Text sind zum Bearbeiten da, nicht zum Öffnen.
-  area.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault() })
+  area.addEventListener('click', (e) => {
+    if (e.target.closest('a')) e.preventDefault()
+    if (e.target.nodeName === 'IMG') openImage(e.target)
+  })
 
   return {
     get: () => area.innerHTML,
-    set(html) { area.innerHTML = html; saved = null; linkForm.hidden = true },
+    set(html) { area.innerHTML = html; saved = null; linkForm.hidden = true; closeImage() },
     /** Nur anbieten, was es in dieser Mail gibt. */
     allowLinks(names) {
       for (const o of [...target.options, ...insert.options]) {
-        const name = (o.value.match(/^\{(karte|standlink|pdf)\}$/) || [])[1]
+        const name = (o.value.match(/^\{(karte|druck|standlink)\}$/) || [])[1]
         if (name) { o.hidden = !names.includes(name); o.disabled = o.hidden }
       }
     },

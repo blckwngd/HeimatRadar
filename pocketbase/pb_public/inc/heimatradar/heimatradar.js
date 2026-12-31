@@ -983,7 +983,7 @@ class HeimatRadarClient {
   }
 
   /** Datei für einen Auftrag hochladen. Lesen kann sie nur der Agent. @returns {Promise<string>} ID */
-  async uploadPdf(file) {
+  async uploadFile(file) {
     const me = this.ajna.currentUser()
     const rec = await this.pb.collection('fleamarket_uploads').create({ owner: me.id, file }, { requestKey: null })
     return rec.id

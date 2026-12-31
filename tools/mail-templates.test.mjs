@@ -2,19 +2,22 @@
 // Aufruf: node --test tools/mail-templates.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAILS, HTML_MAX, sanitizeHtml, validateTemplate, renderTemplate, confirmedWithNote } from '../agents/mail-templates.mjs'
+import { MAILS, HTML_MAX, sanitizeHtml, validateTemplate, renderTemplate, confirmedWithNote, withFilePlaceholder, imagesIn, placeImages } from '../agents/mail-templates.mjs'
 
-const values = { name: 'Kim', adresse: 'Weg 1', flohmarkt: 'Markt <Ort>', termin: '05.06.2027', uhrzeit: '9-16 Uhr', kontakt: 'a@example.org' }
-const links = { karte: 'https://x.de/k', standlink: 'https://x.de/s#a=1&b=2', pdf: 'https://x.de/i.pdf' }
+const values = { name: 'Kim', adresse: 'Weg 1', flohmarkt: 'Markt <Ort>', wochentag: 'Samstag', termin: '05.06.2027', uhrzeit: '9-16 Uhr', standzahl: 116, standorte: 73, kontakt: 'a@example.org' }
+const links = { karte: 'https://x.de/k', druck: 'https://x.de/d', standlink: 'https://x.de/s#a=1&b=2' }
+const files = [{ name: 'Flyer & Plan.pdf', url: 'https://x.de/i.pdf' }]
+const IMG = 'bilder/abcdefghij0123456789.jpg'
 
 test('Standardtexte sind gültig, unverändert und werden als Standard erkannt', () => {
   for (const [key, mail] of Object.entries(MAILS)) {
     assert.equal(sanitizeHtml(mail.html), mail.html, key)
     const r = validateTemplate(key, mail)
     assert.ok(r.ok && r.standard, key)
-    const out = renderTemplate(mail, values, links)
+    const out = renderTemplate(mail, values, links, files)
+    assert.ok(out.html.includes('<a href="https://x.de/i.pdf">Flyer &amp; Plan.pdf</a>'), key)
     assert.ok(!/[{}]/.test(out.html + out.subject), key)
-    assert.ok(out.html.includes('Markt &lt;Ort&gt;') || key === 'confirmed')
+    assert.ok(out.html.includes('Markt &lt;Ort&gt;') || key === 'confirmed' || key === 'message')
   }
 })
 
@@ -52,13 +55,28 @@ test('Einsetzen: Werte bleiben Text, fehlende Links entfallen samt Absatz', () =
   assert.equal(evil.html.split('</p>')[0], '<p>Hallo &lt;b&gt;{karte}\r\nBcc: x')
   assert.equal(evil.subject, 'Für <b>{karte} Bcc: x')
   const bare = renderTemplate(MAILS.confirmed, { ...values, name: '' }, { karte: links.karte })
-  assert.ok(bare.html.includes('<p>Hallo,</p>') && !/PDF|Stand ansehen|gilt nur für dich/.test(bare.html) && bare.html.includes('href="https://x.de/k"'))
+  assert.ok(bare.html.includes('<p>Hallo,</p>') && !/<p><\/p>|Stand ansehen|gilt nur für dich/.test(bare.html) && bare.html.includes('href="https://x.de/k"'))
   assert.ok(renderTemplate(MAILS.confirmed, values, links).html.includes('href="https://x.de/s#a=1&amp;b=2"'))
-  assert.ok(renderTemplate({ subject: 'x', html: '<p>Kurz</p>' }, values, links).html.endsWith('(PDF)</a></p>'))
+  assert.equal(renderTemplate({ subject: 'x', html: '<p>Kurz</p>' }, values, links, files).html, '<p>Kurz</p><p><a href="https://x.de/i.pdf">Flyer &amp; Plan.pdf</a></p>')
 })
 
 test('früherer Zusatztext steht in der Bestätigung', () => {
   const t = confirmedWithNote('<p>Aufbau ab 8 Uhr. $&</p>')
-  assert.ok(t.html.includes('sichtbar.</p><p>Aufbau ab 8 Uhr. $&amp;</p><p><a href="{pdf}">'))
+  assert.ok(t.html.includes('sichtbar.</p><p>Aufbau ab 8 Uhr. $&amp;</p><p>{dateien}</p>'))
   assert.ok(validateTemplate('confirmed', t).ok && !validateTemplate('confirmed', t).standard)
+})
+
+test('Bilder: nur eigene, ohne weitere Attribute', () => {
+  const ok = sanitizeHtml(`<p>a<img onerror="x()" style="y" width="9999" alt='Logo "Verein" {name}' src="${IMG}"></p>`)
+  assert.equal(ok, `<p>a<img src="${IMG}" alt="Logo &quot;Verein&quot;  name" width="600"></p>`)
+  assert.equal(sanitizeHtml(ok), ok)
+  assert.equal(sanitizeHtml(`<img src="${IMG}">`), `<p><img src="${IMG}" alt="" width="560"></p>`)
+  for (const src of ['https://a.de/x.jpg', 'data:image/png;base64,xx', 'bilder/../../x.jpg', IMG + '?x', IMG.replace('jpg', 'svg'), 'cid:x']) assert.equal(sanitizeHtml(`<img src="${src}">`), '', src)
+  assert.deepEqual(imagesIn(ok + ok).length, 2)
+  assert.equal(placeImages(ok, (n) => 'cid:' + n), '<p>a<img src="cid:abcdefghij0123456789.jpg" alt="Logo &quot;Verein&quot;  name" width="600" style="max-width:100%;height:auto"></p>')
+  assert.equal(placeImages(ok, () => null), '<p>a</p>')
+})
+
+test('früherer Link zum PDF wird zur Dateiliste', () => {
+  assert.equal(withFilePlaceholder('<p><a href="{pdf}"><b>Infos</b></a></p><p>Siehe {pdf}</p><p><a href="{karte}">K</a></p>'), '<p>{dateien}</p><p>Siehe {dateien}</p><p><a href="{karte}">K</a></p>')
 })

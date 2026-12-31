@@ -16,7 +16,7 @@ Ajna-Stand ab **September 2026** (Hauptzweig). Konkret:
 |---|---|---|
 | Migration `1788100000_users_guest.js` + Hooks `gastkonten.js` | Gastkonten: Anmeldung ohne Passwort, spätere Passwortvergabe per Mail | [gastkonten.md](https://github.com/blckwngd/Ajna/blob/main/docs/gastkonten.md) |
 | Migration `1788200000_settings_public.js` | öffentliche Einstellungen (`signup.*`), die das Anmeldeformular vor dem Login liest | [betrieb.md](https://github.com/blckwngd/Ajna/blob/main/docs/betrieb.md) |
-| Migration `1792700000_fleamarket_uploads.js` aus HeimatRadars `pocketbase/pb_migrations/` | PDF zur Bestätigungsmail hochladen (ohne sie geht alles andere) | [flohmaerkte.md](flohmaerkte.md) |
+| Migrationen `1792700000_fleamarket_uploads.js` und `1792800000_fleamarket_uploads_any_file.js` aus HeimatRadars `pocketbase/pb_migrations/` | Dateien und Bilder für Mails hochladen (ohne sie geht alles andere) | [flohmaerkte.md](flohmaerkte.md) |
 | anonyme Agent-Kommandos (`/api/agents/{source}/command`) | Annehmen/Ablehnen-Links aus der Mail | [agents.md](https://github.com/blckwngd/Ajna/blob/main/docs/agents.md) |
 | SMTP und `meta.appURL` in den PocketBase-Einstellungen | Passwort-Mail an Teilnehmende | *Settings → Mail settings / Application* |
 

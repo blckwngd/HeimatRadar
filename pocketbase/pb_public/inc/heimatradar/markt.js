@@ -14,7 +14,8 @@ const MARKT_FEHLER = {
   taken: 'Diese Adresse ist schon vergeben.',
   reserved: 'Diese Adresse ist nicht möglich.',
   placeholder: 'Diesen Platzhalter gibt es hier nicht. Bitte die geschweiften Klammern prüfen.',
-  pdf: 'Bitte eine PDF-Datei mit höchstens 3 MB wählen.',
+  file: 'Diese Datei geht nicht. Möglich sind PDF, Bilder, Office-, Text- und Kalenderdateien bis 5 MB.',
+  files: 'Höchstens fünf Dateien und zusammen höchstens 8 MB.',
   format: 'Nur Kleinbuchstaben, Ziffern und Bindestriche, mindestens zwei Zeichen.',
 }
 
@@ -25,6 +26,14 @@ const AUFTRAG_FEHLER = {
   last_member: 'Mindestens eine Person muss in der Organisation bleiben.',
   not_empty: 'Es gibt noch Stände oder Kontaktdaten. Erst bereinigen, dann entfernen.',
   fields: 'Bitte die markierten Felder prüfen.',
+  no_mailer: 'Der Mailversand ist nicht eingerichtet.',
+  no_address: 'Zu diesem Stand gibt es keine E-Mail-Adresse.',
+  no_text: 'Diese Mail hat noch keinen eigenen Text. Bitte zuerst in den Einstellungen schreiben.',
+  not_possible: 'Diese Mail ist hier nicht möglich.',
+  busy: 'Es läuft schon eine Rundmail.',
+  changed: 'Die Anzahl hat sich gerade geändert. Bitte noch einmal prüfen.',
+  rejected_address: 'Der Mailserver nimmt diese Adresse nicht an.',
+  mail_failed: 'Die Mail ließ sich nicht verschicken. Bitte später erneut versuchen.',
 }
 const auftragFehler = (code) => HR_I18N.t(AUFTRAG_FEHLER[code] || 'Das hat nicht geklappt.')
 

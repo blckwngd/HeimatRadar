@@ -27,6 +27,7 @@ verschickt und Freigaben ausführt.)
 | `ADMIN_TOKEN` | sichert die Annehmen/Ablehnen-Links; erzeugt der Assistent |
 | `GOOGLE_MAPS_API_KEY` | macht aus Adressen Kartenpins |
 | `SMTP_…` | Mailversand |
+| `MAIL_PAUSE_MS` | optional: Pause zwischen zwei Mails einer Rundmail in Millisekunden (Vorgabe 2000) |
 | `ADR_MAX_KM` | optional: ab welcher Entfernung zu den übrigen Ständen „Adresse prüfen“ erscheint (Vorgabe 15) |
 
 **Google-Schlüssel:** [console.cloud.google.com](https://console.cloud.google.com/)

@@ -2,6 +2,7 @@
 <html lang="de" data-theme="light">
 <head>
   <!--#include head-->
+  <script src="inc/heimatradar/markt.js"></script>
   <title data-i18n>Anmeldungen</title>
 </head>
 <body>
@@ -39,9 +40,18 @@
       <p id="orgaFehler" class="hr-error" role="alert" hidden></p>
       <p id="orgaMeldung" class="hr-note" role="status" hidden></p>
 
+      <div id="versand" class="hr-note" role="status" hidden>
+        <p><strong id="versandMail"></strong> <span id="versandText"></span></p>
+        <progress id="versandBalken" max="1" value="0"></progress>
+        <p id="versandFehlt" hidden><span data-i18n>Nicht zugestellt:</span> <span id="versandFehltListe"></span></p>
+        <button type="button" id="versandStopp" class="hr-mini secondary outline" data-i18n>Anhalten</button>
+        <button type="button" id="versandWeiter" class="hr-mini" data-i18n>Fortsetzen</button>
+      </div>
+
       <div class="hr-orga-aktionen">
         <input type="search" id="orgaSuche" placeholder="Straße oder Name suchen …"
                data-i18n-attr="placeholder aria-label" aria-label="Liste filtern">
+        <button type="button" id="btnRundmail" class="secondary" data-i18n>Rundmail an alle Teilnehmenden</button>
         <button type="button" id="btnAdressen" class="secondary outline" data-i18n>Adressen für Rundmail</button>
         <a href="einstellungen.html" role="button" class="secondary outline" data-i18n>Einstellungen</a>
       </div>
@@ -98,6 +108,36 @@
 
   <!--#include footer-->
 </main>
+
+<dialog id="mailDialog" aria-labelledby="mailTitel">
+  <article>
+    <h3 id="mailTitel"></h3>
+    <label><span data-i18n>Mail</span>
+      <select id="mailWahl">
+        <option value="upcoming" data-i18n>Bald geht es los</option>
+        <option value="message" data-i18n>Freie Nachricht</option>
+        <option value="confirmed" data-i18n>Teilnahme bestätigt</option>
+        <option value="received" data-i18n>Anmeldung eingegangen</option>
+      </select></label>
+    <label id="mailNurNeueZeile"><input type="checkbox" id="mailNurNeue">
+      <span data-i18n>Nur an Personen, die diese Mail noch nicht bekommen haben</span></label>
+    <p id="mailFehler" class="hr-error" role="alert" hidden></p>
+    <div id="mailInhalt">
+      <p id="mailAn" role="status"></p>
+      <p id="mailOhne" class="hr-note" hidden></p>
+      <div class="hr-vorschau" lang="de">
+        <p><strong id="mailBetreff"></strong></p>
+        <div id="mailVorschau"></div>
+        <p id="mailAnhang" hidden></p>
+      </div>
+    </div>
+    <footer>
+      <a href="einstellungen.html#mails" data-i18n>Vorlagen bearbeiten</a>
+      <button type="button" id="mailZu" class="secondary outline" data-i18n>Schließen</button>
+      <button type="button" id="mailSenden" data-i18n>Senden</button>
+    </footer>
+  </article>
+</dialog>
 
 <script>
   // Orga-Sicht: die vier Fragen, die heute das Mailpostfach beantworten muss —
@@ -347,6 +387,12 @@
         karte.textContent = t('auf der Karte zeigen')
         tdAkt.appendChild(karte)
       }
+      const post = document.createElement('button')
+      post.type = 'button'
+      post.className = 'hr-mini secondary outline'
+      post.textContent = t('Mail senden')
+      post.addEventListener('click', () => mailDialog(o))
+      tdAkt.appendChild(post)
       if (!istOffen(st)) tdAkt.appendChild(nein)   // Löschen zuletzt, abseits vom Bearbeiten
       tr.appendChild(tdAkt)
       return tr
@@ -410,6 +456,103 @@
     $('orgaSuche').addEventListener('input', () => { auswahl.clear(); zeichne() })
 
     $('btnSammelFreigabe').addEventListener('click', () => freigeben([...auswahl]))
+
+    // ── Mails verschicken ───────────────────────────────────────────────
+    // Text, Empfänger und Versand bestimmt der Agent; die Seite zeigt nur, was
+    // er vorhat. Die Vorlagen stehen auf einstellungen.html.
+    const woVon = (o) => { const st = stOf(o); return `${st.strasse || ''} ${st.hausnummer || ''}`.trim() || '?' }
+    const mailAuftrag = (command, params) => client.runJob(command, params)
+      .catch(e => { console.error(command, e); return { ok: false, code: '' } })
+    let ziel = null, vorschau = null, abruf = 0     // ziel: Stand oder null = Rundmail
+
+    function mailDialog(o) {
+      ziel = o
+      const einzeln = !!o, frei = einzeln && !istOffen(stOf(o)), wahl = $('mailWahl')
+      $('mailTitel').textContent = einzeln ? t('Mail an {wer}', { wer: (kontakte.get(rawOf(o)) || {}).name || woVon(o) }) : t('Rundmail an alle Teilnehmenden')
+      for (const x of wahl.options) x.hidden = x.disabled = einzeln ? !frei && !/^(message|received)$/.test(x.value) : !/^(upcoming|message)$/.test(x.value)
+      wahl.value = einzeln && !frei ? 'received' : 'upcoming'
+      $('mailNurNeueZeile').hidden = einzeln
+      $('mailNurNeue').checked = false
+      $('mailDialog').showModal()
+      zeigeVorschau()
+    }
+    const mailFehler = (code) => { $('mailFehler').hidden = !code; if (code) $('mailFehler').textContent = auftragFehler(code) }
+
+    async function zeigeVorschau() {
+      const lauf = ++abruf
+      vorschau = null
+      mailFehler('')
+      $('mailSenden').disabled = true
+      $('mailInhalt').ariaBusy = 'true'
+      const r = await mailAuftrag('mail_preview', { mail: $('mailWahl').value, stall: ziel ? rawOf(ziel) : '', only_new: $('mailNurNeue').checked })
+      if (lauf !== abruf) return
+      $('mailInhalt').ariaBusy = 'false'
+      $('mailInhalt').hidden = !r.ok
+      if (!r.ok) return mailFehler(r.code || 'failed')
+      vorschau = r
+      $('mailAn').textContent = ziel
+        ? t('An: {wer}', { wer: r.email }) + (r.last_sent ? ' · ' + t('zuletzt gesendet: {wann}', { wann: new Date(r.last_sent).toLocaleString(HR_I18N.lang || 'de', { dateStyle: 'short', timeStyle: 'short' }) }) : '')
+        : t('Empfänger: {anzahl}', { anzahl: r.count }) + (r.already ? ' · ' + t('haben diese Mail schon: {anzahl}', { anzahl: r.already }) : '')
+      const ohne = r.without.map(raw => staende.find(o => rawOf(o) === raw)).filter(Boolean).map(woVon)
+      $('mailOhne').hidden = !ohne.length
+      $('mailOhne').textContent = t('Ohne E-Mail-Adresse: {wer}', { wer: ohne.join(', ') })
+      $('mailBetreff').textContent = r.subject
+      // Der Agent baut dieses HTML aus erlaubten Tags auf und maskiert alle Angaben.
+      $('mailVorschau').innerHTML = r.html
+      for (const a of $('mailVorschau').querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener' }
+      const anhang = r.mode === 'attach' && r.files.length
+      $('mailAnhang').hidden = !anhang
+      $('mailAnhang').textContent = anhang ? t('Anhang: {dateien}', { dateien: r.files.join(', ') }) : ''
+      $('mailSenden').disabled = !r.count
+    }
+
+    async function senden() {
+      if (!vorschau) return
+      const mail = $('mailWahl').value, btn = $('mailSenden')
+      if (!ziel && !confirm(t('Diese Mail jetzt verschicken? Empfänger: {anzahl}. Das lässt sich nicht zurückholen.', { anzahl: vorschau.count }))) return
+      btn.disabled = true; btn.ariaBusy = 'true'
+      const r = ziel ? await mailAuftrag('mail_send', { mail, stall: rawOf(ziel) })
+        : await mailAuftrag('broadcast_start', { mail, only_new: $('mailNurNeue').checked, count: vorschau.count })
+      btn.disabled = false; btn.ariaBusy = 'false'
+      if (r.code === 'changed') await zeigeVorschau()
+      if (!r.ok) return mailFehler(r.code || 'failed')
+      $('mailDialog').close()
+      if (ziel) melde('Die Mail ist verschickt.'); else zeigeVersand(r.status)
+    }
+
+    let versandUhr = null
+    function zeigeVersand(s) {
+      clearTimeout(versandUhr)
+      $('versand').hidden = !s
+      if (!s) return
+      const erledigt = s.sent + s.failed.length
+      $('versandMail').textContent = [...$('mailWahl').options].find(x => x.value === s.mail)?.textContent || ''
+      $('versandText').textContent = t({ running: 'wird verschickt: {fertig} von {gesamt}', halted: 'ist angehalten: {fertig} von {gesamt}' }[s.state]
+        || 'ist verschickt: {fertig} von {gesamt}', { fertig: s.sent, gesamt: s.total })
+      $('versandBalken').hidden = s.state === 'done'
+      $('versandBalken').max = s.total || 1
+      $('versandBalken').value = erledigt
+      $('versandStopp').hidden = s.state !== 'running'
+      $('versandWeiter').hidden = s.state !== 'halted'
+      const fehlt = s.failed.map(raw => staende.find(o => rawOf(o) === raw)).filter(Boolean)
+      $('versandFehlt').hidden = !fehlt.length
+      $('versandFehltListe').textContent = fehlt.map(o => { const k = kontakte.get(rawOf(o)); return woVon(o) + (k?.email ? ` (${k.email})` : '') }).join(', ')
+      if (s.state === 'running') versandUhr = setTimeout(() => versandStand('broadcast_status'), 4000)
+    }
+    async function versandStand(command) {
+      const r = await mailAuftrag(command)
+      if (r.ok) return zeigeVersand(r.status)
+      // Der Versand läuft im Agenten weiter, auch wenn die Seite gerade nichts erfährt.
+      if (!$('versand').hidden) versandUhr = setTimeout(() => versandStand('broadcast_status'), 10000)
+    }
+    $('btnRundmail').addEventListener('click', () => mailDialog(null))
+    $('mailWahl').addEventListener('change', zeigeVorschau)
+    $('mailNurNeue').addEventListener('change', zeigeVorschau)
+    $('mailSenden').addEventListener('click', senden)
+    $('mailZu').addEventListener('click', () => $('mailDialog').close())
+    $('mailDialog').addEventListener('close', () => { abruf++ })
+    $('versandStopp').addEventListener('click', () => versandStand('broadcast_stop'))
+    $('versandWeiter').addEventListener('click', () => versandStand('broadcast_resume'))
 
     // Adressen für die Rundmail: Die Seite bekommt sie NICHT — fremde
     // Kontaktdaten gibt ein Standard-Ajna nicht heraus (`users.viewRule` ist
@@ -566,6 +709,7 @@
 
     await laden()
     await leseAnmeldung()
+    ladeKontakte().catch(() => {}).then(() => versandStand('broadcast_status'))
 
     // Lebende Liste: eine neue Anmeldung erscheint, ohne dass jemand neu lädt —
     // am Anmeldetag kommen sie im Minutentakt.

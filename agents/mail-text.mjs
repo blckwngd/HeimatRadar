@@ -10,6 +10,7 @@ const ENTITIES = { nbsp: ' ', lt: '<', gt: '>', quot: '"', amp: '&' }
 export function htmlToText(html) {
   return String(html)
     .replace(/\s+/g, ' ')
+    .replace(/<img\b[^>]*\balt="([^"]*)"[^>]*>/gi, (_, alt) => (alt ? `[${alt}]` : ''))
     .replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)<\/a>/gi, (_, url, inner) => {
       const text = inner.replace(/<[^>]+>/g, '').trim()
       const target = url.replace(/^mailto:/i, '')
