@@ -499,6 +499,19 @@ function installGestureHandling() {
 }
 
 /**
+ * Im Vollbild gibt es keine Seite, die sich mitbewegen müsste: Dort verschiebt
+ * ein Finger die Karte, und das Mausrad zoomt ohne Strg.
+ */
+function freeGesturesInFullscreen() {
+  const free = map.isFullscreen()
+  // Über die Liste statt `map.gestureHandling`: Je nach Ladeweg ist die Steuerung zweimal eingehängt.
+  for (const h of map._handlers) {
+    if (h instanceof window.leafletGestureHandling.GestureHandling) free ? h.disable() : h.enable()
+  }
+  map.getContainer().classList.remove('leaflet-gesture-handling-touch-warning', 'leaflet-gesture-handling-scroll-warning')
+}
+
+/**
  * Marker-Ebene aufbauen: gruppierend oder nicht.
  *
  * Die Stärke der Gruppierung ist Geschmackssache und hängt an der Dichte des
@@ -557,6 +570,7 @@ function initHeimatRadar(client, config) {
       },
     },
   }).setView(config.initialCoords, config.initialZoom)
+  if (gestures) map.on('fullscreenchange', freeGesturesInFullscreen)
 
   // Vektor-Basemap: Beschriftungen werden live gerendert, sind also auf jeder
   // Zoomstufe scharf — der Grund, warum der gedruckte Plan Straßennamen zeigt.

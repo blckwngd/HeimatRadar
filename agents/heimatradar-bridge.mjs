@@ -375,7 +375,20 @@ async function saveMarket(data) {
 // die Standardtexte stehen in mail-templates.mjs, die Ablage in mail-store.mjs.
 const MAIL_DIR = resolve(__dirname, '../pocketbase/pb_data/heimatradar')
 const mailStore = createMailStore({ dataDir: MAIL_DIR, publicDir: resolve(__dirname, '../pocketbase/pb_public') })
-const mailings = createMailings({ dataDir: MAIL_DIR, send: sendMailingTo, pauseMs: Number(process.env.MAIL_PAUSE_MS || 2000), log })
+const MAIL_PAUSE_MS = Number(process.env.MAIL_PAUSE_MS || 2000)
+const mailings = createMailings({ dataDir: MAIL_DIR, send: sendMailingTo, pauseMs: MAIL_PAUSE_MS, log })
+
+/**
+ * Mails nach Freigabe, Ablehnung und Löschen: eine nach der anderen. Wer viele
+ * Stände auf einmal bearbeitet, öffnete sonst ebenso viele Verbindungen zugleich,
+ * und Mail-Anbieter sperren so etwas. Der Auftrag selbst wartet nicht darauf.
+ */
+let mailQueue = Promise.resolve(), mailsWaiting = 0
+function queueMail(fn) {
+  mailsWaiting++
+  mailQueue = mailQueue.then(fn).catch(err => log('[mail] Fehler: ' + (err?.message || err)))
+    .then(() => (--mailsWaiting ? new Promise(r => setTimeout(r, MAIL_PAUSE_MS)) : null))
+}
 
 const isApproved = (rec, slug) => approved.get(slug)?.has(rawId(rec.id)) === true
 const addressOf = (rec) => { const st = stateOf(rec); return `${st.strasse ?? ''} ${st.hausnummer ?? ''}`.trim() }
@@ -428,12 +441,12 @@ async function recipientOf(rec, market) {
   return { to, contact, linkFor: owner?.email && owner.email === to ? owner : null }
 }
 
-/** Personen mit freigegebenen Ständen: eine je Mail-Adresse. `without`: Stände ohne Adresse. */
-async function participantsOf(market) {
+/** Die Personen zu diesen Ständen: eine je Mail-Adresse. `without`: Stände ohne Adresse. */
+async function participantsOf(market, stalls) {
   const contacts = await ajna.pb.collection('objects').getFullList({
     filter: ajna.pb.filter(`type = "${CONTACT_TYPE}" && state.market = {:m}`, { m: market.slug }) })
   const people = new Map(), without = []
-  for (const rec of stallsOf(market.slug).filter(o => isApproved(o, market.slug))) {
+  for (const rec of stalls) {
     const raw = rawId(rec.id)
     // Der Besitzer muss passen: Kontaktdatensätze kann jedes Konto anlegen.
     const contact = contacts.find(k => k.owner === rec.owner && stateOf(k).stall === raw)
@@ -446,10 +459,10 @@ async function participantsOf(market) {
   return { people: [...people.values()], without }
 }
 
-/** Eine Person einer Rundmail bedienen. false = kein freigegebener Stand mehr da. */
+/** Eine Person einer Rundmail bedienen. false = kein passender Stand mehr da. */
 async function sendMailingTo(slug, key, raws) {
   const market = markets.get(slug)
-  const stalls = market ? stallsOf(slug).filter(o => raws.includes(rawId(o.id)) && isApproved(o, slug)) : []
+  const stalls = market ? stallsOf(slug).filter(o => raws.includes(rawId(o.id)) && (MAILS[key].single === 'any' || isApproved(o, slug))) : []
   if (!stalls.length) return false
   const { to, contact, linkFor } = await recipientOf(stalls[0], market)
   if (!to) return false
@@ -1241,8 +1254,7 @@ async function ablehnen(rec) {
   const wasPublic = !!market && !!approved.get(market.slug)?.has(raw)
   await ajna.deleteObject(id)
   if (to && market) {
-    sendParticipantMail(to, wasPublic ? 'removed' : 'rejected', market, [rec], contact)
-      .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
+    queueMail(() => sendParticipantMail(to, wasPublic ? 'removed' : 'rejected', market, [rec], contact))
   }
   addrCache.delete(id)
   addrCache.delete(rec.id)
@@ -1398,8 +1410,7 @@ async function onVerified(rec, { withMail, market }) {
   const { to, contact, linkFor } = await recipientOf(rec, market)
   const link = linkFor && await ownStallsLink(linkFor, market)
   // Nicht abwarten: Eine Sammelfreigabe hinge sonst am Mailserver.
-  if (to) sendAndRecord(to, 'confirmed', market, [rec], contact, link)
-    .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
+  if (to) queueMail(() => sendAndRecord(to, 'confirmed', market, [rec], contact, link))
 }
 
 /** Stand gelöscht — zurückgezogen oder verfallen. */
@@ -1500,7 +1511,8 @@ async function mailTarget(userId, st) {
   const problem = (code) => ({ problem: { ok: false, code } })
   if (!await isMember(userId, market)) return { problem: denied }
   const mail = Object.hasOwn(MAILS, key) ? MAILS[key] : null
-  if (!mail || !(st.stall ? mail.single : mail.broadcast)) return problem('not_possible')
+  const chosen = Array.isArray(st.stalls)   // auch eine leere Auswahl ist eine Auswahl, nicht „alle"
+  if (!mail || !(st.stall || chosen ? mail.single : mail.broadcast)) return problem('not_possible')
   if (mail.ownText && !mailStore.of(market.slug).templates[key]) return problem('no_text')
   if (!mailer) return problem('no_mailer')
   if (st.stall) {
@@ -1508,13 +1520,15 @@ async function mailTarget(userId, st) {
     if (!stalls.length || (mail.single === 'approved' && !isApproved(stalls[0], market.slug))) return problem('not_possible')
     const recipient = await recipientOf(stalls[0], market)
     if (!recipient.to) return problem('no_address')
-    return { market, key, stalls, stallIds: [rawId(stalls[0].id)], ...recipient, recipients: [], count: 1, already: 0, without: [] }
+    return { market, key, stalls, stallIds: [rawId(stalls[0].id)], ...recipient, recipients: [], count: 1, already: 0, skipped: 0, without: [] }
   }
-  const { people, without } = await participantsOf(market)
+  const wanted = chosen ? stallsOfJob(market, st) : stallsOf(market.slug)
+  const suitable = wanted.filter(o => isApproved(o, market.slug) || (chosen && mail.single === 'any'))
+  const { people, without } = await participantsOf(market, suitable)
   const open = people.filter(ids => !mailings.lastSent(market.slug, key, ids))
   const recipients = st.only_new === true ? open : people, sample = recipients[0] || people[0] || []
   return { market, key, stalls: stallsOf(market.slug).filter(o => sample.includes(rawId(o.id))), stallIds: sample,
-    recipients, count: recipients.length, already: people.length - open.length, without }
+    recipients, count: recipients.length, already: people.length - open.length, skipped: chosen ? wanted.length - suitable.length : 0, without }
 }
 
 async function broadcastJob(userId, st, action) {
@@ -1571,8 +1585,12 @@ const JOBS = {
     const market = markets.get(String(st.market || ''))
     if (!await isMember(userId, market)) return denied
     const list = stallsOfJob(market, st)
-    for (const rec of list) await ablehnen(rec)
-    return { ok: true, code: 'rejected', count: list.length }
+    let count = 0
+    for (const rec of list) {
+      // Ein Fehler bei einem Stand soll die übrigen nicht aufhalten.
+      try { await ablehnen(rec); count++ } catch (err) { log(`[ablehnen] ${rawId(rec.id)}: ${err?.message || err}`) }
+    }
+    return { ok: true, code: 'rejected', count }
   },
 
   async list(userId) {
@@ -1673,17 +1691,17 @@ const JOBS = {
   },
 
   /**
-   * Was ginge an wen? Mit `stall` für diesen Stand, sonst als Rundmail mit den
-   * Angaben der ersten Person. Der persönliche Link steht hier OHNE Zugang:
+   * Was ginge an wen? Mit `stall` für diesen Stand, mit `stalls` für diese Auswahl,
+   * sonst an alle Freigegebenen. Gezeigt werden die Angaben der ersten Person. Der persönliche Link steht hier OHNE Zugang:
    * Damit könnte sich die Organisation als diese Person anmelden.
    */
   async mail_preview(userId, st) {
     const target = await mailTarget(userId, st)
     if (target.problem) return target.problem
-    const { market, key, stalls, stallIds, recipients, count, already, without } = target
+    const { market, key, stalls, stallIds, count, already, skipped, without } = target
     const contact = stalls.length ? await ensureContact(stalls[0], market) : null
     const { subject, html, mode, files } = composeMail(key, market, stalls, contact, { url: seite('konto.html', market) })
-    return { ok: true, code: 'preview', subject, html, mode, files: files.map(f => f.name), count, already, without,
+    return { ok: true, code: 'preview', subject, html, mode, files: files.map(f => f.name), count, already, skipped, without,
       email: st.stall ? target.to : '', last_sent: st.stall ? mailings.lastSent(market.slug, key, stallIds) : '' }
   },
 

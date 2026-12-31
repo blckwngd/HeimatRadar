@@ -37,7 +37,7 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
 **Anmeldungen**.
 
 - **Freigeben:** Der Stand erscheint auf der Karte, die Person bekommt eine
-  Bestätigung. Mehrere auf einmal: Haken setzen, dann *Ausgewählte freigeben*.
+  Bestätigung. Mehrere auf einmal: siehe unten.
 - **Ablehnen** und **Löschen:** Der Eintrag wird entfernt. Die Person bekommt eine
   kurze Mail mit deiner Kontaktadresse für Rückfragen.
 - **Filtern:** Auf *offen*, *Adresse prüfen* oder *freigegeben* tippen, noch einmal
@@ -51,6 +51,9 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
   *Auf der Karte zeigen* führt direkt zur Nadel.
 - **Pin verschieben:** Als Organisation kannst du Pins auf der Karte an die
   richtige Stelle ziehen. Vor dem Speichern wird nachgefragt.
+- **Mehrere auf einmal:** Haken setzen oder *Alle auswählen*. Unten erscheint eine Leiste
+  zum Freigeben, Ablehnen, Löschen und Mailsenden. Die Zahl am Knopf sagt, wie viele der
+  gewählten Stände er betrifft. Suche und Filter grenzen vorher ein und heben die Auswahl auf.
 - **Mail senden:** Eine Mail an diese eine Person, siehe [Mails verschicken](#mails-verschicken).
 - **Rundmail an alle Teilnehmenden:** ebenso, an alle freigegebenen Stände.
 - **Adressen für Rundmail**, falls du lieber mit deinem eigenen Mailprogramm schreibst: Die E-Mail-Adressen aller freigegebenen Stände

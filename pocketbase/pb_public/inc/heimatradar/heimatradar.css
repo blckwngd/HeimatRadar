@@ -401,7 +401,7 @@ html[lang="de"] .hr-nur-fremd { display: none; }
 
 @media (max-width: 700px) {
   /* Die Auswahl gehört neben die Adresse, nicht in eine eigene Blockzeile. */
-  .hr-orga-table .hr-col-wahl { display: inline-block; width: 1.8rem; text-align: left; }
+  .hr-orga-table .hr-col-wahl { display: inline-block; width: auto; text-align: left; white-space: nowrap; }
   .hr-orga-table .hr-col-wahl + td { display: inline-block; font-weight: 600; }
   .hr-orga-table .hr-col-aktion { margin-top: 0.35rem; }
 }
@@ -527,6 +527,8 @@ button.hr-zahl[aria-pressed="true"] { border-color: var(--hr-green); box-shadow:
 .hr-gefahr { color: var(--hr-red) !important; border-color: var(--hr-red) !important; }
 .hr-sammel { position: sticky; bottom: 0; z-index: 5; padding: 0.6rem 0; background: var(--pico-card-background-color, #fff); }
 .hr-sammel[hidden], .hr-nur-schmal, .hr-klappe { display: none; }
+.hr-sammel { border-top: 1px solid var(--pico-muted-border-color); }
+.hr-sammel p { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0 0 0.5rem; }
 .hr-sammel button { margin: 0; }
 
 /* Tablet hochkant: Den Status zeigen dort schon die Knöpfe und die Filter. */
@@ -547,7 +549,7 @@ button.hr-zahl[aria-pressed="true"] { border-color: var(--hr-green); box-shadow:
   .hr-orga-aktionen > * { flex: 1 1 auto; padding-top: 0.55rem; padding-bottom: 0.55rem; }
   .hr-orga-aktionen input[type="search"] { flex-basis: 100%; }
   .hr-nur-schmal:not([hidden]) { display: block; margin: 0.8rem 0; }
-  .hr-sammel button { width: 100%; }
+  .hr-sammel .hr-knoepfe button { flex: 1 1 40%; padding: 0.55rem 0.5rem; }
 
   .hr-orga-table .hr-klappe {
     display: inline-block; width: 1.8rem; margin: 0; padding: 0;

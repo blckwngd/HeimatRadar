@@ -77,8 +77,14 @@
       <p id="orgaLeer" hidden data-i18n>Es liegen noch keine Anmeldungen vor.</p>
       <p id="orgaNichts" hidden data-i18n>Keine passenden Anmeldungen.</p>
       <div id="sammelLeiste" class="hr-sammel" hidden>
-        <button type="button" id="btnSammelFreigabe">
-          <span data-i18n>Ausgewählte freigeben</span> (<span id="zahlAuswahl">0</span>)</button>
+        <p><strong id="sammelText" role="status"></strong>
+          <button type="button" id="btnAuswahlWeg" class="hr-mini secondary outline" data-i18n>Auswahl aufheben</button></p>
+        <div class="hr-knoepfe">
+          <button type="button" id="btnSammelFreigabe"></button>
+          <button type="button" id="btnSammelMail" class="secondary"></button>
+          <button type="button" id="btnSammelAblehnen" class="secondary outline"></button>
+          <button type="button" id="btnSammelLoeschen" class="secondary outline hr-gefahr"></button>
+        </div>
       </div>
 
       <p class="hr-hint" data-i18n>Kontaktdaten sieht nur, wer in der Orga-Gruppe ist — sie gehören den Teilnehmern, nicht der Website. Bitte nur für Rückfragen zur Veranstaltung nutzen.</p>
@@ -190,14 +196,30 @@
       })
     }
 
+    /**
+     * Ein Auftrag für viele Stände, in Portionen: So antwortet der Agent auch bei
+     * einer langen Auswahl rechtzeitig. Bricht nach dem ersten Fehlschlag ab.
+     * @returns {Promise<number>} so viele haben geklappt
+     */
+    async function stapelweise(command, stalls) {
+      let fertig = 0
+      for (const b of $('sammelLeiste').querySelectorAll('button')) b.disabled = true
+      for (let i = 0; i < stalls.length; i += 25) {
+        const teil = stalls.slice(i, i + 25)
+        const r = await client.runJob(command, { stalls: teil }).catch(e => { console.error(command, e); return null })
+        if (!r?.ok) break
+        fertig += r.count
+        for (const raw of teil) auswahl.delete(raw)
+      }
+      for (const b of $('sammelLeiste').querySelectorAll('button')) b.disabled = false
+      return fertig
+    }
+
     async function freigeben(ids) {
       const stalls = staende.filter(o => ids.includes(rawOf(o)) && istOffen(stOf(o))).map(rawOf)
       if (!stalls.length) return
-      let r = null
-      try { r = await client.runJob('approve', { stalls }) }
-      catch (e) { console.error('Freigabe fehlgeschlagen:', e) }
-      auswahl.clear()
-      if (!r?.ok || r.count < stalls.length) zeigeFehler('Nicht alle Freigaben haben geklappt. Bitte die Liste neu laden.')
+      const fertig = await stapelweise('approve', stalls)
+      if (fertig < stalls.length) zeigeFehler('Nicht alle Freigaben haben geklappt. Bitte die Liste neu laden.')
       else melde('Freigegeben — die Stände erscheinen in Kürze auf der Karte.')
       await laden()
     }
@@ -219,15 +241,41 @@
       }
     }
 
+    const gewaehlte = () => staende.filter(o => auswahl.has(rawOf(o)))
+
+    /** Offene ablehnen oder Freigegebene löschen, je nachdem, was gewählt ist. */
+    async function sammelEntfernen(offen) {
+      const liste = gewaehlte().filter(o => istOffen(stOf(o)) === offen)
+      if (liste.length === 1) return ablehnen(liste[0])
+      if (!liste.length) return
+      const wo = liste.slice(0, 10).map(woVon).join('\n') + (liste.length > 10 ? '\n…' : '')
+      const frage = offen ? '{anzahl} Anmeldungen ablehnen? Die Einträge werden gelöscht. Die Personen bekommen eine Mail.'
+        : '{anzahl} Stände löschen? Sie verschwinden von der Karte. Die Personen bekommen eine Mail.'
+      if (!confirm(t(frage, { anzahl: liste.length }) + '\n\n' + wo)) return
+      const fertig = await stapelweise('reject', liste.map(rawOf))
+      if (fertig < liste.length) zeigeFehler('Nicht alles hat geklappt. Bitte die Liste prüfen.')
+      else melde(offen ? 'Die Anmeldungen sind abgelehnt und gelöscht.' : 'Die Stände sind gelöscht.')
+      await laden()
+    }
+
     function zeichneZahlen() {
       const offen = staende.filter(o => istOffen(stOf(o)))
       $('zahlOffen').textContent = offen.length
       $('zahlFrei').textContent = staende.filter(o => stOf(o).verifiziert).length
       $('zahlPruefen').textContent = staende.filter(o => stOf(o).adresse_unklar === true).length
-      $('zahlAuswahl').textContent = auswahl.size
+      const gewaehlt = gewaehlte(), davonOffen = gewaehlt.filter(o => istOffen(stOf(o))).length
+      $('sammelText').textContent = t('{anzahl} ausgewählt', { anzahl: gewaehlt.length })
+      for (const [id, text, n] of [['btnSammelFreigabe', 'Freigeben ({anzahl})', davonOffen], ['btnSammelMail', 'Mail senden ({anzahl})', gewaehlt.length],
+        ['btnSammelAblehnen', 'Ablehnen ({anzahl})', davonOffen], ['btnSammelLoeschen', 'Löschen ({anzahl})', gewaehlt.length - davonOffen]]) {
+        $(id).textContent = t(text, { anzahl: n })
+        $(id).hidden = !n
+      }
       $('sammelLeiste').hidden = auswahl.size === 0
-      const waehlbar = sichtbare().filter(o => istOffen(stOf(o))).length
-      for (const id of ['wahlAlle', 'wahlAlleSchmal']) $(id).checked = waehlbar > 0 && auswahl.size === waehlbar
+      const waehlbar = sichtbare().length
+      for (const id of ['wahlAlle', 'wahlAlleSchmal']) {
+        $(id).checked = waehlbar > 0 && auswahl.size === waehlbar
+        $(id).indeterminate = auswahl.size > 0 && auswahl.size < waehlbar
+      }
       $('wahlAlleZeile').hidden = waehlbar < 2
       for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === filter))
     }
@@ -283,20 +331,18 @@
       const tr = document.createElement('tr')
       if (st.adresse_unklar === true) tr.classList.add('hr-row-pruefen')
 
-      // Auswahl — nur für Offene, alles andere wäre ein Haken ohne Wirkung.
       const tdWahl = document.createElement('td')
       tdWahl.className = 'hr-col-wahl'
-      if (istOffen(st)) {
-        const cb = document.createElement('input')
-        cb.type = 'checkbox'
-        cb.checked = auswahl.has(raw)
-        cb.setAttribute('aria-label', t('auswählen'))
-        cb.addEventListener('change', () => {
-          if (cb.checked) auswahl.add(raw); else auswahl.delete(raw)
-          zeichneZahlen()
-        })
-        tdWahl.appendChild(cb)
-      } else {
+      const cb = document.createElement('input')
+      cb.type = 'checkbox'
+      cb.checked = auswahl.has(raw)
+      cb.setAttribute('aria-label', t('{wer} auswählen', { wer: woVon(o) }))
+      cb.addEventListener('change', () => {
+        if (cb.checked) auswahl.add(raw); else auswahl.delete(raw)
+        zeichneZahlen()
+      })
+      tdWahl.appendChild(cb)
+      if (!istOffen(st)) {
         // Am Handy eingeklappt: Was freigegeben ist, braucht selten Aufmerksamkeit.
         const klappe = document.createElement('button')
         klappe.type = 'button'
@@ -422,7 +468,7 @@
       }
       staende.sort((a, b) => rang(a) - rang(b))
       for (const raw of [...auswahl]) {
-        if (!staende.some(o => rawOf(o) === raw && istOffen(stOf(o)))) auswahl.delete(raw)
+        if (!staende.some(o => rawOf(o) === raw)) auswahl.delete(raw)
       }
       zeichne()
       // Nicht abwarten: die Tabelle steht, die Namen tröpfeln nach. Ein Fehler
@@ -443,11 +489,11 @@
 
     for (const id of ['wahlAlle', 'wahlAlleSchmal']) $(id).addEventListener('change', (ev) => {
       auswahl.clear()
-      if (ev.target.checked) for (const o of sichtbare()) if (istOffen(stOf(o))) auswahl.add(rawOf(o))
+      if (ev.target.checked) for (const o of sichtbare()) auswahl.add(rawOf(o))
       zeichne()
     })
 
-    // Beim Filtern die Auswahl verwerfen: Freigegeben wird nur, was man sieht.
+    // Beim Filtern die Auswahl verwerfen: Bearbeitet wird nur, was man sieht.
     for (const b of document.querySelectorAll('[data-filter]')) b.addEventListener('click', () => {
       filter = filter === b.dataset.filter ? '' : b.dataset.filter
       auswahl.clear()
@@ -456,6 +502,10 @@
     $('orgaSuche').addEventListener('input', () => { auswahl.clear(); zeichne() })
 
     $('btnSammelFreigabe').addEventListener('click', () => freigeben([...auswahl]))
+    $('btnSammelAblehnen').addEventListener('click', () => sammelEntfernen(true))
+    $('btnSammelLoeschen').addEventListener('click', () => sammelEntfernen(false))
+    $('btnSammelMail').addEventListener('click', () => { const l = gewaehlte(); if (l.length) mailDialog(l.length === 1 ? l[0] : null, l.length > 1 ? l : null) })
+    $('btnAuswahlWeg').addEventListener('click', () => { auswahl.clear(); zeichne() })
 
     // ── Mails verschicken ───────────────────────────────────────────────
     // Text, Empfänger und Versand bestimmt der Agent; die Seite zeigt nur, was
@@ -463,14 +513,19 @@
     const woVon = (o) => { const st = stOf(o); return `${st.strasse || ''} ${st.hausnummer || ''}`.trim() || '?' }
     const mailAuftrag = (command, params) => client.runJob(command, params)
       .catch(e => { console.error(command, e); return { ok: false, code: '' } })
-    let ziel = null, vorschau = null, abruf = 0     // ziel: Stand oder null = Rundmail
+    // ziel: ein Stand, sonst null. gruppe: die Auswahl, null = alle freigegebenen.
+    let ziel = null, gruppe = null, vorschau = null, abruf = 0
+    const empfaenger = () => (gruppe ? { stalls: gruppe.map(rawOf) } : {})
 
-    function mailDialog(o) {
-      ziel = o
+    function mailDialog(o, auswahlListe = null) {
+      ziel = o; gruppe = auswahlListe
       const einzeln = !!o, frei = einzeln && !istOffen(stOf(o)), wahl = $('mailWahl')
-      $('mailTitel').textContent = einzeln ? t('Mail an {wer}', { wer: (kontakte.get(rawOf(o)) || {}).name || woVon(o) }) : t('Rundmail an alle Teilnehmenden')
-      for (const x of wahl.options) x.hidden = x.disabled = einzeln ? !frei && !/^(message|received)$/.test(x.value) : !/^(upcoming|message)$/.test(x.value)
-      wahl.value = einzeln && !frei ? 'received' : 'upcoming'
+      $('mailTitel').textContent = einzeln ? t('Mail an {wer}', { wer: (kontakte.get(rawOf(o)) || {}).name || woVon(o) })
+        : gruppe ? t('Mail an {anzahl} ausgewählte Stände', { anzahl: gruppe.length }) : t('Rundmail an alle Teilnehmenden')
+      const nurOffene = einzeln ? !frei : !!gruppe && gruppe.every(g => istOffen(stOf(g)))
+      const moeglich = nurOffene ? ['message', 'received'] : einzeln || gruppe ? ['upcoming', 'message', 'confirmed', 'received'] : ['upcoming', 'message']
+      for (const x of wahl.options) x.hidden = x.disabled = !moeglich.includes(x.value)
+      wahl.value = nurOffene ? 'received' : 'upcoming'
       $('mailNurNeueZeile').hidden = einzeln
       $('mailNurNeue').checked = false
       $('mailDialog').showModal()
@@ -484,7 +539,7 @@
       mailFehler('')
       $('mailSenden').disabled = true
       $('mailInhalt').ariaBusy = 'true'
-      const r = await mailAuftrag('mail_preview', { mail: $('mailWahl').value, stall: ziel ? rawOf(ziel) : '', only_new: $('mailNurNeue').checked })
+      const r = await mailAuftrag('mail_preview', { mail: $('mailWahl').value, stall: ziel ? rawOf(ziel) : '', only_new: $('mailNurNeue').checked, ...empfaenger() })
       if (lauf !== abruf) return
       $('mailInhalt').ariaBusy = 'false'
       $('mailInhalt').hidden = !r.ok
@@ -493,6 +548,7 @@
       $('mailAn').textContent = ziel
         ? t('An: {wer}', { wer: r.email }) + (r.last_sent ? ' · ' + t('zuletzt gesendet: {wann}', { wann: new Date(r.last_sent).toLocaleString(HR_I18N.lang || 'de', { dateStyle: 'short', timeStyle: 'short' }) }) : '')
         : t('Empfänger: {anzahl}', { anzahl: r.count }) + (r.already ? ' · ' + t('haben diese Mail schon: {anzahl}', { anzahl: r.already }) : '')
+          + (r.skipped ? ' · ' + t('nicht freigegeben, bekommen diese Mail nicht: {anzahl}', { anzahl: r.skipped }) : '')
       const ohne = r.without.map(raw => staende.find(o => rawOf(o) === raw)).filter(Boolean).map(woVon)
       $('mailOhne').hidden = !ohne.length
       $('mailOhne').textContent = t('Ohne E-Mail-Adresse: {wer}', { wer: ohne.join(', ') })
@@ -512,12 +568,14 @@
       if (!ziel && !confirm(t('Diese Mail jetzt verschicken? Empfänger: {anzahl}. Das lässt sich nicht zurückholen.', { anzahl: vorschau.count }))) return
       btn.disabled = true; btn.ariaBusy = 'true'
       const r = ziel ? await mailAuftrag('mail_send', { mail, stall: rawOf(ziel) })
-        : await mailAuftrag('broadcast_start', { mail, only_new: $('mailNurNeue').checked, count: vorschau.count })
+        : await mailAuftrag('broadcast_start', { mail, only_new: $('mailNurNeue').checked, count: vorschau.count, ...empfaenger() })
       btn.disabled = false; btn.ariaBusy = 'false'
       if (r.code === 'changed') await zeigeVorschau()
       if (!r.ok) return mailFehler(r.code || 'failed')
       $('mailDialog').close()
-      if (ziel) melde('Die Mail ist verschickt.'); else zeigeVersand(r.status)
+      if (ziel) return melde('Die Mail ist verschickt.')
+      if (gruppe) { auswahl.clear(); zeichne() }
+      zeigeVersand(r.status)
     }
 
     let versandUhr = null
