@@ -30,10 +30,10 @@ import { createAccessKey, openRequest, makeTicket, checkTicket, rateLimiter } fr
 import nodemailer from 'nodemailer'
 import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
-import { MARKET_KEY_PREFIX, slugProblem, validateMarket, validateImprint, siteConfig, parseDate, expiryOf, isEmail }
+import { MARKET_KEY_PREFIX, slugProblem, validateMarket, validateImprint, siteConfig, timeText, parseDate, expiryOf, isEmail }
   from './markets.mjs'
-import { validateConfirmation, textToHtml, pdfName, isPdf, PDF_PUBLIC_NAME }
-  from './confirmation.mjs'
+import { textToHtml, pdfName, isPdf, PDF_PUBLIC_NAME } from './confirmation.mjs'
+import { MAILS, validateTemplate, renderTemplate, confirmedWithNote } from './mail-templates.mjs'
 import '../pocketbase/pb_public/inc/heimatradar/address.js'   // legt HR_ADDRESS an, dieselben Regeln wie im Formular
 import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages, linkDomains } from '../tools/build-pages.mjs'
 
@@ -365,50 +365,62 @@ async function saveMarket(data) {
   return m
 }
 
-// ── Zusatzangaben in der Bestätigungsmail ─────────────────────────────────
+// ── Mails an Teilnehmende ─────────────────────────────────────────────────
+//
+// Texte und PDF pflegt jede Organisation selbst (einstellungen.html), die
+// Standardtexte stehen in mail-templates.mjs. Gespeichert ist nur, was davon abweicht.
 //
 // NICHT IN `settings`: Den Flohmarkt-Datensatz kann jeder lesen, und auch
-// Einträge mit public=false sieht jedes angemeldete Konto. Hier kann aber etwas
-// stehen, das nur Teilnehmende angeht. Text und PDF liegen deshalb als Dateien
-// in pb_data; PocketBases Sicherung nimmt sie von dort mit. Im Seitenordner
-// liegt nur bei „Link" eine Kopie des PDFs.
-const confirmations = new Map()   // slug → { text, pdf_mode, pdf: { name, size } | null }
-const CONFIRMATION_DIR = resolve(__dirname, '../pocketbase/pb_data/heimatradar')
-const infoPath = (slug) => resolve(CONFIRMATION_DIR, slug + '.json')
-const pdfPath = (slug) => resolve(CONFIRMATION_DIR, slug + '.pdf')
+// Einträge mit public=false sieht jedes angemeldete Konto. In den Mails kann aber
+// etwas stehen, das nur Teilnehmende angeht. Texte und PDF liegen deshalb als
+// Dateien in pb_data; PocketBases Sicherung nimmt sie von dort mit. Im
+// Seitenordner liegt nur bei „Link" eine Kopie des PDFs.
+const mailSettings = new Map()   // slug → { templates: { <mail>: { subject, html } }, pdf_mode, pdf: { name, size } | null }
+const MAIL_DIR = resolve(__dirname, '../pocketbase/pb_data/heimatradar')
+const mailSettingsPath = (slug) => resolve(MAIL_DIR, slug + '.json')
+const pdfPath = (slug) => resolve(MAIL_DIR, slug + '.pdf')
 const publicPdfPath = (slug) => resolve(__dirname, '../pocketbase/pb_public', slug, PDF_PUBLIC_NAME)
+const mailSettingsOf = (slug) => mailSettings.get(slug) || { templates: {}, pdf_mode: 'link', pdf: null }
 
 /** Kopie im Seitenordner anlegen oder entfernen. */
 function publishPdf(slug) {
-  const info = confirmations.get(slug), target = publicPdfPath(slug)
-  if (info?.pdf && info.pdf_mode === 'link' && existsSync(pdfPath(slug))) copyFileSync(pdfPath(slug), target)
+  const info = mailSettingsOf(slug), target = publicPdfPath(slug)
+  if (info.pdf && info.pdf_mode === 'link' && existsSync(pdfPath(slug))) copyFileSync(pdfPath(slug), target)
   else rmSync(target, { force: true })
 }
 
-function loadConfirmation(slug) {
-  if (existsSync(infoPath(slug))) confirmations.set(slug, JSON.parse(readFileSync(infoPath(slug), 'utf8')))
+function loadMailSettings(slug) {
+  if (existsSync(mailSettingsPath(slug))) {
+    const { text, templates = {}, ...rest } = JSON.parse(readFileSync(mailSettingsPath(slug), 'utf8'))
+    // Erste Fassung (31.12.2026): ein Zusatztext statt anpassbarer Mails.
+    if (text && !templates.confirmed) templates.confirmed = confirmedWithNote(textToHtml(text))
+    mailSettings.set(slug, { pdf_mode: 'link', pdf: null, ...rest, templates })
+  }
   publishPdf(slug)
 }
 
-function saveConfirmation(slug, info) {
-  mkdirSync(CONFIRMATION_DIR, { recursive: true, mode: 0o750 })
-  writeFileSync(infoPath(slug), JSON.stringify(info, null, 2) + '\n', { mode: 0o640 })
-  confirmations.set(slug, info)
+function saveMailSettings(slug, info) {
+  mkdirSync(MAIL_DIR, { recursive: true, mode: 0o750 })
+  writeFileSync(mailSettingsPath(slug), JSON.stringify(info, null, 2) + '\n', { mode: 0o640 })
+  mailSettings.set(slug, info)
   publishPdf(slug)
 }
 
-/** Was die Organisation der Bestätigungsmail mitgibt. */
-function confirmationExtras(market) {
-  const info = confirmations.get(market.slug)
-  if (!info) return { html: '', attachments: [] }
-  let html = textToHtml(info.text)
-  const attachments = []
-  if (info.pdf) {
+/** Eine der Mails aus mail-templates.mjs verschicken. `link`: persönlicher Link oder null. */
+async function sendParticipantMail(to, key, market, st, contact, link = null) {
+  const info = mailSettingsOf(market.slug), attachments = []
+  let pdf = null
+  if (key === 'confirmed' && info.pdf) {
     if (!existsSync(pdfPath(market.slug))) log(`[mail] ${market.slug}: PDF fehlt auf der Platte, Mail geht ohne raus`)
     else if (info.pdf_mode === 'attach') attachments.push({ filename: info.pdf.name, path: pdfPath(market.slug), contentType: 'application/pdf' })
-    else html += '\n' + mailLink(seite(PDF_PUBLIC_NAME, market), info.pdf.name.replace(/\.pdf$/, '') + ' (PDF)')
+    else pdf = seite(PDF_PUBLIC_NAME, market)
   }
-  return { html, attachments }
+  const { data } = market
+  const { subject, html } = renderTemplate(info.templates[key] || MAILS[key], {
+    name: stateOf(contact).name || '', adresse: `${st.strasse ?? ''} ${st.hausnummer ?? ''}`.trim(), flohmarkt: market.name,
+    termin: data.date, uhrzeit: timeText(data.time_from, data.time_to), kontakt: data.contact_email,
+  }, { karte: seite('karte.html', market), standlink: link?.url || null, pdf })
+  await sendMail(to, subject, html, { replyTo: data.contact_email, attachments })
 }
 
 const stallsOf = (slug) => ajna.getObjects().filter(o => o.type === TYPE
@@ -753,29 +765,9 @@ function adminMailHtml(market, st, contact, acceptUrl, rejectUrl) {
 <p><a href="${esc(acceptUrl)}">✅ Annehmen</a> &nbsp;|&nbsp; <a href="${esc(rejectUrl)}">❌ Ablehnen</a></p>`
 }
 const mailLink = (url, text) => `<p><a href="${esc(url)}"><b>${esc(text)}</b></a></p>`
-const greeting = (contact) => { const n = stateOf(contact).name; return `<p>Hallo${n ? ' ' + esc(n) : ''},</p>` }
 /** Der Absatz unter dem persönlichen Link. Ohne persönlichen Link (richtiges Konto) leer. */
 const linkNote = (link) => (link.personal
   ? '<p>Der Link gilt nur für dich, ein Passwort brauchst du nicht. Bitte gib ihn nicht weiter.</p>' : '')
-const askUs = (market) => `<p>Fragen? Schreib an <a href="mailto:${esc(market.data.contact_email)}">${esc(market.data.contact_email)}</a>.</p>`
-
-function receivedMailHtml(market, st, contact, link) {
-  return `<h2>Deine Anmeldung ist eingegangen</h2>
-${greeting(contact)}
-<p>danke, dass du beim <b>${esc(market.name)}</b> mitmachst. Dein Stand: <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b>.</p>
-<p>Sobald wir ihn freigegeben haben, erscheint er auf der Karte und du bekommst noch eine Mail.</p>
-${mailLink(link.url, 'Stand ansehen oder ändern')}
-${linkNote(link)}
-${askUs(market)}`
-}
-function removedMailHtml(market, st, contact, wasPublic) {
-  const where = `<b>${esc(st.strasse)} ${esc(st.hausnummer)}</b>`
-  return `<h2>${wasPublic ? 'Dein Stand wurde von der Karte entfernt' : 'Dein Stand wurde nicht aufgenommen'}</h2>
-${greeting(contact)}
-<p>${wasPublic ? `die Organisation hat deinen Stand ${where} beim ${esc(market.name)} entfernt.`
-    : `die Organisation hat deine Anmeldung ${where} beim ${esc(market.name)} nicht angenommen.`} Der Eintrag ist gelöscht.</p>
-${askUs(market)}`
-}
 function accessMailHtml(link) {
   return `<h2>Dein Link</h2>
 <p>Hier kannst du deine Stände ansehen und ändern:</p>
@@ -788,16 +780,6 @@ function passwordMailHtml(url) {
 ${mailLink(url, 'Passwort festlegen')}
 <p>Der Link gilt eine Stunde.</p>
 <p>Du hast das nicht angefordert? Dann kannst du diese Mail löschen, dein Passwort bleibt wie es ist.</p>`
-}
-/** `extra`: Zusatztext und PDF-Link der Organisation, fertiges HTML aus confirmationExtras(). */
-function confirmMailHtml(market, st, contact, link, extra = '') {
-  return `<h2>Deine Teilnahme ist bestätigt</h2>
-${greeting(contact)}
-<p>dein Stand in der <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b> ist jetzt auf der Karte sichtbar.</p>
-${extra}
-<p><a href="${esc(seite('karte.html', market))}">Zur Karte</a></p>
-${link ? mailLink(link.url, 'Stand ansehen oder ändern') + linkNote(link) : ''}
-${askUs(market)}`
 }
 /** Benachrichtigungen gehen an alle in der Organisation dieses Ortes. */
 async function recipientsOf(market) {
@@ -1225,8 +1207,7 @@ async function ablehnen(rec) {
   const wasPublic = !!market && !!approved.get(market.slug)?.has(raw)
   await ajna.deleteObject(id)
   if (to && market) {
-    sendMail(to, wasPublic ? 'Dein Stand wurde entfernt' : 'Dein Stand wurde nicht aufgenommen',
-      removedMailHtml(market, stateOf(rec), contact, wasPublic), { replyTo: market.data.contact_email })
+    sendParticipantMail(to, wasPublic ? 'removed' : 'rejected', market, stateOf(rec), contact)
       .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
   }
   addrCache.delete(id)
@@ -1333,8 +1314,7 @@ async function onNewEntry(rec) {
   if (owner?.email) {
     // Eine Störung beim Mailversand darf die Organisation nicht um ihre Nachricht bringen.
     const link = await ownStallsLink(owner, market)
-    await sendMail(owner.email, 'Deine Anmeldung ist eingegangen' + label(market),
-      receivedMailHtml(market, stateOf(fresh(rec)), contact, link), { replyTo: market.data.contact_email })
+    await sendParticipantMail(owner.email, 'received', market, stateOf(fresh(rec)), contact, link)
       .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
   }
 
@@ -1387,9 +1367,7 @@ async function onVerified(rec, { withMail, market }) {
   // Den persönlichen Link nur an die Adresse des Kontos.
   const link = owner?.email && owner.email === to ? await ownStallsLink(owner, market) : null
   // Nicht abwarten: Eine Sammelfreigabe hinge sonst am Mailserver.
-  const extras = confirmationExtras(market)
-  if (to) sendMail(to, 'Deine Teilnahme ist bestätigt' + label(market), confirmMailHtml(market, stateOf(rec), contact, link, extras.html),
-    { replyTo: market.data.contact_email, attachments: extras.attachments })
+  if (to) sendParticipantMail(to, 'confirmed', market, stateOf(rec), contact, link)
     .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
 }
 
@@ -1595,36 +1573,48 @@ const JOBS = {
     return { ok: true, code: 'saved', place_found: !!coords }
   },
 
-  /** Zusatzangaben der Bestätigungsmail lesen. */
-  async confirmation_get(userId, st) {
+  /** Mails an Teilnehmende: aktuelle Fassung, Standardtext und mögliche Links. */
+  async mails_get(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
-    const { text = '', pdf_mode = 'link', pdf = null } = confirmations.get(market.slug) || {}
-    return { ok: true, code: 'confirmation', text, pdf_mode, pdf }
+    const { templates, pdf, pdf_mode } = mailSettingsOf(market.slug)
+    const mails = Object.fromEntries(Object.entries(MAILS).map(([key, { links, subject, html }]) =>
+      [key, { ...(templates[key] || { subject, html }), links, standard: { subject, html } }]))
+    return { ok: true, code: 'mails', mails, pdf, pdf_mode }
   },
 
-  async confirmation_save(userId, st) {
+  async mail_save(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
-    const { ok, value, errors } = validateConfirmation(st.data)
+    const key = String(st.mail || ''), { ok, errors, value, standard } = validateTemplate(key, st.data)
     if (!ok) return { ok: false, code: 'fields', errors }
-    let pdf = confirmations.get(market.slug)?.pdf || null
+    const info = mailSettingsOf(market.slug), templates = { ...info.templates, [key]: value }
+    // Den Standardtext nicht festschreiben: So wirken spätere Verbesserungen.
+    if (standard) delete templates[key]
+    saveMailSettings(market.slug, { ...info, templates })
+    return { ok: true, code: 'saved', mail: value }
+  },
+
+  async pdf_save(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market?.slug) return denied
+    let { pdf } = mailSettingsOf(market.slug)
     if (st.data?.upload) {
       const file = await takeUpload(userId, String(st.data.upload))
       if (!file) return { ok: false, code: 'fields', errors: { pdf: 'pdf' } }
-      mkdirSync(CONFIRMATION_DIR, { recursive: true, mode: 0o750 })
+      mkdirSync(MAIL_DIR, { recursive: true, mode: 0o750 })
       writeFileSync(pdfPath(market.slug), file, { mode: 0o640 })
       pdf = { name: pdfName(st.data.pdf_name), size: file.length }
     }
-    saveConfirmation(market.slug, { ...value, pdf })
+    saveMailSettings(market.slug, { ...mailSettingsOf(market.slug), pdf, pdf_mode: st.data?.pdf_mode === 'attach' ? 'attach' : 'link' })
     return { ok: true, code: 'saved', pdf }
   },
 
-  async confirmation_pdf_remove(userId, st) {
+  async pdf_remove(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
-    const info = confirmations.get(market.slug)
-    if (info?.pdf) saveConfirmation(market.slug, { ...info, pdf: null })
+    const info = mailSettingsOf(market.slug)
+    if (info.pdf) saveMailSettings(market.slug, { ...info, pdf: null })
     rmSync(pdfPath(market.slug), { force: true })
     return { ok: true, code: 'saved' }
   },
@@ -1675,8 +1665,8 @@ const JOBS = {
     await ajna.pb.collection('settings').delete(row.id)
     markets.delete(market.slug)
     approved.delete(market.slug)
-    confirmations.delete(market.slug)
-    for (const path of [pdfPath(market.slug), infoPath(market.slug)]) rmSync(path, { force: true })
+    mailSettings.delete(market.slug)
+    for (const path of [pdfPath(market.slug), mailSettingsPath(market.slug)]) rmSync(path, { force: true })
     await ajna.pb.collection('settings').getFirstListItem(`key = "${APPROVED_PREFIX}${market.slug}"`)
       .then(r => ajna.pb.collection('settings').delete(r.id)).catch(err => { if (err?.status !== 404) throw err })
     await ajna.pb.collection('groups').delete(market.group).catch(err => log('[markt] Gruppe: ' + (err?.message || err)))
@@ -1769,7 +1759,7 @@ async function adoptOldStalls(market) {
 async function bootSweep() {
   const all = ajna.getObjects().filter(o => o.type === TYPE)
   log(`[sweep] ${all.length} Stände geprüft`)
-  for (const slug of markets.keys()) { await loadApproved(slug); loadConfirmation(slug) }
+  for (const slug of markets.keys()) { await loadApproved(slug); loadMailSettings(slug) }
   for (const rec of all) {
     try { await bringUpToDate(rec) } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
   }

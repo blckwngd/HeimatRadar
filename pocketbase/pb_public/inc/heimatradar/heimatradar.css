@@ -467,6 +467,32 @@ a.hr-mini:hover, a.hr-mini:focus {
 .hr-schalter label input { flex: none; margin: 0.15rem 0 0; }
 .hr-datenschutz { margin: 0.2rem 0 0.6rem; }
 
+/* Texteditor für die Mails (editor.js) */
+#mailForm .hr-actions button { width: auto; }
+.hr-editor {
+  margin: 0.25rem 0 1rem;
+  border: 1px solid var(--pico-form-element-border-color);
+  border-radius: var(--pico-border-radius, 0.25rem);
+  background: var(--pico-form-element-background-color);
+}
+.hr-editor:focus-within { border-color: var(--pico-form-element-active-border-color); }
+.hr-editor-bar, .hr-editor-link {
+  display: flex; flex-wrap: wrap; gap: 0.35rem;
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--pico-form-element-border-color);
+}
+.hr-form .hr-editor-bar > *, .hr-form .hr-editor-link > * { width: auto; margin: 0; padding: 0.35rem 0.75rem; font-size: 0.95rem; min-height: 2.5rem; }
+.hr-form .hr-editor select { padding-right: 2.2rem; max-width: 100%; }
+.hr-editor-link[hidden], .hr-editor-link > [hidden] { display: none; }
+.hr-form .hr-editor-link > input { flex: 1 1 12rem; }
+/* inherit: Pico belegt --pico-color in Knöpfen mit der hellen Knopfschrift. */
+.hr-editor-bar button { background: transparent; border-color: transparent; color: inherit; box-shadow: none; }
+.hr-editor-bar button:hover { background: var(--hr-menu-hover); }
+.hr-editor-bar button[aria-pressed="true"] { background: var(--hr-menu-current); border-color: var(--hr-green); }
+.hr-editor-text { min-height: 16rem; padding: 0.9rem 1rem; outline: none; overflow-wrap: anywhere; color: var(--pico-color); }
+.hr-editor-text h2 { font-size: 1.3rem; margin: 0 0 0.8rem; }
+.hr-editor-text p, .hr-editor-text ul, .hr-editor-text ol { margin: 0 0 0.8rem; }
+
 /* Knöpfe nebeneinander, die auf dem Handy untereinander rutschen. */
 .hr-knoepfe { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .hr-knoepfe > * { width: auto; margin: 0; }

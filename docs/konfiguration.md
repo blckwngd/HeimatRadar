@@ -67,8 +67,10 @@ letzten drei sind maschinell übersetzt und noch nicht gegengelesen.
   Flohmarkt selbst ein.
 - **Übersetzung ändern:** im selben Ordner, zum Beispiel `en.js`. Links steht der
   deutsche Satz, rechts die Übersetzung.
-- **Mails:** Die Texte stehen in `agents/heimatradar-bridge.mjs`, nur auf Deutsch. Die
-  Bestätigung ergänzt jeder Flohmarkt selbst, siehe [Flohmärkte](flohmaerkte.md).
+- **Mails:** Texte an Teilnehmende passt jeder Flohmarkt selbst an, siehe
+  [Flohmärkte](flohmaerkte.md). Die Standardtexte stehen in
+  `agents/mail-templates.mjs`, die übrigen Mails in `agents/heimatradar-bridge.mjs`.
+  Alle sind nur auf Deutsch.
 
 Danach wieder `npm run build` und den Agenten neu starten.
 

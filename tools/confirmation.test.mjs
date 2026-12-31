@@ -2,7 +2,7 @@
 // Aufruf: node --test tools/confirmation.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validateConfirmation, textToHtml, pdfName, isPdf, PDF_MAX_BYTES } from '../agents/confirmation.mjs'
+import { textToHtml, pdfName, isPdf, PDF_MAX_BYTES } from '../agents/confirmation.mjs'
 
 test('Text: Absätze, Zeilen, Links; HTML bleibt Text', () => {
   assert.equal(textToHtml('Aufbau ab 8 Uhr.\nAbbau bis 17 Uhr.\n\nMehr: https://example.org/a?b=1&c=2.'),
@@ -10,12 +10,6 @@ test('Text: Absätze, Zeilen, Links; HTML bleibt Text', () => {
   assert.equal(textToHtml('<script>x</script> javascript:alert(1)'), '<p>&lt;script&gt;x&lt;/script&gt; javascript:alert(1)</p>')
   assert.ok(!/"[^>]*onx/.test(textToHtml('https://a.de/"onx=1')))
   assert.equal(textToHtml(''), '')
-})
-
-test('Eingabe: Länge, Zeilenenden, Versandart', () => {
-  assert.deepEqual(validateConfirmation({ text: ' a\r\nb\n\n\n\nc ', pdf_mode: 'attach' }).value, { text: 'a\nb\n\nc', pdf_mode: 'attach' })
-  assert.equal(validateConfirmation({ pdf_mode: 'x' }).value.pdf_mode, 'link')
-  assert.equal(validateConfirmation({ text: 'x'.repeat(2001) }).errors.text, 'invalid')
 })
 
 test('Dateiname ohne Pfad und Sonderzeichen', () => {

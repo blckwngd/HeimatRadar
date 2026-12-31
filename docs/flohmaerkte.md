@@ -70,18 +70,26 @@ Wer zur Organisation gehört, meldet sich immer mit Passwort an.
 Unter **Anmeldungen → Einstellungen**. Die Seiten sind danach sofort aktuell. Wer
 neu ins Team kommt, bekommt eine Mail mit dem Zugang.
 
-## Bestätigungsmail ergänzen
+## Mails anpassen
 
-Unter **Anmeldungen → Einstellungen → Bestätigungsmail**. Beides ist freiwillig und
-gilt nur für diesen Flohmarkt:
+Unter **Anmeldungen → Einstellungen → Mails an Teilnehmende**. Anpassen lassen sich
+Betreff und Text dieser vier Mails, für jeden Flohmarkt einzeln: *Anmeldung
+eingegangen*, *Teilnahme bestätigt*, *Stand nicht aufgenommen*, *Stand entfernt*.
 
-- **Zusätzliche Informationen:** zum Beispiel Aufbauzeiten oder Parkregeln. Eine
-  Leerzeile trennt Absätze, Webadressen werden anklickbar.
-- **PDF-Datei:** höchstens 3 MB, als Link oder als Anhang. Den Link kann jeder öffnen,
-  der ihn kennt, und er zeigt immer die aktuelle Datei. Ein Anhang steht nur in der
-  Mail, landet aber eher im Spam.
+- **Platzhalter** wie `{name}` oder `{adresse}` füllt der Versand aus. Einfügen lassen
+  sie sich über die Auswahl in der Werkzeugleiste, im Betreff von Hand.
+- **Links:** Text markieren und *Link* wählen. Ziel ist eine Webadresse, die Karte, der
+  persönliche Link zum Stand oder das PDF. Gibt es ein Ziel nicht, zum Beispiel kein
+  PDF, entfällt der ganze Absatz.
+- **Persönlicher Link:** Bitte in *Anmeldung eingegangen* stehen lassen. Er ist der Weg
+  zum eigenen Stand ohne Passwort.
+- **Standard-Text verwenden** setzt den mitgelieferten Text ein. Danach speichern.
+- **PDF zur Bestätigung:** höchstens 3 MB, als Link oder als Anhang. Den Link kann jeder
+  öffnen, der ihn kennt, und er zeigt immer die aktuelle Datei. Ein Anhang steht nur in
+  der Mail, landet aber eher im Spam.
 
-Wer schon eine Bestätigung hat, bekommt nach einer Änderung keine neue Mail.
+Wer schon eine Mail hat, bekommt nach einer Änderung keine neue. Mails mit Passwort-
+oder Zugangslink sind fest, damit sich niemand aussperrt.
 
 ## Nach dem Flohmarkt
 
