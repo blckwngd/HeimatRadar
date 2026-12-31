@@ -19,6 +19,7 @@
   <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
   <script src="inc/heimatradar/markt.js"></script>
+  <script src="inc/heimatradar/editor.js"></script>
   <title data-i18n>Einstellungen</title>
 </head>
 <body>
@@ -134,6 +135,77 @@
     </form>
   </article>
 
+  <article id="mails" hidden>
+    <h3 data-i18n>Mails an Teilnehmende</h3>
+    <form id="mailForm" class="hr-form" novalidate>
+      <label><span data-i18n>Mail</span>
+        <select id="mailSelect">
+          <option value="received" data-i18n>Anmeldung eingegangen</option>
+          <option value="confirmed" data-i18n>Teilnahme bestätigt</option>
+          <option value="rejected" data-i18n>Stand nicht aufgenommen</option>
+          <option value="removed" data-i18n>Stand entfernt</option>
+        </select>
+        <small id="mailState"></small></label>
+      <label><span data-i18n>Betreff</span>
+        <input type="text" name="subject" maxlength="150" autocomplete="off"></label>
+      <span id="mailTextLabel" data-i18n>Text</span>
+      <div id="mailEditor" class="hr-editor">
+        <div class="hr-editor-bar" role="toolbar" aria-label="Text gestalten" data-i18n-attr="aria-label">
+          <button type="button" data-cmd="bold" aria-pressed="false" title="Fett" aria-label="Fett" data-i18n-attr="title aria-label"><b aria-hidden="true">F</b></button>
+          <button type="button" data-cmd="italic" aria-pressed="false" title="Kursiv" aria-label="Kursiv" data-i18n-attr="title aria-label"><i aria-hidden="true">K</i></button>
+          <button type="button" data-cmd="heading" aria-pressed="false" data-i18n>Überschrift</button>
+          <button type="button" data-cmd="list" aria-pressed="false" data-i18n>Liste</button>
+          <button type="button" data-cmd="link" aria-pressed="false" data-i18n>Link</button>
+          <select data-insert aria-label="Platzhalter einfügen" data-i18n-attr="aria-label">
+            <option value="" data-i18n>Platzhalter einfügen</option>
+            <option value="{name}" data-i18n>Name der Person</option>
+            <option value="{adresse}" data-i18n>Adresse des Stands</option>
+            <option value="{flohmarkt}" data-i18n>Name des Flohmarkts</option>
+            <option value="{termin}" data-i18n>Datum</option>
+            <option value="{uhrzeit}" data-i18n>Uhrzeit</option>
+            <option value="{kontakt}" data-i18n>E-Mail für Rückfragen</option>
+            <option value="{karte}" data-i18n>Link zur Karte</option>
+            <option value="{standlink}" data-i18n>Persönlicher Link zum Stand</option>
+            <option value="{pdf}" data-i18n>Link zum PDF</option>
+          </select>
+        </div>
+        <div class="hr-editor-link" data-linkform hidden>
+          <select aria-label="Linkziel" data-i18n-attr="aria-label">
+            <option value="" data-i18n>Webadresse</option>
+            <option value="{karte}" data-text="Zur Karte" data-i18n>Link zur Karte</option>
+            <option value="{standlink}" data-text="Stand ansehen oder ändern" data-i18n>Persönlicher Link zum Stand</option>
+            <option value="{pdf}" data-text="Weitere Informationen (PDF)" data-i18n>Link zum PDF</option>
+          </select>
+          <input type="text" inputmode="url" placeholder="https://…" aria-label="Webadresse" data-i18n-attr="aria-label" autocapitalize="none" autocomplete="off" spellcheck="false">
+          <button type="button" data-apply data-i18n>Übernehmen</button>
+          <button type="button" data-cancel class="secondary outline" data-i18n>Abbrechen</button>
+        </div>
+        <div class="hr-editor-text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="mailTextLabel" lang="de"></div>
+      </div>
+      <textarea name="html" hidden></textarea>
+      <small class="hr-feldhinweis" data-i18n>Platzhalter in geschweiften Klammern füllt der Versand aus. Ein Absatz entfällt, wenn es seinen Link nicht gibt.</small>
+      <div class="hr-actions">
+        <button type="submit" data-i18n>Speichern</button>
+        <button type="button" id="mailStandard" class="secondary outline" data-i18n>Standard-Text verwenden</button>
+      </div>
+    </form>
+
+    <h3 data-i18n>PDF zur Bestätigung</h3>
+    <form id="pdfForm" class="hr-form" novalidate>
+      <label><span data-i18n>PDF-Datei</span>
+        <input type="file" name="pdf" accept="application/pdf,.pdf">
+        <small data-i18n>(optional) höchstens 3 MB, ersetzt die bisherige Datei</small></label>
+      <p id="pdfCurrent" class="hr-note" hidden><span id="pdfCurrentName"></span>
+        <button type="button" id="pdfRemove" class="hr-mini secondary outline" data-i18n>entfernen</button></p>
+      <label><span data-i18n>PDF verschicken als</span>
+        <select name="pdf_mode">
+          <option value="link" data-i18n>Link, die Datei ist öffentlich abrufbar</option>
+          <option value="attach" data-i18n>Anhang</option>
+        </select></label>
+      <button type="submit" data-i18n>Speichern</button>
+    </form>
+  </article>
+
   <article id="impressum" hidden>
     <h3 data-i18n>Angaben für das Impressum</h3>
     <form id="impressumForm" class="hr-form" novalidate>
@@ -181,7 +253,7 @@
 
     const form = $('marktForm')
     const fehler = (text) => { $('fehler').textContent = text || ''; $('fehler').hidden = !text; if (text) $('meldung').hidden = true }
-    const melde = (text) => { fehler(''); $('meldung').textContent = t(text); $('meldung').hidden = false }
+    const melde = (text) => { fehler(''); $('meldung').textContent = t(text); $('meldung').hidden = false; $('meldung').scrollIntoView({ block: 'center' }) }
 
     async function auftrag(command, params) {
       try { return await client.runJob(command, params) }
@@ -226,6 +298,97 @@
       })
     }
 
+    /** Auftrag aus einem Formular: Knopf sperren, Fehler an die Felder, Meldung zeigen. */
+    async function submitForm(form, job) {
+      const btn = form.querySelector('[type=submit]')
+      btn.disabled = true; btn.ariaBusy = 'true'
+      const r = await job().catch(e => { console.error('mails', e); return { ok: false, code: '' } })
+      btn.disabled = false; btn.ariaBusy = 'false'
+      marktFehler(form, r.errors)?.focus()
+      if (r.ok) melde('Gespeichert.'); else fehler(auftragFehler(r.code))
+      return r
+    }
+
+    // Mails an Teilnehmende. Die Texte sind nicht öffentlich, deshalb über den Agenten.
+    async function mails() {
+      const r = await auftrag('mails_get')
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      mailEditor(r.mails)
+      pdfEditor(r)
+      $('mails').hidden = false
+    }
+
+    function mailEditor(all) {
+      const f = $('mailForm'), select = $('mailSelect'), subject = marktFeld(f, 'subject')
+      let key = select.value, before = ''
+      const now = () => JSON.stringify([subject.value, editor.get()])
+      // Vergleich mit dem Standard im Browser: beide Seiten einmal durch denselben Parser.
+      const parsed = (html) => { const d = document.createElement('template'); d.innerHTML = html; return d.innerHTML }
+      const state = () => {
+        const std = all[key].standard
+        const isStandard = subject.value === std.subject && editor.get() === parsed(std.html)
+        $('mailState').textContent = t(isStandard ? 'Standard-Text' : 'Eigener Text')
+        $('mailStandard').disabled = isStandard
+      }
+      const editor = createEditor($('mailEditor'), () => state())
+      subject.addEventListener('input', state)
+      const show = ({ subject: s, html }) => { subject.value = s; editor.set(html); marktFehler(f); state() }
+      const open = () => { key = select.value; editor.allowLinks(all[key].links); show(all[key]); before = now() }
+      select.addEventListener('change', () => {
+        if (now() !== before && !confirm(t('Die Änderungen sind nicht gespeichert. Trotzdem wechseln?'))) { select.value = key; return }
+        open()
+      })
+      window.addEventListener('beforeunload', (e) => { if (now() !== before) e.preventDefault() })
+      window.addEventListener('hr:languagechange', state)
+      $('mailStandard').addEventListener('click', () => show(all[key].standard))
+      f.addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        const html = editor.get(), saving = key
+        if (all[key].links.includes('standlink') && !html.includes('{standlink}')
+          && !confirm(t('Der persönliche Link fehlt. Ohne ihn kommt die Person nicht direkt zu ihrem Stand. Trotzdem speichern?'))) return
+        const s = await submitForm(f, () => auftrag('mail_save', { mail: saving, data: { subject: subject.value, html } }))
+        if (!s.ok) return
+        Object.assign(all[saving], s.mail)
+        if (key === saving) { show(all[key]); before = now() }
+      })
+      open()
+    }
+
+    function pdfEditor({ pdf, pdf_mode }) {
+      const f = $('pdfForm'), MAX_BYTES = 3 * 1024 * 1024
+      marktFeld(f, 'pdf_mode').value = pdf_mode
+      const showPdf = (p) => {
+        $('pdfCurrent').hidden = !p
+        $('pdfCurrentName').textContent = p ? `${p.name} (${Math.max(1, Math.round(p.size / 1024))} KB)` : ''
+      }
+      showPdf(pdf)
+      async function save() {
+        const file = marktFeld(f, 'pdf').files[0]
+        const invalid = { ok: false, code: 'fields', errors: { pdf: 'pdf' } }
+        let upload = ''
+        if (file) {
+          if (!file.size || file.size > MAX_BYTES) return invalid
+          try { upload = await client.uploadPdf(file) }
+          catch (e) { if (e?.status === 400) return invalid; throw e }
+        }
+        return auftrag('pdf_save', { data: { pdf_mode: marktFeld(f, 'pdf_mode').value, upload, pdf_name: file ? file.name : '' } })
+      }
+      f.addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        const s = await submitForm(f, save)
+        if (!s.ok) return
+        marktFeld(f, 'pdf').value = ''
+        showPdf(s.pdf)
+      })
+      $('pdfRemove').addEventListener('click', async () => {
+        if (!confirm(t('PDF-Datei entfernen?'))) return
+        const d = await auftrag('pdf_remove')
+        if (!d.ok) return fehler(auftragFehler(d.code))
+        showPdf(null)
+        melde('Gespeichert.')
+      })
+    }
+
     async function team() {
       const r = await auftrag('team_list')
       if (!r.ok) return fehler(auftragFehler(r.code))
@@ -265,6 +428,7 @@
       await team()
     })
 
+    if (client.market) await mails()
     await team()
   })
 </script>
