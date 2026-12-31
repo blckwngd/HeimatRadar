@@ -22,7 +22,7 @@
 // Mail über eigenes SMTP (nodemailer); ohne SMTP-Config Dry-Run (nur Log).
 // Konfiguration via .env (siehe .env.example). Start:  npm start
 
-import { readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypto'
@@ -32,6 +32,8 @@ import { EventSource } from 'eventsource'
 import { AjnaManager } from './vendor/ajna/AjnaManager.js'
 import { MARKET_KEY_PREFIX, slugProblem, validateMarket, validateImprint, siteConfig, parseDate, expiryOf, isEmail }
   from './markets.mjs'
+import { validateConfirmation, textToHtml, pdfName, isPdf, PDF_PUBLIC_NAME }
+  from './confirmation.mjs'
 import '../pocketbase/pb_public/inc/heimatradar/address.js'   // legt HR_ADDRESS an, dieselben Regeln wie im Formular
 import { readHookConfig, writeConfigJson, loadWordings, writeMarketPages, removeMarketPages, linkDomains } from '../tools/build-pages.mjs'
 
@@ -97,6 +99,7 @@ if (!cfg.adminToken) {
 
 // ── Ajna-Anbindung (Superuser) ────────────────────────────────────────────
 import PocketBase from 'pocketbase'
+import { htmlToText } from './mail-text.mjs'
 const pb = new PocketBase(cfg.pbUrl)
 pb.autoCancellation(false)
 const ajna = new AjnaManager({ pb })   // Ajna-Routinen über diesen Manager
@@ -110,10 +113,10 @@ if (cfg.smtp.host) {
   })
 }
 let mailOk = true   // steht in status.json, siehe writeStatus
-async function sendMail(to, subject, html, { replyTo } = {}) {
+async function sendMail(to, subject, html, { replyTo, attachments } = {}) {
   if (!to) return
   if (!mailer) { log(`[mail] DRY-RUN (kein SMTP) → ${to}: "${subject}"`); return }
-  try { await mailer.sendMail({ from: cfg.smtp.from, to, subject, html, ...(replyTo ? { replyTo } : {}) }) }
+  try { await mailer.sendMail({ from: cfg.smtp.from, to, subject, html, text: htmlToText(html), ...(replyTo ? { replyTo } : {}), ...(attachments?.length ? { attachments } : {}) }) }
   catch (err) {
     // Eine vertippte Empfängeradresse ist keine Störung des Versands.
     if (err?.command !== 'RCPT TO') mailOk = false
@@ -360,6 +363,52 @@ async function saveMarket(data) {
   buildPages(m)
   syncDomains()
   return m
+}
+
+// ── Zusatzangaben in der Bestätigungsmail ─────────────────────────────────
+//
+// NICHT IN `settings`: Den Flohmarkt-Datensatz kann jeder lesen, und auch
+// Einträge mit public=false sieht jedes angemeldete Konto. Hier kann aber etwas
+// stehen, das nur Teilnehmende angeht. Text und PDF liegen deshalb als Dateien
+// in pb_data; PocketBases Sicherung nimmt sie von dort mit. Im Seitenordner
+// liegt nur bei „Link" eine Kopie des PDFs.
+const confirmations = new Map()   // slug → { text, pdf_mode, pdf: { name, size } | null }
+const CONFIRMATION_DIR = resolve(__dirname, '../pocketbase/pb_data/heimatradar')
+const infoPath = (slug) => resolve(CONFIRMATION_DIR, slug + '.json')
+const pdfPath = (slug) => resolve(CONFIRMATION_DIR, slug + '.pdf')
+const publicPdfPath = (slug) => resolve(__dirname, '../pocketbase/pb_public', slug, PDF_PUBLIC_NAME)
+
+/** Kopie im Seitenordner anlegen oder entfernen. */
+function publishPdf(slug) {
+  const info = confirmations.get(slug), target = publicPdfPath(slug)
+  if (info?.pdf && info.pdf_mode === 'link' && existsSync(pdfPath(slug))) copyFileSync(pdfPath(slug), target)
+  else rmSync(target, { force: true })
+}
+
+function loadConfirmation(slug) {
+  if (existsSync(infoPath(slug))) confirmations.set(slug, JSON.parse(readFileSync(infoPath(slug), 'utf8')))
+  publishPdf(slug)
+}
+
+function saveConfirmation(slug, info) {
+  mkdirSync(CONFIRMATION_DIR, { recursive: true, mode: 0o750 })
+  writeFileSync(infoPath(slug), JSON.stringify(info, null, 2) + '\n', { mode: 0o640 })
+  confirmations.set(slug, info)
+  publishPdf(slug)
+}
+
+/** Was die Organisation der Bestätigungsmail mitgibt. */
+function confirmationExtras(market) {
+  const info = confirmations.get(market.slug)
+  if (!info) return { html: '', attachments: [] }
+  let html = textToHtml(info.text)
+  const attachments = []
+  if (info.pdf) {
+    if (!existsSync(pdfPath(market.slug))) log(`[mail] ${market.slug}: PDF fehlt auf der Platte, Mail geht ohne raus`)
+    else if (info.pdf_mode === 'attach') attachments.push({ filename: info.pdf.name, path: pdfPath(market.slug), contentType: 'application/pdf' })
+    else html += '\n' + mailLink(seite(PDF_PUBLIC_NAME, market), info.pdf.name.replace(/\.pdf$/, '') + ' (PDF)')
+  }
+  return { html, attachments }
 }
 
 const stallsOf = (slug) => ajna.getObjects().filter(o => o.type === TYPE
@@ -740,10 +789,12 @@ ${mailLink(url, 'Passwort festlegen')}
 <p>Der Link gilt eine Stunde.</p>
 <p>Du hast das nicht angefordert? Dann kannst du diese Mail löschen, dein Passwort bleibt wie es ist.</p>`
 }
-function confirmMailHtml(market, st, contact, link) {
+/** `extra`: Zusatztext und PDF-Link der Organisation, fertiges HTML aus confirmationExtras(). */
+function confirmMailHtml(market, st, contact, link, extra = '') {
   return `<h2>Deine Teilnahme ist bestätigt</h2>
 ${greeting(contact)}
 <p>dein Stand in der <b>${esc(st.strasse)} ${esc(st.hausnummer)}</b> ist jetzt auf der Karte sichtbar.</p>
+${extra}
 <p><a href="${esc(seite('karte.html', market))}">Zur Karte</a></p>
 ${link ? mailLink(link.url, 'Stand ansehen oder ändern') + linkNote(link) : ''}
 ${askUs(market)}`
@@ -1336,7 +1387,9 @@ async function onVerified(rec, { withMail, market }) {
   // Den persönlichen Link nur an die Adresse des Kontos.
   const link = owner?.email && owner.email === to ? await ownStallsLink(owner, market) : null
   // Nicht abwarten: Eine Sammelfreigabe hinge sonst am Mailserver.
-  if (to) sendMail(to, 'Deine Teilnahme ist bestätigt', confirmMailHtml(market, stateOf(rec), contact, link), { replyTo: market.data.contact_email })
+  const extras = confirmationExtras(market)
+  if (to) sendMail(to, 'Deine Teilnahme ist bestätigt' + label(market), confirmMailHtml(market, stateOf(rec), contact, link, extras.html),
+    { replyTo: market.data.contact_email, attachments: extras.attachments })
     .catch(err => log('[mail] Fehler: ' + (err?.message || err)))
 }
 
@@ -1404,6 +1457,30 @@ const stallsOfJob = (market, st) => {
 }
 
 const usedTickets = new Set()
+
+/** Eine hochgeladene Datei abholen und aus der Durchgangsablage löschen. null = nicht von dieser Person oder kein PDF. */
+async function takeUpload(userId, id) {
+  if (!/^[a-z0-9]{15}$/.test(id)) return null
+  const col = ajna.pb.collection('fleamarket_uploads')
+  const rec = await col.getOne(id).catch(err => { if (err?.status === 404) return null; throw err })
+  if (!rec || rec.owner !== userId) return null
+  try {
+    const url = ajna.pb.files.getURL(rec, rec.file, { token: await ajna.pb.files.getToken() })
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) })
+    if (!r.ok) throw new Error('Datei nicht lesbar: ' + r.status)
+    const buf = Buffer.from(await r.arrayBuffer())
+    return isPdf(buf) ? buf : null
+  } finally { await col.delete(id).catch(() => {}) }
+}
+
+/** Liegengebliebene Uploads entfernen. */
+async function sweepUploads() {
+  const col = ajna.pb.collection('fleamarket_uploads')
+  const before = new Date(Date.now() - JOB_TTL_MS).toISOString().replace('T', ' ')
+  // 404: Instanz ohne die Tabelle, dort gibt es nichts aufzuräumen.
+  const old = await col.getFullList({ filter: `created < "${before}"` }).catch(err => { if (err?.status === 404) return []; throw err })
+  for (const rec of old) await col.delete(rec.id).catch(() => {})
+}
 
 const JOBS = {
   /** „Passwort festlegen" auf der Konto-Seite: Mail an die eigene Adresse. */
@@ -1518,6 +1595,40 @@ const JOBS = {
     return { ok: true, code: 'saved', place_found: !!coords }
   },
 
+  /** Zusatzangaben der Bestätigungsmail lesen. */
+  async confirmation_get(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market?.slug) return denied
+    const { text = '', pdf_mode = 'link', pdf = null } = confirmations.get(market.slug) || {}
+    return { ok: true, code: 'confirmation', text, pdf_mode, pdf }
+  },
+
+  async confirmation_save(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market?.slug) return denied
+    const { ok, value, errors } = validateConfirmation(st.data)
+    if (!ok) return { ok: false, code: 'fields', errors }
+    let pdf = confirmations.get(market.slug)?.pdf || null
+    if (st.data?.upload) {
+      const file = await takeUpload(userId, String(st.data.upload))
+      if (!file) return { ok: false, code: 'fields', errors: { pdf: 'pdf' } }
+      mkdirSync(CONFIRMATION_DIR, { recursive: true, mode: 0o750 })
+      writeFileSync(pdfPath(market.slug), file, { mode: 0o640 })
+      pdf = { name: pdfName(st.data.pdf_name), size: file.length }
+    }
+    saveConfirmation(market.slug, { ...value, pdf })
+    return { ok: true, code: 'saved', pdf }
+  },
+
+  async confirmation_pdf_remove(userId, st) {
+    const market = await managedMarket(userId, st)
+    if (!market?.slug) return denied
+    const info = confirmations.get(market.slug)
+    if (info?.pdf) saveConfirmation(market.slug, { ...info, pdf: null })
+    rmSync(pdfPath(market.slug), { force: true })
+    return { ok: true, code: 'saved' }
+  },
+
   async domain_check(userId, st) {
     const market = await managedMarket(userId, st)
     if (!market?.slug) return denied
@@ -1564,6 +1675,8 @@ const JOBS = {
     await ajna.pb.collection('settings').delete(row.id)
     markets.delete(market.slug)
     approved.delete(market.slug)
+    confirmations.delete(market.slug)
+    for (const path of [pdfPath(market.slug), infoPath(market.slug)]) rmSync(path, { force: true })
     await ajna.pb.collection('settings').getFirstListItem(`key = "${APPROVED_PREFIX}${market.slug}"`)
       .then(r => ajna.pb.collection('settings').delete(r.id)).catch(err => { if (err?.status !== 404) throw err })
     await ajna.pb.collection('groups').delete(market.group).catch(err => log('[markt] Gruppe: ' + (err?.message || err)))
@@ -1656,7 +1769,7 @@ async function adoptOldStalls(market) {
 async function bootSweep() {
   const all = ajna.getObjects().filter(o => o.type === TYPE)
   log(`[sweep] ${all.length} Stände geprüft`)
-  for (const slug of markets.keys()) await loadApproved(slug)
+  for (const slug of markets.keys()) { await loadApproved(slug); loadConfirmation(slug) }
   for (const rec of all) {
     try { await bringUpToDate(rec) } catch (e) { log(`[sweep] ${rec.id} Fehler: ${e?.message || e}`) }
   }
@@ -1763,6 +1876,9 @@ async function main() {
   setInterval(writeStatus, STATUS_MS)
   checkDomains()
   setInterval(checkDomains, DOMAIN_CHECK_MS)
+  const sweep = () => sweepUploads().catch(err => log('[upload] ' + (err?.message || err)))
+  sweep()
+  setInterval(sweep, JOB_TTL_MS)
   findMissingPlaces().catch(err => log('[geo] Fehler: ' + (err?.message || err)))
 }
 

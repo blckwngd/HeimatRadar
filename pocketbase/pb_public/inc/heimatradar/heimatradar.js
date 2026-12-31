@@ -166,7 +166,9 @@ function popupHtml(stand, config) {
   const einheit = standEinheit(stand.anzahl)
   const link = config.mode === 'print' ? ''
     : `<br><a href="${mapsUrl(stand.strasse, stand.hausnummer, config)}" target="_blank" rel="noopener">${t('In Maps öffnen')}</a>`
-  return `<b>${esc(stand.nr)}. ${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`
+  // Nummern nur im Ausdruck, siehe updateTable.
+  const nr = config.mode === 'print' ? `${esc(stand.nr)}. ` : ''
+  return `<b>${nr}${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`
     + `<br>${esc(stand.anzahl)} ${esc(einheit)}`
     + (stand.angebot ? `<br>${esc(stand.angebot)}` : '')
     + link
@@ -209,8 +211,16 @@ function updateTable(staende, config) {
       addr.textContent = `${stand.strasse} ${stand.hausnummer}`
     } else {
       const a = document.createElement('a')
-      a.href = mapsUrl(stand.strasse, stand.hausnummer, config)
-      a.target = '_blank'; a.rel = 'noopener'
+      if (stand.lat && stand.lon) {
+        // Ein Link, damit die Liste auch per Tastatur zur Karte führt. Den Weg
+        // zu Google oder Apple Maps bietet das Infofenster der Nadel.
+        a.href = '#map'
+        a.className = 'hr-zur-karte'
+      } else {
+        // Ohne Koordinaten gibt es keine Nadel, zu der man springen könnte.
+        a.href = mapsUrl(stand.strasse, stand.hausnummer, config)
+        a.target = '_blank'; a.rel = 'noopener'
+      }
       a.textContent = `${stand.strasse} ${stand.hausnummer}`
       addr.appendChild(a)
     }
@@ -257,9 +267,9 @@ function updateTable(staende, config) {
       tr.classList.add('hr-row-linked')
       tr.addEventListener('mouseenter', () => focusStand(stand.id))
       tr.addEventListener('click', (e) => {
-        // Auf die Adresse getippt heißt „in Maps öffnen" — dann NICHT zusätzlich
-        // die Karte bewegen (sonst passiert beides auf einen Fingertipp).
-        if (e.target.closest('a')) return
+        // Andere Links der Zeile (bearbeiten) behalten ihr eigenes Ziel.
+        if (e.target.closest('a:not(.hr-zur-karte)')) return
+        e.preventDefault()
         focusStand(stand.id, true)
       })
     }
@@ -363,7 +373,7 @@ function updateMap(staende, config) {
     seen[stand.id] = true
     const latlng = [stand.lat, stand.lon]
     const icon = config.mode === 'print' ? numberIcon(stand.nr) : standIcon(stand.icon)
-    const title = `${stand.nr}. ${stand.strasse} ${stand.hausnummer}`
+    const title = `${config.mode === 'print' ? stand.nr + '. ' : ''}${stand.strasse} ${stand.hausnummer}`
     const html = popupHtml(stand, config)
     let m = markersById[stand.id]
     if (m) {
@@ -970,6 +980,13 @@ class HeimatRadarClient {
       }
       return { ok: false, code: 'timeout' }
     } finally { objects.delete(job.id).catch(() => {}) }
+  }
+
+  /** Datei für einen Auftrag hochladen. Lesen kann sie nur der Agent. @returns {Promise<string>} ID */
+  async uploadPdf(file) {
+    const me = this.ajna.currentUser()
+    const rec = await this.pb.collection('fleamarket_uploads').create({ owner: me.id, file }, { requestKey: null })
+    return rec.id
   }
 
   /** Angaben für Impressum und Datenschutz, null = noch nicht eingetragen. */

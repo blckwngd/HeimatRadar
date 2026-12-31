@@ -13,6 +13,7 @@ const MARKT_FEHLER = {
   past: 'Dieser Termin liegt in der Vergangenheit.',
   taken: 'Diese Adresse ist schon vergeben.',
   reserved: 'Diese Adresse ist nicht möglich.',
+  pdf: 'Bitte eine PDF-Datei mit höchstens 3 MB wählen.',
   format: 'Nur Kleinbuchstaben, Ziffern und Bindestriche, mindestens zwei Zeichen.',
 }
 

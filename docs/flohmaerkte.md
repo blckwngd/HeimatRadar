@@ -70,6 +70,19 @@ Wer zur Organisation gehört, meldet sich immer mit Passwort an.
 Unter **Anmeldungen → Einstellungen**. Die Seiten sind danach sofort aktuell. Wer
 neu ins Team kommt, bekommt eine Mail mit dem Zugang.
 
+## Bestätigungsmail ergänzen
+
+Unter **Anmeldungen → Einstellungen → Bestätigungsmail**. Beides ist freiwillig und
+gilt nur für diesen Flohmarkt:
+
+- **Zusätzliche Informationen:** zum Beispiel Aufbauzeiten oder Parkregeln. Eine
+  Leerzeile trennt Absätze, Webadressen werden anklickbar.
+- **PDF-Datei:** höchstens 3 MB, als Link oder als Anhang. Den Link kann jeder öffnen,
+  der ihn kennt, und er zeigt immer die aktuelle Datei. Ein Anhang steht nur in der
+  Mail, landet aber eher im Spam.
+
+Wer schon eine Bestätigung hat, bekommt nach einer Änderung keine neue Mail.
+
 ## Nach dem Flohmarkt
 
 Sieben Tage nach dem Termin werden Stände und Kontaktdaten automatisch gelöscht.

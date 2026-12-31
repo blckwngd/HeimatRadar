@@ -50,14 +50,14 @@
         <option value="7">7</option><option value="8">8</option><option value="9">9</option>
         <option value="10">10+</option>
       </select>
-      <small data-i18n>Wie viele Haushalte werden an dieser Adresse teilnehmen?</small>
+      <small data-i18n>Anzahl der teilnehmenden Haushalte</small>
     </fieldset>
 
     <fieldset>
       <label for="angebot" data-i18n>Angebot</label>
       <textarea id="angebot" maxlength="200" placeholder="DVDs, Sneaker, Möbel …" data-i18n-attr="placeholder"
                 aria-describedby="hint-angebot" onchange="checkInputValidity(this)"></textarea>
-      <small id="hint-angebot" data-i18n>steht auf der Karte, höchstens 200 Zeichen</small>
+      <small id="hint-angebot" data-i18n>Zur Anzeige auf der Karte; höchstens 200 Zeichen</small>
       <small data-i18n><p>Es sind <strong>ausschließlich private Angebote</strong> erlaubt. Gewerbliche Anbieter sind von der Teilnahme ausgeschlossen.</p></small>
     </fieldset>
 
@@ -79,7 +79,7 @@
            bearbeiten und bekommt keine Mail — siehe registriert.html. -->
       <input type="email" id="email" autocomplete="email" maxlength="50" required
              aria-describedby="hint-email" onchange="checkInputValidity(this)">
-      <small id="hint-email" data-i18n>für die Bestätigung und spätere Änderungen</small>
+      <small id="hint-email" data-i18n>Für die Bestätigung und spätere Änderungen</small>
       <small id="hint-email-optional" hidden data-i18n>Ohne Adresse kannst du deinen Eintrag nur auf diesem Gerät bearbeiten und bekommst keine Bestätigung.</small>
     </fieldset>
 
@@ -129,7 +129,7 @@
     </section>
 
     <section class="hr-nachsatz">
-      <small id="hint-selbst" data-i18n><p><strong>Änderungen kannst du selbst vornehmen</strong> — unter <a href="konto.html">Konto</a> siehst du deine Stände und kannst sie bearbeiten oder zurückziehen.</p></small>
+      <small id="hint-selbst" data-i18n><p><strong>Spätere Änderungen</strong> kannst du selbst vornehmen. Unter <a href="konto.html">Konto</a> siehst du deine Stände und kannst sie bearbeiten oder zurückziehen.</p></small>
       <small data-i18n><p>Wenn etwas nicht klappt, erreichst du uns per <a href="mailto:{mail}">Mail</a> oder telefonisch unter {telefon}.</p></small>
     </section>
   </form>

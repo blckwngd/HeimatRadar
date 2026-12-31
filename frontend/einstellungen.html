@@ -23,6 +23,27 @@
     </form>
   </article>
 
+  <article id="bestaetigung" hidden>
+    <h3 data-i18n>Bestätigungsmail</h3>
+    <p data-i18n>Diese Angaben stehen zusätzlich in der Mail „Deine Teilnahme ist bestätigt“.</p>
+    <form id="confirmationForm" class="hr-form" novalidate>
+      <label><span data-i18n>Zusätzliche Informationen</span>
+        <textarea name="text" rows="6" maxlength="2000"></textarea>
+        <small data-i18n>(optional) Webadressen werden anklickbar</small></label>
+      <label><span data-i18n>PDF-Datei</span>
+        <input type="file" name="pdf" accept="application/pdf,.pdf">
+        <small data-i18n>(optional) höchstens 3 MB, ersetzt die bisherige Datei</small></label>
+      <p id="pdfCurrent" class="hr-note" hidden><span id="pdfCurrentName"></span>
+        <button type="button" id="pdfRemove" class="hr-mini secondary outline" data-i18n>entfernen</button></p>
+      <label><span data-i18n>PDF verschicken als</span>
+        <select name="pdf_mode">
+          <option value="link" data-i18n>Link, die Datei ist öffentlich abrufbar</option>
+          <option value="attach" data-i18n>Anhang</option>
+        </select></label>
+      <button type="submit" data-i18n>Speichern</button>
+    </form>
+  </article>
+
   <article id="impressum" hidden>
     <h3 data-i18n>Angaben für das Impressum</h3>
     <form id="impressumForm" class="hr-form" novalidate>
@@ -65,7 +86,7 @@
 
     const form = $('marktForm')
     const fehler = (text) => { $('fehler').textContent = text || ''; $('fehler').hidden = !text; if (text) $('meldung').hidden = true }
-    const melde = (text) => { fehler(''); $('meldung').textContent = t(text); $('meldung').hidden = false }
+    const melde = (text) => { fehler(''); $('meldung').textContent = t(text); $('meldung').hidden = false; $('meldung').scrollIntoView({ block: 'center' }) }
 
     async function auftrag(command, params) {
       try { return await client.runJob(command, params) }
@@ -110,6 +131,53 @@
       })
     }
 
+    // Zusatztext und PDF der Bestätigungsmail. Nicht öffentlich, deshalb über den Agenten.
+    async function confirmation() {
+      const f = $('confirmationForm'), MAX_BYTES = 3 * 1024 * 1024
+      const r = await auftrag('confirmation_get')
+      if (!r.ok) return fehler(auftragFehler(r.code))
+      marktFeld(f, 'text').value = r.text
+      marktFeld(f, 'pdf_mode').value = r.pdf_mode
+      const showPdf = (pdf) => {
+        $('pdfCurrent').hidden = !pdf
+        $('pdfCurrentName').textContent = pdf ? `${pdf.name} (${Math.max(1, Math.round(pdf.size / 1024))} KB)` : ''
+      }
+      showPdf(r.pdf)
+      $('bestaetigung').hidden = false
+
+      async function save() {
+        const file = marktFeld(f, 'pdf').files[0]
+        const invalid = { ok: false, code: 'fields', errors: { pdf: 'pdf' } }
+        let upload = ''
+        if (file) {
+          if (!file.size || file.size > MAX_BYTES) return invalid
+          try { upload = await client.uploadPdf(file) }
+          catch (e) { if (e?.status === 400) return invalid; throw e }
+        }
+        return auftrag('confirmation_save', { data: {
+          text: marktFeld(f, 'text').value, pdf_mode: marktFeld(f, 'pdf_mode').value, upload, pdf_name: file ? file.name : '' } })
+      }
+      f.addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        const btn = f.querySelector('[type=submit]')
+        btn.disabled = true; btn.ariaBusy = 'true'
+        const s = await save().catch(e => { console.error('confirmation', e); return { ok: false, code: '' } })
+        btn.disabled = false; btn.ariaBusy = 'false'
+        marktFehler(f, s.errors)?.focus()
+        if (!s.ok) return fehler(auftragFehler(s.code))
+        marktFeld(f, 'pdf').value = ''
+        showPdf(s.pdf)
+        melde('Gespeichert.')
+      })
+      $('pdfRemove').addEventListener('click', async () => {
+        if (!confirm(t('PDF-Datei entfernen?'))) return
+        const d = await auftrag('confirmation_pdf_remove')
+        if (!d.ok) return fehler(auftragFehler(d.code))
+        showPdf(null)
+        melde('Gespeichert.')
+      })
+    }
+
     async function team() {
       const r = await auftrag('team_list')
       if (!r.ok) return fehler(auftragFehler(r.code))
@@ -149,6 +217,7 @@
       await team()
     })
 
+    if (client.market) await confirmation()
     await team()
   })
 </script>
