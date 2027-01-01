@@ -15,7 +15,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/karte.jpg" alt="Karte eines Hof- und Gartenflohmarkts mit allen Ständen" width="900">
+  <img src="docs/screenshots/karte.webp" alt="Karte eines Hof- und Gartenflohmarkts mit allen Ständen" width="900"><br>
+  <sub>Beispielansicht: die Karte im Browser</sub>
 </p>
 
 Ein Tag, ein Ort, lauter offene Höfe: Beim Hof- und Gartenflohmarkt verkauft jede
@@ -54,9 +55,9 @@ Mail lässt sich der Stand jederzeit ändern oder zurückziehen.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/registrierung.png" alt="Anmeldeformular auf dem Handy" width="240"><br><sub>Anmelden</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/karte-handy.png" alt="Karte auf dem Handy" width="240"><br><sub>Stände finden</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/konto.png" alt="Eigene Stände auf dem Handy" width="240"><br><sub>Eigenen Stand ändern</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/registrierung.webp" alt="Anmeldeformular auf dem Handy" width="240"><br><sub>Beispiel: Stand anmelden</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/karte-handy.webp" alt="Karte auf dem Handy" width="240"><br><sub>Beispiel: Stände finden</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/konto.webp" alt="Eigene Stände auf dem Handy" width="240"><br><sub>Beispiel: eigenen Stand ändern</sub></td>
   </tr>
 </table>
 
@@ -67,7 +68,8 @@ in der Liste auch viele auf einmal. Zweifelhafte Adressen werden markiert, alle 
 an Teilnehmende lassen sich anpassen.
 
 <p align="center">
-  <img src="docs/screenshots/anmeldungen.png" alt="Liste der Anmeldungen mit Sammelauswahl" width="760">
+  <img src="docs/screenshots/anmeldungen.webp" alt="Liste der Anmeldungen mit Sammelauswahl" width="760"><br>
+  <sub>Beispielansicht: Anmeldungen prüfen und freigeben</sub>
 </p>
 
 ### Für den Datenschutz

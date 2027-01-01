@@ -10,7 +10,7 @@ Flohmärkte legst du im Browser an. Installiert wird dafür nichts.
 2. **Neuen Flohmarkt anlegen** wählen.
 3. Ort, Termin, Kontakt und Organisation eingeben.
 
-<p align="center"><img src="../screenshots/assistent.png" alt="Assistent für einen neuen Flohmarkt" width="640"></p>
+<p align="center"><img src="../screenshots/assistent.webp" alt="Assistent für einen neuen Flohmarkt" width="640"></p>
 
 **Das war's!** Die Seiten sind sofort erreichbar, zum Beispiel unter
 `https://flohmarkt.example.org/musterdorf/`. Die Organisation bekommt ihren Zugang per

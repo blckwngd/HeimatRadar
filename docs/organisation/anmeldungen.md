@@ -5,7 +5,7 @@
 Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links *Annehmen*
 und *Ablehnen*. Alle auf einen Blick zeigt der Menüpunkt **Anmeldungen**.
 
-<p align="center"><img src="../screenshots/anmeldungen.png" alt="Liste der Anmeldungen, drei Stände ausgewählt" width="720"></p>
+<p align="center"><img src="../screenshots/anmeldungen.webp" alt="Liste der Anmeldungen, drei Stände ausgewählt" width="720"></p>
 
 ## Freigeben und ablehnen
 

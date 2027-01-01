@@ -9,7 +9,7 @@ QR-Code. Er ist für A4 gemacht.
 2. Warten, bis die Karte geladen ist. Dann wird *Drucken* aktiv.
 3. Drucken und verteilen.
 
-<p align="center"><img src="../screenshots/druck.png" alt="Aushang mit Karte, Liste und QR-Code" width="420"></p>
+<p align="center"><img src="../screenshots/druck.webp" alt="Aushang mit Karte, Liste und QR-Code" width="420"></p>
 
 **Druck erst kurz vorher!** Der QR-Code führt zur Karte im Netz, und nur die ist immer
 aktuell.

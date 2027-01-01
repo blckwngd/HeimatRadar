@@ -10,7 +10,7 @@ Alle Mails an Teilnehmende haben einen fertigen Text. Du kannst sofort loslegen 
 Unter **Anmeldungen → Einstellungen → Mails an Teilnehmende**, für jeden Flohmarkt
 einzeln.
 
-<p align="center"><img src="../screenshots/mails.png" alt="Editor für die Mails an Teilnehmende" width="640"></p>
+<p align="center"><img src="../screenshots/mails.webp" alt="Editor für die Mails an Teilnehmende" width="640"></p>
 
 Diese Mails gehen **automatisch** raus:
 
