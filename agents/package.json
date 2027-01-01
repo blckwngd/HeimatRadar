@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "HeimatRadar agent: docks onto the HeimatRadar PocketBase (Ajna schema) as superuser; geocodes new stalls, notifies admins, releases verified stalls publicly (everyone:view ACE) and mails participants.",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "prestart": "node ../tools/build-pages.mjs",
     "start": "node heimatradar-bridge.mjs",
@@ -12,11 +15,11 @@
     "build:check": "node ../tools/build-pages.mjs --check",
     "sync-ajna": "node ../tools/sync-ajna-lib.mjs",
     "sync-ajna:check": "node ../tools/sync-ajna-lib.mjs --check",
-    "test": "node --test ../tools/build-pages.test.mjs ../tools/lang.test.mjs ../tools/markets.test.mjs ../tools/address.test.mjs ../tools/access.test.mjs ../tools/mail.test.mjs ../tools/confirmation.test.mjs ../tools/mail-templates.test.mjs"
+    "test": "node --test \"../tools/*.test.mjs\""
   },
   "dependencies": {
     "eventsource": "^4.1.0",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^11.4.1",
     "pocketbase": "^0.27.0"
   }
 }
