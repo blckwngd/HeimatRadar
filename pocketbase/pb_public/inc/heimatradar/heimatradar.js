@@ -730,6 +730,16 @@ const STAND_TYPE = 'hofflohmarkt-stand'
 const CONTACT_TYPE = 'fleamarket-contact'   // Kontaktdaten zu einem Stand, nie öffentlich
 const JOB_TYPE = 'fleamarket-job'           // Auftrag an den Agenten
 
+/** „Anmeldung möglich bis …“ in #anmeldeBis schreiben, solange offen ist. */
+function fristZeigen({ open, until }) {
+  const el = document.getElementById('anmeldeBis')
+  const text = () => { el.textContent = HR_I18N.t('Anmeldung möglich bis {bis}', { bis: until }) }
+  el.hidden = !open || !until
+  if (el.hidden) return
+  text()
+  window.addEventListener('hr:languagechange', text)
+}
+
 class HeimatRadarClient {
 
   constructor(config) {
@@ -956,12 +966,12 @@ class HeimatRadarClient {
     return this._list(`owner = "${me.id}" && (type = "${CONTACT_TYPE}" || type = "${STAND_TYPE}")`)
   }
 
-  /** Nimmt dieser Flohmarkt Anmeldungen an? */
-  async signupOpen() {
+  /** Nimmt dieser Flohmarkt Anmeldungen an? Siehe signup.js. */
+  async signupState() {
     const s = await this.ajna.publicSettings()
     let v = s['heimatradar.market.' + this.market]
     if (typeof v === 'string') { try { v = JSON.parse(v) } catch (_) { v = null } }
-    return !v || v.signup_open !== false
+    return HR_SIGNUP.signupState(v)
   }
 
   /**

@@ -24,6 +24,7 @@
           <input type="checkbox" id="schalterAnmeldung" role="switch">
           <span id="schalterText" data-i18n>Anmeldungen werden angenommen</span>
         </label>
+        <p id="schalterFrist" class="hr-hint" hidden data-i18n>Der Anmeldeschluss ist vorbei. Verlängern kannst du in den <a href="einstellungen.html">Einstellungen</a>.</p>
         <p id="schalterInfo" class="hr-note" role="status" hidden></p>
       </div>
 
@@ -736,11 +737,16 @@
     async function leseAnmeldung() {
       try {
         const regel = await client.ajna.signupPolicy()
-        const offen = regel.guests === true && await client.signupOpen()
+        const frist = await client.signupState()
+        const offen = regel.guests === true && frist.open
+        const abgelaufen = ['deadline', 'over'].includes(frist.reason)
         schalter.checked = offen
-        $('schalterText').textContent = offen
-          ? t('Anmeldungen werden angenommen')
-          : t('Anmeldung geschlossen')
+        schalter.disabled = abgelaufen
+        $('schalterText').textContent = !offen
+          ? t(abgelaufen ? 'Anmeldung beendet' : 'Anmeldung geschlossen')
+          : frist.until ? t('Anmeldungen werden bis {bis} angenommen', { bis: frist.until })
+            : t('Anmeldungen werden angenommen')
+        $('schalterFrist').hidden = frist.reason !== 'deadline'
         $('orgaSchalter').hidden = false
       } catch (_) { /* ohne Auskunft bleibt der Abschnitt aus */ }
     }

@@ -267,7 +267,7 @@ async function ensureExpiry(rec, market) {
 // Änderung auf die Karte eines anderen Ortes setzen. Maßgeblich ist deshalb die
 // Berechtigung, die dieser Agent beim Anlegen vergeben hat: Sie liegt
 // außerhalb dessen, was die Gruppe ändern darf, und übersteht einen Neustart.
-const markets = new Map()   // slug → { slug, name, group, expiryIso, signupOpen, zip, city, country, coords, data }
+const markets = new Map()   // slug → { slug, name, group, expiryIso, zip, city, country, coords, data }
 const pinned = new Map()    // rohe Stand-ID → slug
 let siteDefaults = {}       // technische Vorgaben der Website (config.js oder Voreinstellung)
 let wordings = null         // deutsche Umformulierungen aus lang/de.js
@@ -285,7 +285,6 @@ function registerMarket(data) {
   markets.set(slug, {
     slug, name: data.name, group: data.group,
     expiryIso: end && end.getTime() > Date.now() ? end.toISOString() : null,
-    signupOpen: data.signup_open !== false,
     zip: data.zip, city: data.city, country: data.country, coords: data.coords || null,
     domainLive: !!data.domain && before?.data.domain === data.domain && before.domainLive,
     data,
@@ -304,7 +303,7 @@ async function loadMarkets() {
     }
     const m = registerMarket(data)
     try { buildPages(m) } catch (err) { log(`⚠ [markt] ${slug}: Seiten nicht erzeugt (${err?.message || err})`) }
-    log(`[markt] ${slug}: "${m.name}" am ${data.date}, Anmeldung ${m.signupOpen ? 'offen' : 'geschlossen'}`
+    log(`[markt] ${slug}: "${m.name}" am ${data.date}, Anmeldung ${HR_SIGNUP.signupState(data).open ? 'offen' + (data.signup_until ? ` bis ${data.signup_until}` : '') : 'geschlossen'}`
       + (m.expiryIso ? '' : ' — Termin vorbei, kein Verfallsdatum'))
   }
 }
@@ -1243,7 +1242,7 @@ async function onBereinigen(evt) {
  * Typs. Sonst löschte das Ablehnen eines Standes das Konto einer Person, die
  * dieselbe Ajna-Instanz für etwas anderes benutzt.
  */
-async function ablehnen(rec) {
+async function ablehnen(rec, mail = null) {
   const raw = rawId(rec.id)
   const id = `${ajna.defaultClient.id}:${raw}`
   const ownerId = rec.owner
@@ -1254,7 +1253,7 @@ async function ablehnen(rec) {
   const wasPublic = !!market && !!approved.get(market.slug)?.has(raw)
   await ajna.deleteObject(id)
   if (to && market) {
-    queueMail(() => sendParticipantMail(to, wasPublic ? 'removed' : 'rejected', market, [rec], contact))
+    queueMail(() => sendParticipantMail(to, mail || (wasPublic ? 'removed' : 'rejected'), market, [rec], contact))
   }
   addrCache.delete(id)
   addrCache.delete(rec.id)
@@ -1337,11 +1336,27 @@ function inOrder(id, fn) {
   return next
 }
 
+/**
+ * Nach dem Anmeldeschluss eingetragen? Die Seite sperrt das Formular, aber wer es
+ * noch offen hat, kann es abschicken. Die Organisation darf Nachzügler eintragen.
+ *
+ * NUR BEI NEUEN STÄNDEN, nie beim Start über den Bestand: Wird der Anmeldeschluss
+ * vorgezogen, wären sonst längst angemeldete Stände weg.
+ */
+async function cameTooLate(rec, market) {
+  const created = Date.parse(String(rec.created || '').replace(' ', 'T')) || Date.now()
+  const { open, reason } = HR_SIGNUP.signupState(market.data, created)
+  if (open || await isMember(rec.owner, market)) return false
+  log(`[anmeldung] ${rawId(rec.id)}: ${market.slug} nimmt keine Anmeldungen mehr an (${reason})`)
+  return true
+}
+
 // ── Event-Handler ───────────────────────────────────────────────────────────
 async function onNewEntry(rec) {
   log(`[event] neuer Eintrag ${rec.id}`)
   const market = await marketOf(rec)
   if (!market) return
+  if (await cameTooLate(rec, market)) return ablehnen(rec, 'late')
   rec = await tidyAddress(rec)
   const st = stateOf(rec)
   // Cache VOR dem Geocoding setzen: das von moveObject ausgelöste Update-Event
@@ -1596,7 +1611,7 @@ const JOBS = {
   async list(userId) {
     if (!await isOperator(userId)) return denied
     return { ok: true, code: 'list', markets: [...markets.values()].map(m => ({
-      slug: m.slug, name: m.name, date: m.data.date, signup_open: m.signupOpen, stalls: stallsOf(m.slug).length,
+      slug: m.slug, name: m.name, date: m.data.date, signup_open: HR_SIGNUP.signupState(m.data).open, stalls: stallsOf(m.slug).length,
     })) }
   },
 
@@ -1641,7 +1656,7 @@ const JOBS = {
     if (!market?.slug) return denied
     // Die Domain gehört zur Installation: nur Betreiber ändern sie.
     const domain = await isOperator(userId) ? st.data?.domain : market.data.domain
-    const { ok, value, errors } = validateMarket({ ...st.data, domain })
+    const { ok, value, errors } = validateMarket({ signup_until: market.data.signup_until, ...st.data, domain }, new Date(), market.data)
     const domainTaken = domainProblem(value.domain, market.slug)
     if (domainTaken) errors.domain = domainTaken
     if (!ok || domainTaken) return { ok: false, code: 'fields', errors }

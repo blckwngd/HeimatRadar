@@ -10,6 +10,8 @@
 // PERSÖNLICHES GEHÖRT NICHT IN DIESEN DATENSATZ. Er ist für jeden lesbar; an
 // wen Benachrichtigungen gehen, ergibt sich deshalb aus der Gruppe.
 
+import '../pocketbase/pb_public/inc/heimatradar/signup.js'   // legt HR_SIGNUP an, dieselbe Regel wie auf den Seiten
+
 export const MARKET_KEY_PREFIX = 'heimatradar.market.'
 
 /** Ordner und Seitennamen, die ein Slug nicht verdecken darf. */
@@ -43,6 +45,8 @@ export function parseDate(text) {
   // 31.02. rollt sonst still in den März.
   return date.getMonth() === Number(m) - 1 && date.getDate() === Number(d) ? date : null
 }
+
+const germanDate = (d) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
 
 /** Ende des n-ten Tages nach der Veranstaltung. null, wenn abgeschaltet oder unlesbar. */
 export function expiryOf(eventDate, days) {
@@ -83,10 +87,13 @@ function text(value, max) {
 
 /**
  * Angaben aus dem Assistenten prüfen.
+ * @param before  bisheriger Datensatz. Ein schon vergangener Anmeldeschluss darf stehen
+ *                bleiben, solange auch der Termin bleibt. Wer den Termin aufs nächste Jahr
+ *                setzt, muss ihn ändern: Sonst wäre die Anmeldung von Anfang an zu.
  * @returns {{ok: boolean, value: object, errors: Object<string,string>}}
- *          errors: Feld → Code (missing | invalid | past)
+ *          errors: Feld → Code (missing | invalid | past | after_event)
  */
-export function validateMarket(data, now = new Date()) {
+export function validateMarket(data, now = new Date(), before = null) {
   const d = data && typeof data === 'object' ? data : {}
   const errors = {}, value = {}
   const take = (field, max, required) => {
@@ -111,7 +118,17 @@ export function validateMarket(data, now = new Date()) {
   if (!d.date) errors.date = 'missing'
   else if (!date) errors.date = 'invalid'
   else if (date.getTime() + 86400000 <= now.getTime()) errors.date = 'past'
-  else value.date = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`
+  else value.date = germanDate(date)
+
+  const last = parseDate(d.signup_until)
+  if (!String(d.signup_until ?? '').trim()) value.signup_until = ''
+  else if (!last) errors.signup_until = 'invalid'
+  else if (date && last > date) errors.signup_until = 'after_event'
+  else {
+    value.signup_until = germanDate(last)
+    const kept = before && before.date === value.date && before.signup_until === value.signup_until
+    if (!kept && HR_SIGNUP.isoDay(value.signup_until) < HR_SIGNUP.dayOf(now)) errors.signup_until = 'past'
+  }
 
   const time = /^([01]?\d|2[0-3]):([0-5]\d)$/
   for (const f of ['time_from', 'time_to']) {

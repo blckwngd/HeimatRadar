@@ -12,13 +12,12 @@ sich der Betreiber.
 
 ## In fünf Schritten zum Flohmarkt
 
-1. **Einrichten.** Zugang aus der Mail einrichten, Termin und Kontakt prüfen und die
-   [Mails](mails.md) ansehen. Dann einen Teststand anmelden, freigeben und wieder löschen.
+1. **Einrichten.** Zugang aus der Mail einrichten, Termin, Kontakt und
+   [Anmeldeschluss](anmeldungen.md#anmeldeschluss) prüfen und die [Mails](mails.md) ansehen. Dann einen Teststand anmelden, freigeben und wieder löschen.
    > Frag früh bei der Gemeinde nach, ob sie etwas braucht oder vorgibt.
 2. **Werben.** Link und QR-Code in Ortsblatt, Gruppen und Aushänge setzen.
 3. **Freigeben.** [Anmeldungen prüfen](anmeldungen.md), am besten alle paar Tage.
-4. **Abschließen.** In der Woche davor die Anmeldung schließen, *Bald geht es los*
-   [verschicken](mails.md#mails-verschicken) und den [Aushang](aushang.md) verteilen.
+4. **Abschließen.** In der Woche davor *Bald geht es los* [verschicken](mails.md#mails-verschicken) und den [Aushang](aushang.md) verteilen.
 5. **Durchführen.** Am Tag selbst die Karte nutzen. Änderungen an Ständen erscheinen sofort.
 
 **Das war's!** Nach sieben Tagen [wird automatisch gelöscht](daten.md#nach-dem-flohmarkt).

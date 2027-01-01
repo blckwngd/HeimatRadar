@@ -31,6 +31,8 @@
     <a href="registrierung.html" id="btnMitmachen" role="button" hidden data-i18n>Stand anmelden</a>
     <a class="hr-jump" href="#table" data-i18n>↓ Zur Liste aller Stände</a>
   </p>
+  <p id="anmeldeBis" class="hr-frist" hidden></p>
+  <p id="anmeldeEnde" class="hr-frist" hidden data-i18n>Die Anmeldung ist beendet. Fragen? Schreib an <a href="mailto:{mail}">{mail}</a>.</p>
   <p id="pinHinweis" class="hr-note" hidden>
     <span data-i18n>Zieh die Nadel an die richtige Stelle.</span>
     <a href="orga.html" data-i18n>Zurück zu den Anmeldungen</a></p>
@@ -80,10 +82,11 @@
     try { kannVerschieben = await client.istOrganisator() } catch (_) {}
 
     // Einladen nur, solange die Anmeldung offen ist und der Termin bevorsteht.
-    const termin = String(config.event_datum || '').split('.').reverse().join('-')
-    const vorbei = termin && termin < new Date().toLocaleDateString('sv-SE')
-    if (!vorbei) client.signupOpen().catch(() => true)
-      .then(offen => { document.getElementById('btnMitmachen').hidden = !offen })
+    client.signupState().catch(() => HR_SIGNUP.signupState({ date: config.event_datum })).then(s => {
+      document.getElementById('btnMitmachen').hidden = !s.open
+      document.getElementById('anmeldeEnde').hidden = s.reason !== 'deadline'
+      fristZeigen(s)
+    })
 
     // ?stand=<id>: von der Anmeldungsliste aus eine Nadel zurechtrücken.
     const gesucht = new URLSearchParams(location.search).get('stand') || ''

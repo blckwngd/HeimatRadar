@@ -166,6 +166,16 @@ export const texte = {
   "Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.": "Usługa obecnie nie działa – ustawienie nie zostało zmienione.",
   "Anmeldung geöffnet.": "Zapisy otwarte.",
   "Anmeldung geschlossen.": "Zapisy zamknięte.",
+  "Anmeldeschluss": "Koniec zapisów",
+  "(optional) letzter Tag für Anmeldungen, sonst der Tag des Flohmarkts": "(opcjonalnie) ostatni dzień zapisów, w przeciwnym razie dzień pchlego targu",
+  "Der Anmeldeschluss liegt nach dem Flohmarkt.": "Koniec zapisów przypada po pchlim targu.",
+  "Anmeldung möglich bis {bis}": "Zapisy możliwe do {bis}",
+  "Die Anmeldung ist beendet. Fragen? Schreib an {mail}.": "Zapisy zostały zakończone. Masz pytania? Napisz na <a href=\"mailto:{mail}\">{mail}</a>.",
+  "Die Anmeldung ist beendet. Als Organisation kannst du weiter Stände eintragen.": "Zapisy zostały zakończone. Jako organizacja możesz nadal dodawać stoiska.",
+  "Anmeldung beendet": "Zapisy zakończone",
+  "Anmeldungen werden bis {bis} angenommen": "Zgłoszenia są przyjmowane do {bis}",
+  "Der Anmeldeschluss ist vorbei. Verlängern kannst du in den Einstellungen.": "Termin zapisów minął. Możesz go przedłużyć w <a href=\"einstellungen.html\">ustawieniach</a>.",
+  "Anmeldung zu spät": "Zgłoszenie po terminie",
 
   // ── Bereinigen nach der Veranstaltung ────────────────────────────────
   "Nach der Veranstaltung bereinigen": "Porządkowanie po wydarzeniu",

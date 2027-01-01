@@ -164,6 +164,16 @@ export const texte = {
   "Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.": "Hizmet şu anda çalışmıyor – ayar değiştirilmedi.",
   "Anmeldung geöffnet.": "Kayıtlar açıldı.",
   "Anmeldung geschlossen.": "Kayıtlar kapatıldı.",
+  "Anmeldeschluss": "Son kayıt tarihi",
+  "(optional) letzter Tag für Anmeldungen, sonst der Tag des Flohmarkts": "(isteğe bağlı) kayıt için son gün, boşsa bit pazarının günü",
+  "Der Anmeldeschluss liegt nach dem Flohmarkt.": "Son kayıt tarihi bit pazarından sonra.",
+  "Anmeldung möglich bis {bis}": "Son kayıt günü: {bis}",
+  "Die Anmeldung ist beendet. Fragen? Schreib an {mail}.": "Kayıtlar sona erdi. Sorularınız mı var? Bize yazın: <a href=\"mailto:{mail}\">{mail}</a>.",
+  "Die Anmeldung ist beendet. Als Organisation kannst du weiter Stände eintragen.": "Kayıtlar sona erdi. Organizasyon olarak tezgâh eklemeye devam edebilirsiniz.",
+  "Anmeldung beendet": "Kayıtlar sona erdi",
+  "Anmeldungen werden bis {bis} angenommen": "Kayıtlar {bis} tarihine kadar kabul ediliyor",
+  "Der Anmeldeschluss ist vorbei. Verlängern kannst du in den Einstellungen.": "Son kayıt tarihi geçti. Süreyi <a href=\"einstellungen.html\">ayarlardan</a> uzatabilirsiniz.",
+  "Anmeldung zu spät": "Kayıt çok geç",
 
   // ── Bereinigen nach der Veranstaltung ────────────────────────────────
   "Nach der Veranstaltung bereinigen": "Etkinlikten sonra temizle",

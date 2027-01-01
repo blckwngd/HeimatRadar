@@ -166,6 +166,16 @@ export const texte = {
   "Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.": "Служба зараз не працює – налаштування не змінено.",
   "Anmeldung geöffnet.": "Реєстрацію відкрито.",
   "Anmeldung geschlossen.": "Реєстрацію закрито.",
+  "Anmeldeschluss": "Кінець реєстрації",
+  "(optional) letzter Tag für Anmeldungen, sonst der Tag des Flohmarkts": "(необов’язково) останній день реєстрації, інакше день блошиного ринку",
+  "Der Anmeldeschluss liegt nach dem Flohmarkt.": "Кінець реєстрації припадає на час після блошиного ринку.",
+  "Anmeldung möglich bis {bis}": "Реєстрація можлива до {bis}",
+  "Die Anmeldung ist beendet. Fragen? Schreib an {mail}.": "Реєстрацію завершено. Маєте запитання? Напишіть на <a href=\"mailto:{mail}\">{mail}</a>.",
+  "Die Anmeldung ist beendet. Als Organisation kannst du weiter Stände eintragen.": "Реєстрацію завершено. Як організація ви можете й далі додавати місця.",
+  "Anmeldung beendet": "Реєстрацію завершено",
+  "Anmeldungen werden bis {bis} angenommen": "Реєстрації приймаються до {bis}",
+  "Der Anmeldeschluss ist vorbei. Verlängern kannst du in den Einstellungen.": "Термін реєстрації минув. Продовжити його можна в <a href=\"einstellungen.html\">налаштуваннях</a>.",
+  "Anmeldung zu spät": "Запізніла реєстрація",
 
   // ── Bereinigen nach der Veranstaltung ────────────────────────────────
   "Nach der Veranstaltung bereinigen": "Очищення після заходу",

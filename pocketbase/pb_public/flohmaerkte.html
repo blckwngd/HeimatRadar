@@ -15,6 +15,7 @@
   <script src="inc/pocketbase/pocketbase.umd.js"></script>
   <script src="inc/heimatradar/AjnaClient.js"></script>
   <script src="inc/heimatradar/address.js"></script>
+  <script src="inc/heimatradar/signup.js"></script>
   <script src="inc/heimatradar/heimatradar.js"></script>
   <script type="module" src="inc/heimatradar/i18n.js"></script>
   <script src="inc/heimatradar/boot.js"></script>
@@ -133,6 +134,9 @@
           <input type="time" name="time_to" value="16:00"></label>
       </div>
       <small data-i18n>Sieben Tage danach werden Stände und Kontaktdaten automatisch gelöscht.</small>
+      <label><span data-i18n>Anmeldeschluss</span>
+        <input type="date" name="signup_until">
+        <small data-i18n>(optional) letzter Tag für Anmeldungen, sonst der Tag des Flohmarkts</small></label>
     </section>
 
     <section class="hr-schritt" data-schritt="kontakt">
@@ -262,6 +266,7 @@
         ['Adresse der Website', wurzel + marktFeld(form, 'slug').value + '/'],
         ...(m.domain ? [['Eigene Domain', m.domain]] : []),
         ['Termin', `${m.date.split('-').reverse().join('.')}, ${m.time_from}–${m.time_to}`],
+        ...(m.signup_until ? [['Anmeldeschluss', m.signup_until.split('-').reverse().join('.')]] : []),
         ['Kontakt', `${m.contact_email}, ${m.contact_phone}`],
         ['Verantwortlich für den Datenschutz', m.controller],
         ['Organisation', adressen().join(', ')],
@@ -279,7 +284,7 @@
     function lueckenIm(abschnitt) {
       const errors = {}
       for (const el of abschnitt.querySelectorAll('[name]')) {
-        if (!el.value.trim() && !['area', 'country', 'domain'].includes(el.name)) errors[el.name] = 'missing'
+        if (!el.value.trim() && !['area', 'country', 'domain', 'signup_until'].includes(el.name)) errors[el.name] = 'missing'
         else if (!el.checkValidity()) errors[el.name] = 'invalid'
       }
       return errors

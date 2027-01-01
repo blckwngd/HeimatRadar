@@ -18,6 +18,7 @@ Diese Mails gehen **automatisch** raus:
 - Teilnahme bestätigt
 - Stand nicht aufgenommen
 - Stand entfernt
+- Anmeldung zu spät
 
 Diese verschickst du **selbst**:
 

@@ -4,13 +4,14 @@
 // Geprüft wird im AGENTEN (agents/markets.mjs); hier werden seine Codes nur an
 // die Felder geschrieben. So gibt es die Regeln genau einmal.
 
-const MARKT_FELDER = ['name', 'zip', 'city', 'country', 'area', 'date', 'time_from', 'time_to',
+const MARKT_FELDER = ['name', 'zip', 'city', 'country', 'area', 'date', 'time_from', 'time_to', 'signup_until',
   'contact_email', 'contact_phone', 'controller', 'domain']
 
 const MARKT_FEHLER = {
   missing: 'Bitte ausfüllen.',
   invalid: 'Bitte die Eingabe prüfen.',
   past: 'Dieser Termin liegt in der Vergangenheit.',
+  after_event: 'Der Anmeldeschluss liegt nach dem Flohmarkt.',
   taken: 'Diese Adresse ist schon vergeben.',
   reserved: 'Diese Adresse ist nicht möglich.',
   placeholder: 'Diesen Platzhalter gibt es hier nicht. Bitte die geschweiften Klammern prüfen.',
@@ -45,8 +46,7 @@ function marktLesen(form) {
 
 function marktFuellen(form, markt) {
   for (const f of MARKT_FELDER) if (markt[f] !== undefined) marktFeld(form, f).value = markt[f]
-  const m = String(markt.date || '').match(/^(\d{2})\.(\d{2})\.(\d{4})$/)
-  if (m) marktFeld(form, 'date').value = `${m[3]}-${m[2]}-${m[1]}`
+  for (const f of ['date', 'signup_until']) marktFeld(form, f).value = HR_SIGNUP.isoDay(markt[f])
 }
 
 /** Fehler an die Felder schreiben; gibt das erste betroffene Feld zurück. */

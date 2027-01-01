@@ -169,6 +169,16 @@ export const texte = {
   "Der Agent läuft gerade nicht — die Einstellung wurde nicht geändert.": "The agent is not running right now — the setting was not changed.",
   "Anmeldung geöffnet.": "Registration opened.",
   "Anmeldung geschlossen.": "Registration closed.",
+  "Anmeldeschluss": "Registration deadline",
+  "(optional) letzter Tag für Anmeldungen, sonst der Tag des Flohmarkts": "(optional) last day for registrations, otherwise the day of the flea market",
+  "Der Anmeldeschluss liegt nach dem Flohmarkt.": "The registration deadline is after the flea market.",
+  "Anmeldung möglich bis {bis}": "Registration open until {bis}",
+  "Die Anmeldung ist beendet. Fragen? Schreib an {mail}.": "Registration has ended. Questions? Write to <a href=\"mailto:{mail}\">{mail}</a>.",
+  "Die Anmeldung ist beendet. Als Organisation kannst du weiter Stände eintragen.": "Registration has ended. As an organiser you can still add stalls.",
+  "Anmeldung beendet": "Registration ended",
+  "Anmeldungen werden bis {bis} angenommen": "Registrations are accepted until {bis}",
+  "Der Anmeldeschluss ist vorbei. Verlängern kannst du in den Einstellungen.": "The registration deadline has passed. You can extend it in the <a href=\"einstellungen.html\">settings</a>.",
+  "Anmeldung zu spät": "Registration too late",
 
   // ── Bereinigen nach der Veranstaltung ────────────────────────────────
   "Nach der Veranstaltung bereinigen": "Clean up after the event",

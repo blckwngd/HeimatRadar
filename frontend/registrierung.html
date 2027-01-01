@@ -12,6 +12,10 @@
   <h2 id="titelNeu" data-i18n>Teilnahme am Hof- und Gartenflohmarkt am {datum}</h2>
   <h2 id="titelBearbeiten" hidden data-i18n>Stand bearbeiten</h2>
 
+  <p id="anmeldeBis" class="hr-frist" hidden></p>
+  <p id="anmeldeEnde" class="hr-note" role="status" hidden data-i18n>Die Anmeldung ist beendet. Fragen? Schreib an <a href="mailto:{mail}">{mail}</a>.</p>
+  <p id="noteNachzuegler" class="hr-note" hidden data-i18n>Die Anmeldung ist beendet. Als Organisation kannst du weiter Stände eintragen.</p>
+
   <!-- Sichtbar nur für Eingeloggte: erklärt, dass hier der EIGENE Stand
        bearbeitet wird, statt einen neuen anzulegen. -->
   <p id="noteEdit" class="hr-note" hidden data-i18n>Du bearbeitest einen bestehenden Stand. Unten kannst du ihn auch zurückziehen; weitere Stände legst du über „Stand anmelden“ an.</p>
@@ -225,13 +229,33 @@
     // die Adresse ist Pflicht oder optional, wie die Instanz es verlangt.
     // Bis die Auskunft da ist (oder wenn sie ausfällt), gilt das strengere
     // Ende: Adresse Pflicht — der Server sagt im Zweifel ohnehin 403.
+    /** Darf hier noch ein NEUER Stand eingetragen werden? Wenn nicht, steht der Grund da. */
+    async function annahmeOffen() {
+      const s = await client.signupState().catch(() => HR_SIGNUP.signupState({ date: config.event_datum }))
+      fristZeigen(s)
+      if (s.open) return true
+      // Nachzügler trägt die Organisation ein; der Agent lässt das durch.
+      if (await client.istOrganisator().catch(() => false)) {
+        document.getElementById('noteNachzuegler').hidden = false
+        return true
+      }
+      if (s.reason === 'switch') {
+        for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
+        fail('Anmeldungen sind derzeit nicht möglich.')
+      } else {
+        form.hidden = true
+        document.getElementById('noteNew').hidden = true
+        const ende = document.getElementById('anmeldeEnde')
+        ende.hidden = false
+        ende.scrollIntoView({ block: 'center' })
+      }
+      return false
+    }
+
     ;(async () => {
       // Zuerst der eigene Flohmarkt: Er kann geschlossen sein, während andere
       // auf derselben Instanz noch annehmen. Bearbeiten bleibt möglich.
-      if (!new URLSearchParams(location.search).get('stand') && !await client.signupOpen().catch(() => true)) {
-        for (const el of form.querySelectorAll('input, select, textarea, button')) el.disabled = true
-        return fail('Anmeldungen sind derzeit nicht möglich.')
-      }
+      if (!new URLSearchParams(location.search).get('stand') && !await annahmeOffen()) return
       let regel = { guests: true, requireEmail: true }
       try { regel = await client.ajna.signupPolicy() }
       catch (e) { console.warn('[registrierung] Anmelderegel der Instanz nicht lesbar: ' + (e && e.message || e)) }
@@ -488,6 +512,8 @@
         erinnerung: document.getElementById('inputErinnerung').checked,
       }
       try {
+        // Das Formular kann seit gestern offen stehen.
+        if (!editId && !await annahmeOffen()) { btn.ariaBusy = false; return }
         if (client.isLoggedIn()) await saveLoggedIn(f)
         else await saveAnonymous(f)
       } catch (error) {

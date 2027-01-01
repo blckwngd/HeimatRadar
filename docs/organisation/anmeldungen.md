@@ -39,10 +39,22 @@ oder die weit weg von den übrigen liegen. Oft ist es ein Tippfehler. Der Link
 - **Straßennamen** werden automatisch vereinheitlicht: Aus *Engersgaustr.* wird
   *Engersgaustraße*. Tippfehler bleiben stehen.
 
-## Anmeldung schließen
+## Anmeldeschluss
 
-Mit dem Schalter oben auf der Seite. Er gilt nur für diesen Flohmarkt und lässt sich
-jederzeit wieder umlegen.
+Trag unter **Anmeldungen → Einstellungen** bei *Anmeldeschluss* den letzten Tag ein, an
+dem sich jemand anmelden kann. Er steht dann auf der Karte und im Formular. Ohne Eintrag
+endet die Anmeldung mit dem Tag des Flohmarkts.
+
+Danach gilt:
+
+- **Neue Stände** sind nicht mehr möglich. Wer das Formular noch offen hatte und zu spät
+  kommt, erfährt es auf der Seite oder per Mail.
+- **Bestehende Stände** lassen sich weiter ändern und zurückziehen.
+- **Nachzügler** trägst du als Organisation selbst über *Stand anmelden* ein.
+- **Verlängern:** in den Einstellungen ein späteres Datum wählen.
+
+**Früher schließen** kannst du jederzeit mit dem Schalter oben auf der Seite
+*Anmeldungen*. Er lässt sich auch wieder umlegen.
 
 ## Was Teilnehmende bekommen
 

@@ -69,6 +69,12 @@ export const MAILS = {
     html: '<h2>Dein Stand wurde nicht aufgenommen</h2><p>Hallo {name},</p>'
       + '<p>die Organisation hat deine Anmeldung <b>{adresse}</b> beim {flohmarkt} nicht angenommen. Der Eintrag ist gelöscht.</p>' + QUESTIONS,
   },
+  late: {
+    links: ['karte'],
+    subject: 'Die Anmeldung ist beendet ({flohmarkt})',
+    html: '<h2>Die Anmeldung ist schon beendet</h2><p>Hallo {name},</p>'
+      + '<p>deine Anmeldung <b>{adresse}</b> beim {flohmarkt} kam leider zu spät. Wir konnten sie nicht mehr annehmen, der Eintrag ist gelöscht.</p>' + QUESTIONS,
+  },
   removed: {
     links: ['karte'],
     subject: 'Dein Stand wurde entfernt ({flohmarkt})',

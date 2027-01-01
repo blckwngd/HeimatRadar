@@ -205,6 +205,8 @@ html[data-theme="dark"] .hr-moon, html:not([data-theme="dark"]) .hr-sun { displa
 .hr-einstieg { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem 1.2rem; margin: 0 0 0.9rem; }
 .hr-einstieg [role="button"] { padding: 0.55rem 1.2rem; }
 .hr-einstieg [hidden] { display: none; }
+.hr-frist { text-align: center; font-size: 0.95rem; color: var(--pico-muted-color); margin: -0.3rem 0 0.9rem; }
+h2 ~ .hr-frist { text-align: left; margin: 0 0 1rem; }
 .hr-jump { padding: 0.4rem 0; font-size: 0.95rem; }
 @media (min-width: 850px) { .hr-jump { display: none; } }
 

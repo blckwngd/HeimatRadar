@@ -146,6 +146,7 @@
         ['Adresse der Website', wurzel + marktFeld(form, 'slug').value + '/'],
         ...(m.domain ? [['Eigene Domain', m.domain]] : []),
         ['Termin', `${m.date.split('-').reverse().join('.')}, ${m.time_from}–${m.time_to}`],
+        ...(m.signup_until ? [['Anmeldeschluss', m.signup_until.split('-').reverse().join('.')]] : []),
         ['Kontakt', `${m.contact_email}, ${m.contact_phone}`],
         ['Verantwortlich für den Datenschutz', m.controller],
         ['Organisation', adressen().join(', ')],
@@ -163,7 +164,7 @@
     function lueckenIm(abschnitt) {
       const errors = {}
       for (const el of abschnitt.querySelectorAll('[name]')) {
-        if (!el.value.trim() && !['area', 'country', 'domain'].includes(el.name)) errors[el.name] = 'missing'
+        if (!el.value.trim() && !['area', 'country', 'domain', 'signup_until'].includes(el.name)) errors[el.name] = 'missing'
         else if (!el.checkValidity()) errors[el.name] = 'invalid'
       }
       return errors
