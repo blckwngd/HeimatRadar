@@ -1,16 +1,16 @@
+<sub>[Dokumentation](../README.md) / [Betrieb](README.md)</sub>
+
 # Einstellungen
 
-**Für den normalen Betrieb musst du hier nichts tun.** Ort, Termin, Kontakt und
-Organisation gibst du im Browser ein, siehe
-[Flohmärkte verwalten](flohmaerkte-verwalten.md). Diese Seite ist für alles
-Übrige.
+Für den normalen Betrieb musst du hier nichts tun. Ort, Termin, Kontakt und Organisation
+gibst du im Browser ein (_siehe [Flohmärkte verwalten](flohmaerkte-verwalten.md)_).
 
-| Ich möchte … | Wo |
-|---|---|
-| Mailversand oder Google-Schlüssel nachtragen | [Zugangsdaten](#zugangsdaten) |
-| andere Sprachen anbieten, Freigabe abschalten | [Website anpassen](#website-anpassen) |
-| Texte anders formulieren oder übersetzen | [Texte und Sprachen](#texte-und-sprachen) |
-| Anmeldung ohne E-Mail-Adresse erlauben | [Regeln der Instanz](#regeln-der-instanz) |
+Diese Seite ist für alles Übrige:
+
+- [Zugangsdaten](#zugangsdaten): Mailversand oder Google-Schlüssel nachtragen
+- [Website anpassen](#website-anpassen): Sprachen wählen, Freigabe abschalten
+- [Texte und Sprachen](#texte-und-sprachen): anders formulieren oder übersetzen
+- [Regeln der Instanz](#regeln-der-instanz): Anmeldung ohne E-Mail-Adresse erlauben
 
 ## Zugangsdaten
 
@@ -69,7 +69,7 @@ letzten drei sind maschinell übersetzt und noch nicht gegengelesen.
 - **Übersetzung ändern:** im selben Ordner, zum Beispiel `en.js`. Links steht der
   deutsche Satz, rechts die Übersetzung.
 - **Mails:** Texte an Teilnehmende passt jeder Flohmarkt selbst an, siehe
-  [Mails anpassen](../organisation/README.md#mails-anpassen). Die Standardtexte stehen in
+  [Mails anpassen](../organisation/mails.md#mails-anpassen). Die Standardtexte stehen in
   `agents/mail-templates.mjs`, die übrigen Mails in `agents/heimatradar-bridge.mjs`.
   Alle sind nur auf Deutsch.
 
@@ -95,3 +95,9 @@ Einträge, die mit `heimatradar.` beginnen, pflegt der Agent. Bitte nicht von Ha
 In der Verwaltung liegen Stände, Kontaktdaten und Aufträge unter `objects`, die
 Konten unter `users`, die Teams unter `groups`. Was dahintersteckt, erklärt
 [Für Entwickler:innen](../entwicklung/README.md#daten-und-rechte).
+
+<!-- nav -->
+
+---
+
+Zurück: [Wartung und Fehlersuche](wartung.md) · Weiter: **[Installation von Hand](installation-von-hand.md)**

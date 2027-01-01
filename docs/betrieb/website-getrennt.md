@@ -1,12 +1,14 @@
-# Website getrennt vom Ajna-Server hosten
+<sub>[Dokumentation](../README.md) / [Betrieb](README.md)</sub>
+
+# Website getrennt hosten
 
 Die Website von HeimatRadar ist **statisch** — HTML, CSS, JavaScript, kein
 Server-Rendering. Sie kann deshalb auf jedem Webspace, einem CDN oder GitHub
 Pages liegen, während die Daten auf einer Ajna-Instanz anderswo bleiben.
 
-**Einfacher ist es, wenn Website und Agent auf demselben Rechner liegen.** Der
-Agent erzeugt für jeden Flohmarkt eigene Seiten. Liegt die Website woanders, musst
-du sie nach jedem Anlegen und nach jeder Änderung selbst hochladen.
+> [!NOTE]
+> Einfacher ist es, wenn Website und Agent auf demselben Rechner liegen. Sonst musst du
+> die Seiten nach jeder Änderung an einem Flohmarkt selbst hochladen.
 
 ```
 Browser ──── Website (statisch, z. B. Webspace)
@@ -66,3 +68,9 @@ Ohne PocketBase als Webserver gibt es die Weiterleitungen aus
 `pb_hooks/frontend.pb.js` (`/karte` → `/karte.html`, `/de/karte`, `/karte?print`)
 nicht. Wer gedruckte Flyer mit alten Adressen hat, richtet die Weiterleitungen
 beim Webspace-Anbieter ein oder verwendet von Anfang an die `.html`-Adressen.
+
+<!-- nav -->
+
+---
+
+Zurück: [Bestehender Ajna-Server](bestehendes-ajna.md) · Weiter: **[Update von älteren Versionen](update-vorgaengerversion.md)**

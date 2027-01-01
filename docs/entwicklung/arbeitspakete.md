@@ -1,3 +1,5 @@
+<sub>[Dokumentation](../README.md) / [Entwicklung](README.md)</sub>
+
 # Arbeitspakete
 
 Was bei HeimatRadar offen ist. Reihenfolge = Priorität. Ein Paket verschwindet
@@ -14,6 +16,9 @@ erst, wenn es erledigt und geprüft ist.
 - PocketBase 0.36.4 auf die aktuelle Version heben. HeimatRadars Prüfungen laufen mit
   0.40.6 durch (Januar 2027), Ajna selbst ist damit noch nicht geprüft.
   `heimatradar update` tauscht PocketBase bisher nicht aus.
+- PocketBase ist umgezogen: Das GitHub-Projekt ist seit Oktober 2026 archiviert und endet
+  bei 0.40.6. Neuere Versionen (0.44.0 im Januar 2027) gibt es nur unter ganigeorgiev.com,
+  0.36.4 dagegen nur bei GitHub. Beim Update die Adresse in `install.sh` mit umstellen.
 
 ## Später: fertiges Docker-Image
 
@@ -103,3 +108,9 @@ die dann nicht mehr erstattet wird, macht die Zusage verbindlicher.
   die Teilnehmenden selbst ändern. Vorbild ist die Liste der Freigaben.
 - Stände verschwinden beim Zurückziehen und sieben Tage nach dem Termin. Für die
   Abrechnung müssen Anzahl und Betrag ohne persönliche Daten erhalten bleiben.
+
+<!-- nav -->
+
+---
+
+Zurück: [Für Entwickler:innen](README.md) · Weiter: **[Auftrag an die Ajna-Sitzung: Gastkonten, anonyme Agent-Kommandos, HeimatRadar als Ajna-App](ajna-auftrag-gastkonten.md)**

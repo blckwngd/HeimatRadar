@@ -1,112 +1,120 @@
 <p align="center">
+  <img src="docs/screenshots/logo.svg" alt="" width="84">
+</p>
+
+<h1 align="center">HeimatRadar</h1>
+
+<p align="center">
+  <b>Hof- und Gartenflohmärkte für den ganzen Ort</b>
+</p>
+
+<p align="center">
+  <a href="docs/README.md">Dokumentation</a> ·
+  <a href="docs/faq.md">Häufige Fragen</a> ·
+  <a href="mailto:info@rethink-ev.de">Kontakt</a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/karte.jpg" alt="Karte eines Hof- und Gartenflohmarkts mit allen Ständen" width="900">
 </p>
 
-# HeimatRadar
+Ein Tag, ein Ort, lauter offene Höfe: Beim Hof- und Gartenflohmarkt verkauft jede
+und jeder vor der eigenen Haustür, und der Ort wird zum Marktplatz.
+HeimatRadar ist die Open-Source-Anwendung dafür. Sie bringt mit:
 
-**Ein Tag, ein Ort, lauter offene Höfe.**
+- **Anmeldung** in einer Minute, ohne Konto und ohne Passwort
+- gemeinsame **Karte** aller Stände, live aktualisiert, dazu ein **Aushang** für A4
+- **Verwaltung** für die Organisation: freigeben, berichtigen, Mails verschicken
+- fünf **Sprachen**: Deutsch, Englisch, Türkisch, Polnisch und Ukrainisch
 
-Beim Hof- und Gartenflohmarkt wird der ganze Ort zum Marktplatz. Niemand mietet
-einen Standplatz oder schleppt Kisten auf die Festwiese: Jede und jeder verkauft
-vor der eigenen Haustür, im Hof, in der Garage, im Vorgarten. Besucher:innen
-spazieren von Stand zu Stand und entdecken dabei Ecken, an denen sie sonst nie
-vorbeikommen. Nachbarn kommen ins Gespräch, alte Schätze finden ein neues
-Zuhause, und nebenbei gibt es Kaffee und Kuchen.
+**Anleitungen für Organisation und Betrieb stehen in der [Dokumentation](docs/README.md).**
 
-Zwei Fragen muss so ein Tag beantworten: **Wer macht mit? Und wo finde ich die
-Stände?** Dafür gibt es HeimatRadar. Die Anmeldung dauert eine Minute, die
-Organisation gibt Stände mit einem Klick frei, und alle sehen sie auf einer
-gemeinsamen Karte, auf dem Handy oder als Aushang beim Bäcker.
+> [!WARNING]
+> HeimatRadar ist noch in der Entwicklung. Bis zur ersten festen Version können
+> sich Funktionen und Einstellungen ändern.
 
-## Ihr wollt einen Flohmarkt bei euch im Ort?
+## Einen Flohmarkt veranstalten
 
-**Schreibt uns: [info@rethink-ev.de](mailto:info@rethink-ev.de).**
+Am einfachsten auf unserem Server. Ihr müsst nichts installieren und braucht nur
+einen Browser.
 
-Wir richten euren Flohmarkt auf unserem Server ein, ihr müsst nichts
-installieren. Wie das genau aussieht und zu welchen Bedingungen, besprechen wir
-mit euch persönlich. HeimatRadar ist noch in der Entwicklung, wir begleiten
-deshalb wenige Orte und die dafür richtig. Ein Satz zu Ort, Termin und ungefährer
-Zahl der Stände genügt für den Anfang.
+1. Schreibt an **[info@rethink-ev.de](mailto:info@rethink-ev.de)**: Ort, Termin und
+   ungefähre Zahl der Stände.
+2. Wir besprechen die Bedingungen persönlich und richten den Flohmarkt ein.
+3. Ihr bekommt euren Zugang per Mail und könnt loslegen.
 
-Ihr betreibt lieber selbst einen Server? HeimatRadar ist Open Source, die
-[Anleitung für Betreiber](docs/betrieb/README.md) führt vom leeren Server bis zum
-ersten Flohmarkt.
+_Wie es weitergeht, zeigt die [Anleitung für die Organisation](docs/organisation/README.md)._
 
-## Was HeimatRadar euch abnimmt
+## Überblick
+
+### Für alle, die mitmachen
+
+Straße, Hausnummer und Angebot eintragen, fertig. Über den persönlichen Link aus der
+Mail lässt sich der Stand jederzeit ändern oder zurückziehen.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/registrierung.png" alt="Anmeldeformular auf dem Handy" width="240"><br><sub>Anmelden: ohne Konto, in einer Minute</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/karte-handy.png" alt="Karte auf dem Handy" width="240"><br><sub>Finden: die Karte für unterwegs</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/konto.png" alt="Eigene Stände auf dem Handy" width="240"><br><sub>Ändern: jede Person für sich, ohne Anruf</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/registrierung.png" alt="Anmeldeformular auf dem Handy" width="240"><br><sub>Anmelden</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/karte-handy.png" alt="Karte auf dem Handy" width="240"><br><sub>Stände finden</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/konto.png" alt="Eigene Stände auf dem Handy" width="240"><br><sub>Eigenen Stand ändern</sub></td>
   </tr>
 </table>
 
-**Für alle, die mitmachen**
+### Für die Organisation
 
-- Straße, Hausnummer, Angebot, fertig. Ein Passwort braucht niemand, der
-  persönliche Link aus der Mail genügt.
-- Den eigenen Stand jederzeit ändern oder zurückziehen.
-- Deutsch, Englisch, Türkisch, Polnisch und Ukrainisch.
-
-**Für Besucher:innen**
-
-- Alle Stände auf einer Karte, mit Angebot und eigenem Standort. Neue Stände
-  erscheinen von selbst.
-- Ein Aushang auf Papier mit Karte, Nummern, Liste und QR-Code.
-
-**Für die Organisation**
-
-- Jede Anmeldung kommt per Mail und lässt sich mit einem Klick annehmen oder
-  ablehnen, in der Liste auch viele auf einmal.
-- Straßennamen werden vereinheitlicht, zweifelhafte Adressen markiert.
-- Alle Mails lassen sich anpassen, mit Bildern und Dateien. Rundmails gehen an
-  alle Teilnehmenden.
+Jede Anmeldung kommt per Mail und lässt sich mit einem Klick annehmen oder ablehnen,
+in der Liste auch viele auf einmal. Zweifelhafte Adressen werden markiert, alle Mails
+an Teilnehmende lassen sich anpassen.
 
 <p align="center">
-  <img src="docs/screenshots/anmeldungen.png" alt="Liste der Anmeldungen mit Sammelauswahl" width="760"><br>
-  <sub>Die Anmeldungen im Blick: prüfen, freigeben, anschreiben</sub>
+  <img src="docs/screenshots/anmeldungen.png" alt="Liste der Anmeldungen mit Sammelauswahl" width="760">
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/druck.png" alt="Aushang mit nummerierter Karte, Liste und QR-Code" width="520"><br>
-  <sub>Der Aushang, druckfertig auf A4</sub>
-</p>
+### Für den Datenschutz
 
-**Und der Datenschutz?** Öffentlich sind nur Adresse, Angebot und Anzahl der
-Stände, und das erst nach der Freigabe. Name, E-Mail und Telefon sieht nur die
-Organisation dieses Flohmarkts. Sieben Tage nach dem Termin wird gelöscht. Die
-Website lädt nichts von fremden Servern.
+Öffentlich sind nur Adresse, Angebot und Anzahl der Stände, und das erst nach der
+Freigabe. Sieben Tage nach dem Termin wird gelöscht. Die Website lädt nichts von
+fremden Servern.
+
+_Mehr dazu unter [Daten und Datenschutz](docs/organisation/daten.md)._
+
+## Selbst betreiben
+
+HeimatRadar baut auf [Ajna](https://github.com/blckwngd/Ajna) auf. Der Installer
+richtet beides zusammen ein, Ajna muss nicht vorher da sein:
+
+| Ebene | Was es ist | Entsteht durch |
+|---|---|---|
+| **1. Ajna** | das Fundament: Datenbank, Konten, Rechte | Installation |
+| **2. HeimatRadar** | die Anwendung: Website, Karte, Mails | dieselbe Installation |
+| **3. Flohmarkt** | ein Ort mit Termin und Team, beliebig viele | Assistent im Browser |
+
+Du brauchst einen Server mit Debian oder Ubuntu und eine Domain, die auf ihn zeigt.
+
+1. Auf dem Server als root starten und vier Fragen beantworten:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/blckwngd/HeimatRadar/main/install.sh | sudo bash
+   ```
+2. `https://<deine-domain>/flohmaerkte.html` öffnen und anmelden.
+3. Den ersten Flohmarkt anlegen.
+
+_Ausführlich: [Installation](docs/betrieb/installation.md). Andere Wege, auch mit
+vorhandenem Ajna-Server: [Betrieb](docs/betrieb/README.md)._
+
+## Sicherheit
+
+Du hast eine Sicherheitslücke gefunden? Bitte schreib an
+**[info@rethink-ev.de](mailto:info@rethink-ev.de)**, nicht in ein öffentliches Issue.
+
+## Mitmachen
+
+HeimatRadar entsteht beim [ReThink e. V.](https://www.rethink-ev.de) und ist freie
+Software unter der [LGPL 2.1](LICENSE). Du kannst helfen:
+
+- [Fehler melden und Ideen vorschlagen](https://github.com/blckwngd/HeimatRadar/issues)
+- Übersetzungen gegenlesen, vor allem Türkisch, Polnisch und Ukrainisch
+- [am Code mitarbeiten](docs/entwicklung/README.md)
+
+Größere Änderungen sprich bitte vorher mit uns ab.
 
 <sub>Alle Bilder zeigen erfundene Stände und Personen.</sub>
-
-## Ajna, HeimatRadar, Flohmarkt: was ist was?
-
-Drei Ebenen, die aufeinander aufbauen:
-
-| Ebene | Was es ist | Wie oft | Wer sich kümmert |
-|---|---|---|---|
-| **1. Ajna** | das Fundament: Datenbank, Konten, Rechte, Live-Aktualisierung | einmal je Server | Betreiber |
-| **2. HeimatRadar** | die Anwendung: Website, Anmeldung, Karte, Mails | einmal je Server | Betreiber |
-| **3. Flohmarkt** | ein Ort mit Termin und eigenem Team, zum Beispiel `…/musterdorf/` | beliebig viele | Betreiber legt an, Organisation führt |
-
-Ebene 1 und 2 werden **installiert**, und zwar zusammen mit einem Befehl. Ein
-Flohmarkt wird danach im Browser **angelegt**, ohne Installation. Ausführlich:
-[So hängt alles zusammen](docs/aufbau.md).
-
-## Welche Anleitung brauche ich?
-
-| Ich … | Anleitung |
-|---|---|
-| organisiere einen Flohmarkt | **[Für Organisator:innen](docs/organisation/README.md)** |
-| möchte einen Server betreiben | **[Für Betreiber](docs/betrieb/README.md)** |
-| möchte mitentwickeln | [Für Entwickler:innen](docs/entwicklung/README.md) |
-
-## Wer dahintersteckt
-
-HeimatRadar entsteht beim [ReThink e. V.](https://www.rethink-ev.de) und baut auf
-[Ajna](https://github.com/blckwngd/Ajna) und
-[PocketBase](https://pocketbase.io/) auf. Fragen, Ideen und Anfragen:
-[info@rethink-ev.de](mailto:info@rethink-ev.de).
-
-Lizenz: GNU Lesser General Public License 2.1, siehe [LICENSE](LICENSE).

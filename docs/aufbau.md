@@ -1,3 +1,5 @@
+<sub>[Dokumentation](README.md) / Erste Schritte</sub>
+
 # So hängt alles zusammen
 
 Drei Namen tauchen überall auf: **Ajna**, **HeimatRadar** und **Flohmarkt**. Sie
@@ -53,3 +55,9 @@ Betreiber und Organisation dürfen dieselbe Person sein.
 | **Website** | HeimatRadar | Seiten für Karte, Anmeldung und Organisation |
 | **Agent** | HeimatRadar | Hintergrund-Dienst: verschickt Mails, führt Freigaben aus, sucht Adressen, legt Flohmärkte an |
 | **Caddy** | beide | Webserver, kümmert sich um HTTPS |
+
+<!-- nav -->
+
+---
+
+Zurück: [Einführung](README.md) · Weiter: **[Häufige Fragen](faq.md)**

@@ -1,14 +1,15 @@
-# HeimatRadar auf einem bestehenden Ajna-Server
+<sub>[Dokumentation](../README.md) / [Betrieb](README.md)</sub>
 
-HeimatRadar braucht auf dem Server **keinen eigenen Code**: Die Anmeldung legt
-über die normale Ajna-API ein Konto und den Stand an, Annehmen/Ablehnen läuft
-als Kommando über Ajnas generische Agent-Route an den HeimatRadar-Agenten. Eine
-Ajna-Instanz, die auch anderes tut, kann HeimatRadar deshalb einfach mit
-beherbergen. Diese Anleitung ist für Menschen, die eine Ajna-Instanz **schon
-betreiben**. Auf einem leeren Server nimm die [Installation](installation.md), sie
-richtet Ajna gleich mit ein. Wie Ajna, HeimatRadar und Flohmarkt zusammenhängen:
-[Aufbau](../aufbau.md); die Ajna-Begriffe darin (Objekte, Rechte, Gastkonten,
-Einstellungen) erklärt das [Ajna-Repository](https://github.com/blckwngd/Ajna).
+# Bestehender Ajna-Server
+
+Betreibst du schon eine Ajna-Instanz, setzt du HeimatRadar einfach darauf. Der Server
+braucht dafür **keinen eigenen Code**, nur zwei kleine Migrationen für Dateien in Mails.
+
+> [!TIP]
+> Noch kein Ajna? Dann nimm die [Installation](installation.md), sie richtet beides ein.
+
+Ajnas Begriffe (Objekte, Rechte, Gastkonten) erklärt das
+[Ajna-Repository](https://github.com/blckwngd/Ajna).
 
 ## Was die Ajna-Instanz mitbringen muss
 
@@ -18,7 +19,7 @@ Ajna-Stand ab **September 2026** (Hauptzweig). Konkret:
 |---|---|---|
 | Migration `1788100000_users_guest.js` + Hooks `gastkonten.js` | Gastkonten: Anmeldung ohne Passwort, spätere Passwortvergabe per Mail | [gastkonten.md](https://github.com/blckwngd/Ajna/blob/main/docs/gastkonten.md) |
 | Migration `1788200000_settings_public.js` | öffentliche Einstellungen (`signup.*`), die das Anmeldeformular vor dem Login liest | [betrieb.md](https://github.com/blckwngd/Ajna/blob/main/docs/betrieb.md) |
-| Migrationen `1792700000_fleamarket_uploads.js` und `1792800000_fleamarket_uploads_any_file.js` aus HeimatRadars `pocketbase/pb_migrations/` | Dateien und Bilder für Mails hochladen (ohne sie geht alles andere) | [Mails](../organisation/README.md#mails-anpassen) |
+| Migrationen `1792700000_fleamarket_uploads.js` und `1792800000_fleamarket_uploads_any_file.js` aus HeimatRadars `pocketbase/pb_migrations/` | Dateien und Bilder für Mails hochladen (ohne sie geht alles andere) | [Mails](../organisation/mails.md#mails-anpassen) |
 | anonyme Agent-Kommandos (`/api/agents/{source}/command`) | Annehmen/Ablehnen-Links aus der Mail | [agents.md](https://github.com/blckwngd/Ajna/blob/main/docs/agents.md) |
 | SMTP und `meta.appURL` in den PocketBase-Einstellungen | Passwort-Mail an Teilnehmende | *Settings → Mail settings / Application* |
 
@@ -94,9 +95,15 @@ Rechten ist vorgesehen (Ajna: Manifest-Delegation), aber noch nicht gebaut.
 
 ## Was der Ajna-Server NICHT braucht
 
-- keine HeimatRadar-Hooks, keine eigenen Routen, keine Schema-Änderung über
-  Ajnas eigene Migrationen hinaus
+- keine HeimatRadar-Hooks und keine eigenen Routen
+- keine Schema-Änderung außer den beiden Migrationen für Dateien in Mails
 
 `pocketbase/pb_hooks/` und `pocketbase/pb_migrations/` in diesem Repo sind für
-den **Eigenbetrieb** (eigene PocketBase ohne Ajna-Klon) da und werden hier nicht
-gebraucht.
+den **Eigenbetrieb** (eigene PocketBase ohne Ajna-Klon) da. Bis auf diese beiden
+Migrationen wird hier nichts davon gebraucht.
+
+<!-- nav -->
+
+---
+
+Zurück: [Installation von Hand](installation-von-hand.md) · Weiter: **[Website getrennt hosten](website-getrennt.md)**

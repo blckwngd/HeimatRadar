@@ -1,4 +1,13 @@
-# Update von der Vorgängerversion (Stand bis Juni 2026)
+<sub>[Dokumentation](../README.md) / [Betrieb](README.md)</sub>
+
+# Update von älteren Versionen
+
+Welcher Abschnitt passt, hängt vom Alter deiner Installation ab:
+
+- [Stand bis Juni 2026](#stand-bis-juni-2026)
+- [Stand zwischen Juli und Dezember 2026](#stand-zwischen-juli-und-dezember-2026)
+
+## Stand bis Juni 2026
 
 Die Vorgängerversion hatte ein eigenes Schema (`dorfflohmarkt`, Sicht `staende`),
 serverseitig gerenderte Seiten und PocketBase 0.23. Ein Update ist möglich, ohne
@@ -44,7 +53,7 @@ Wer stattdessen auf einen frischen Server umziehen will: dort den
 sondern die alten Stände mit `tools/migrate-legacy.mjs` gegen die neue Instanz
 übernehmen (das Werkzeug liest die alte Datenbank, siehe Kopf der Datei).
 
-## Update von einer Version zwischen Juli und Dezember 2026
+## Stand zwischen Juli und Dezember 2026
 
 Damals trug eine Installation einen einzigen Flohmarkt, der in `config.js` und
 `agents/.env` stand. Nach dem Update:
@@ -59,3 +68,9 @@ Damals trug eine Installation einen einzigen Flohmarkt, der in `config.js` und
 Aus `config.js` zählen nur noch die Schlüssel in `config.example.js`. Aus
 `agents/.env` entfallen `EVENT_PLZ`, `EVENT_ORT`, `EVENT_LAND`, `ORGA_GRUPPE` und
 `BETREIBER_GRUPPE`.
+
+<!-- nav -->
+
+---
+
+Zurück: [Website getrennt hosten](website-getrennt.md)

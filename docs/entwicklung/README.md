@@ -1,3 +1,5 @@
+<sub>[Dokumentation](../README.md) / Entwicklung</sub>
+
 # Für Entwickler:innen
 
 ## Aufbau
@@ -180,3 +182,9 @@ Der Server-Installer lässt sich in einem Container mit systemd durchspielen
 Änderungen an Ajnas Hooks werden im Ajna-Repo geprüft (`npm run test`,
 Suiten für Quests, Privatsphäre, UI …), am besten gegen eine Kopie der
 Datenbank — Ajna: [betrieb.md, „Gegen eine Kopie prüfen“](https://github.com/blckwngd/Ajna/blob/main/docs/betrieb.md).
+
+<!-- nav -->
+
+---
+
+Weiter: **[Arbeitspakete](arbeitspakete.md)**

@@ -1,45 +1,38 @@
-# Für Betreiber
+<sub>[Dokumentation](../README.md) / Betrieb</sub>
 
-Hier geht es um den Server: einrichten, Flohmärkte anlegen, aktuell halten. Wer
-nur einen Flohmarkt organisiert, ist [hier richtig](../organisation/README.md).
+# Überblick
 
-> **Kein eigener Server gewünscht?** Wir nehmen euren Flohmarkt auf unserem auf.
-> Bedingungen besprechen wir persönlich:
+Am einfachsten betreibst du HeimatRadar auf einem leeren Linux-Server. Ein Befehl
+richtet alles ein, Flohmärkte kommen danach im Browser dazu.
+
+> [!TIP]
+> Kein eigener Server gewünscht? Wir nehmen euren Flohmarkt auf unserem auf:
 > [info@rethink-ev.de](mailto:info@rethink-ev.de)
 
 ## Was eingerichtet wird
 
-Zwei Dinge, in dieser Reihenfolge. Flohmärkte kommen danach im Browser dazu.
+1. **Ajna**, das Fundament: Datenbank, Konten und Rechte
+2. **HeimatRadar**, die Anwendung: Website, Karte und Mails
 
-1. **Ajna**, das Fundament: Datenbank, Konten, Rechte
-2. **HeimatRadar**, die Anwendung: Website, Karte, Mails
-
-Der Unterschied in Ruhe erklärt: [So hängt alles zusammen](../aufbau.md).
+Du brauchst vorher weder das eine noch das andere (_siehe auch [So hängt alles
+zusammen](../aufbau.md)_).
 
 ## Der passende Weg
 
-| Ausgangslage | Weg |
-|---|---|
-| **leerer Server**, Debian oder Ubuntu | **[Installation mit einem Befehl](installation.md)**. Richtet Ajna und HeimatRadar ein. Empfohlen |
-| anderes Linux, oder du willst jeden Schritt selbst machen | [Installation von Hand](installation-von-hand.md) |
-| **Ajna läuft schon** | [HeimatRadar auf einem bestehenden Ajna-Server](bestehendes-ajna.md) |
-| die Website soll auf eigenem Webspace liegen | [Website getrennt hosten](website-getrennt.md) |
-| HeimatRadar von 2026 oder früher | [Update von älteren Versionen](update-vorgaengerversion.md) |
+- **Leerer Server mit Debian oder Ubuntu:** [Installation](installation.md) _empfohlen_
+- **Anderes Linux, oder jeden Schritt selbst machen:** [Installation von Hand](installation-von-hand.md)
+- **Ajna läuft schon:** [Bestehender Ajna-Server](bestehendes-ajna.md)
+- **Website auf eigenem Webspace:** [Website getrennt hosten](website-getrennt.md)
+- **HeimatRadar von 2026 oder früher:** [Update von älteren Versionen](update-vorgaengerversion.md)
 
 ## Danach
 
-| Aufgabe | Anleitung |
-|---|---|
-| Flohmarkt anlegen, Organisation einladen, eigene Domain | [Flohmärkte verwalten](flohmaerkte-verwalten.md) |
-| Impressum, Datenschutz, Überwachung, Updates, Passwörter | [Installation, ab „Nach der Installation“](installation.md#nach-der-installation) |
-| Mailversand, Kartenpins, Sprachen, Texte, Regeln | [Einstellungen](konfiguration.md) |
+1. [Flohmarkt anlegen](flohmaerkte-verwalten.md) und die Organisation einladen.
+2. [Vor dem ersten Einsatz](produktivbetrieb.md) die Empfehlungen durchgehen.
+3. Im Alltag helfen [Wartung und Fehlersuche](wartung.md) und die [Einstellungen](konfiguration.md).
 
-## Vor dem ersten echten Flohmarkt
+<!-- nav -->
 
-- [ ] Impressum ausgefüllt, Datenschutztext von einer fachkundigen Person geprüft
-- [ ] Testmail angekommen, auch nicht im Spam
-- [ ] Ein Stand angemeldet, freigegeben, auf der Karte gesehen und wieder gelöscht
-- [ ] Sicherung liegt auch außerhalb des Servers
-- [ ] Überwachung eingerichtet
-- [ ] Mit fremden Veranstaltern: Vertrag zur Auftragsverarbeitung geschlossen
-- [ ] Grenzen des Mail-Anbieters bekannt (Mails je Stunde und Tag)
+---
+
+Weiter: **[Installation](installation.md)**

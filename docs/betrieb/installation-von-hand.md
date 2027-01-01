@@ -1,3 +1,5 @@
+<sub>[Dokumentation](../README.md) / [Betrieb](README.md)</sub>
+
 # Installation von Hand
 
 Für alle, die jeden Schritt selbst machen wollen oder kein Debian/Ubuntu nutzen. Der
@@ -101,7 +103,7 @@ unter *Settings* eintragen:
 | Mail settings | SMTP-Zugang; verschickt die Passwort-Mails |
 | Backups | tägliche Sicherung, zum Beispiel `0 3 * * *`, sieben behalten |
 
-Damit steht das Fundament.
+**Damit steht das Fundament!**
 
 ## Teil B: HeimatRadar
 
@@ -132,7 +134,8 @@ Im Protokoll muss „läuft — warte auf Events“ stehen.
 **3. Ersten Flohmarkt anlegen.** Die Person aus `BETREIBER_EMAIL` hat eine Mail mit
 ihrem Zugang bekommen. Ohne Mailversand: in der Verwaltung unter *Collections →
 users* ein Passwort setzen und `verified` anhaken. Dann weiter mit
-[Flohmärkte verwalten](flohmaerkte-verwalten.md).
+[Flohmärkte verwalten](flohmaerkte-verwalten.md) und den
+[Empfehlungen vor dem ersten Einsatz](produktivbetrieb.md).
 
 ## Freiwillig
 
@@ -151,3 +154,9 @@ sudo -u heimatradar git pull --ff-only
 sudo -u heimatradar node tools/build-pages.mjs
 systemctl restart heimatradar-pocketbase heimatradar-agent
 ```
+
+<!-- nav -->
+
+---
+
+Zurück: [Einstellungen](konfiguration.md) · Weiter: **[Bestehender Ajna-Server](bestehendes-ajna.md)**

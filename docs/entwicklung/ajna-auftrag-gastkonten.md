@@ -1,3 +1,5 @@
+<sub>[Dokumentation](../README.md) / [Entwicklung](README.md)</sub>
+
 # Auftrag an die Ajna-Sitzung: Gastkonten, anonyme Agent-Kommandos, HeimatRadar als Ajna-App
 
 Adressat: die Claude-Code-Sitzung im Repository `c:\Users\abarth\Documents\Workspace\Ajna`.
@@ -188,3 +190,9 @@ Bitte beantworte F1–F9 schriftlich in einer Datei im Ajna-Repo (z. B. `docs/ga
 — je Frage: Entscheidung, Begründung in zwei Sätzen, betroffene Dateien. Wo du von der Empfehlung
 abweichst, reicht ein Satz, warum. Dann Phase A umsetzen und die HeimatRadar-Seite mit dem Pfad der
 Entscheidungsdatei anstoßen.
+
+<!-- nav -->
+
+---
+
+Zurück: [Arbeitspakete](arbeitspakete.md)
