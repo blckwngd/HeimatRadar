@@ -159,7 +159,7 @@ function popupHtml(stand, config) {
   const nr = config.mode === 'print' ? `${esc(stand.nr)}. ` : ''
   return `<b>${nr}${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`
     + `<br>${esc(stand.anzahl)} ${esc(einheit)}`
-    + (stand.angebot ? `<div class="hr-popup-angebot">${esc(stand.angebot)}</div>` : '')
+    + (stand.angebot ? `<br>${esc(stand.angebot).replace(/\r?\n/g, '<br>')}` : '')
     + link
 }
 

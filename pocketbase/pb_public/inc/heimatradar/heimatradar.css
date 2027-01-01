@@ -255,8 +255,9 @@ html[data-theme="dark"] .hr-moon, html:not([data-theme="dark"]) .hr-sun { displa
 }
 .hr-table .hr-col-anzahl { width: 5rem; text-align: center; }
 .hr-table .hr-addr { white-space: nowrap; }
-/* Zeilenumbrüche aus dem Formular beibehalten, lange Wörter trotzdem umbrechen. */
-.hr-col-angebot, .hr-popup-angebot { white-space: pre-line; overflow-wrap: anywhere; }
+/* Zeilenumbrüche aus dem Formular beibehalten. Nicht `anywhere`: Das macht die
+   Spalte so schmal, dass Wörter mitten durch brechen. */
+.hr-col-angebot { white-space: pre-line; overflow-wrap: break-word; }
 /* Zeilen sind mit der Karte verknüpft (Hover öffnet das Popup) — das darf man
    sehen, sonst probiert es niemand aus. */
 .hr-row-linked { cursor: pointer; }
@@ -533,13 +534,13 @@ button.hr-zahl[aria-pressed="true"] { border-color: var(--hr-green); box-shadow:
 .hr-sammel p { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0 0 0.5rem; }
 .hr-sammel button { margin: 0; }
 
-/* Tablet hochkant: Den Status zeigen dort schon die Knöpfe und die Filter. */
-@media (min-width: 701px) and (max-width: 1023px) {
+/* Tablet und kleine Notebooks: Den Status zeigen dort schon die Knöpfe und die Filter. */
+@media (min-width: 701px) and (max-width: 1279px) {
   .hr-orga-table th:nth-child(6), .hr-orga-table td:nth-child(6) { display: none; }
   .hr-orga-table .hr-col-aktion { min-width: 7rem; }
   .hr-orga-table .hr-col-wer { min-width: 0; }
 }
-@media (min-width: 701px) and (max-width: 1100px) {
+@media (min-width: 701px) and (max-width: 1279px) {
   .hr-orga-table { font-size: 0.92rem; }
   .hr-orga-table th, .hr-orga-table td { padding-left: 0.4rem; padding-right: 0.4rem; }
 }
