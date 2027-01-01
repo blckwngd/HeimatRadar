@@ -54,6 +54,7 @@ body.hr-print {
   color: #fff;
   cursor: pointer;
 }
+.hr-printbar button:disabled { opacity: 0.5; cursor: wait; }
 .hr-printbar a { color: #d1d5db; }
 
 .hr-sheet {
@@ -88,28 +89,43 @@ body.hr-print {
 .hr-sheet-summary { margin: 2mm 0 0; font-size: 10pt; }
 
 .hr-qr { margin: 0; text-align: center; flex: 0 0 auto; }
+/* Feste Höhe: print.js misst den Kopf, bevor der Code gezeichnet ist. */
+.hr-qr #qr { width: 26mm; height: 26mm; }
 .hr-qr #qr img, .hr-qr #qr canvas { width: 26mm; height: 26mm; display: block; }
 .hr-qr figcaption { font-size: 7.5pt; margin-top: 1mm; }
 
 /* ── Karte ─────────────────────────────────────────────────────────────── */
-/* Höhe fest in mm, nicht in vh: der Ausdruck hat keinen Viewport. 128 mm
-   lassen unter der Karte noch Platz für die ersten Tabellenzeilen.
+/* Rahmen in festen mm, denn der Ausdruck hat keinen Viewport. Die Höhe setzt
+   print.js nach der Form des Marktes. Die Karte selbst ist doppelt so groß
+   und wird verkleinert, siehe PRINT_SCALE in print.js.
  *
- * SELEKTOR MIT #map, NICHT nur .hr-sheet-map: heimatradar.css setzt `#map`
- * auf 70vh, und eine ID schlägt jede Klasse. Ohne die ID hier bekäme das
- * Blatt die Bildschirmhöhe — und genau daran krankte die alte Druckansicht. */
-.hr-print #map {
-  width: 100%;
+ * SELEKTOR MIT #map: heimatradar.css setzt `#map` auf 70vh, und eine ID
+ * schlägt jede Klasse. */
+.hr-sheet-map {
+  box-sizing: border-box;
+  width: var(--hr-content-width);
   height: 120mm;
-  min-height: 0;
-  margin: 0 0 5mm;
+  overflow: hidden;
   border: 0.8pt solid var(--hr-rule);
-  background: #e8e8e8;
 }
+.hr-print #map {
+  width: 200%;
+  height: 200%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+.hr-sheet-credit { margin: 0.5mm 0 3mm; text-align: right; font-size: 6.5pt; line-height: 1.2; color: #555; }
 
 /* ── Tabelle ───────────────────────────────────────────────────────────── */
 .hr-sheet-table {
   width: 100%;
+  /* Feste Spalten: Alles, was Straße und Anzahl nicht brauchen, gehört dem Angebot. */
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 9.5pt;
 }
@@ -126,9 +142,10 @@ body.hr-print {
   border-bottom: 0.4pt solid #bbb;
   vertical-align: top;
 }
-.hr-sheet-table .hr-col-nr { width: 9mm; text-align: right; font-variant-numeric: tabular-nums; }
-.hr-sheet-table .hr-col-anzahl { width: 16mm; text-align: center; }
-.hr-sheet-table .hr-addr { font-weight: 600; white-space: nowrap; }
+.hr-sheet-table .hr-col-nr { width: 10mm; text-align: right; font-variant-numeric: tabular-nums; }
+.hr-sheet-table .hr-col-anzahl { width: 18mm; text-align: center; }
+.hr-sheet-table .hr-addr { font-weight: 600; white-space: normal; }
+.hr-sheet-table .hr-col-strasse { width: 46mm; }
 
 /* Zeilen, die sich eine Kartennummer teilen (zusammengefasste Nadel):
    Trennlinie zwischen ihnen weg und die wiederholte Nummer zurücknehmen —
@@ -173,11 +190,7 @@ body.hr-print {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  /* Höhe ABSICHTLICH identisch zur Vorschau: Ein Wechsel hier zwänge MapLibre
-     zum Neuzeichnen genau im Druckmoment. Das klappt zwar (beforeprint →
-     invalidateSize), ist aber eine unnötige Abhängigkeit — so ist die Vorschau
-     exakt das, was aus dem Drucker kommt. */
-  .hr-print #map { break-inside: avoid; }
+  .hr-sheet-map { break-inside: avoid; }
 
   /* Kopfzeile der Tabelle auf jeder Folgeseite wiederholen und Zeilen nicht
      mitten im Text umbrechen. */
@@ -190,10 +203,4 @@ body.hr-print {
 
   /* Leaflet-Bedienelemente haben auf Papier nichts verloren. */
   .leaflet-control-container { display: none !important; }
-}
-
-/* Querformat für sehr lange Listen: die Karte wird flacher, damit auf Seite 1
-   trotzdem Tabellenzeilen mitkommen. Wird über ?format=quer aktiviert. */
-@media print {
-  body.hr-landscape.hr-print #map { height: 95mm; }
 }

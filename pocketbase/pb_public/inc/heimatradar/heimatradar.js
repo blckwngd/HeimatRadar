@@ -57,52 +57,41 @@ function standIcon(kind) {
   })
 }
 
+// Durchmesser der Nummern auf der Druckkarte, in Kartenpunkten: auf Papier
+// 5,8 mm, bei vielen Ständen 4,8 mm. Gesetzt in layoutPrint.
+let numberPx = 44
+
 /**
- * Nadel für den Druck, als Inline-SVG. `label` steht im Kopf der Nadel: die
- * laufende Nummer aus der Liste.
- * `count > 1` setzt zusätzlich ein Abzeichen: so viele Stände teilen sich
- * diese Nadel (siehe groupNearby).
- *
- * Der viewBox-Ursprung liegt bei -4/-2, damit rechts oben Platz fürs
- * Abzeichen ist, OHNE dass die Nadelspitze aus der Mitte rutscht: die Spitze
- * sitzt bei x=15, das ist in einer 38 breiten Box ab -4 exakt die Hälfte.
+ * Nummer für den Druck: ein Kreis genau auf dem Grundstück. Eine Nadel deckt
+ * mehr als doppelt so viel Karte zu, meist den Straßennamen darunter.
  */
-function numberIcon(label, opts = {}) {
-  const size = [30, 35], fs = 12
-  const badge = opts.count > 1 ? `
-      <circle cx="27" cy="4" r="7.5" fill="#1d4d06" stroke="#ffffff" stroke-width="1.8"/>
-      <text x="27" y="4" text-anchor="middle" dominant-baseline="central"
-            font-family="system-ui, sans-serif" font-size="9" font-weight="700"
-            fill="#ffffff">${opts.count}</text>` : ''
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 38 44" width="${size[0]}" height="${size[1]}">
-      <path d="M15 39C15 39 28 23.5 28 14A13 13 0 1 0 2 14C2 23.5 15 39 15 39Z"
-            fill="#3f8f10" stroke="#ffffff" stroke-width="2"/>
-      <circle cx="15" cy="14" r="9" fill="#ffffff"/>
-      <text x="15" y="14" text-anchor="middle" dominant-baseline="central"
-            font-family="system-ui, sans-serif" font-size="${fs}" font-weight="700"
-            fill="#1d4d06">${label}</text>${badge}
-    </svg>`
+function numberIcon(label) {
+  const fs = String(label).length > 2 ? 20 : 25
   return L.divIcon({
-    html: svg,
+    html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="${numberPx}" height="${numberPx}">
+      <circle cx="22" cy="22" r="20" fill="#1d4d06" stroke="#ffffff" stroke-width="3"/>
+      <text x="22" y="22.5" text-anchor="middle" dominant-baseline="central"
+            font-family="system-ui, sans-serif" font-size="${fs}" font-weight="700"
+            fill="#ffffff">${label}</text>
+    </svg>`,
     className: 'hr-pin',
-    iconSize: size,
-    iconAnchor: [size[0] / 2, size[1] * 0.932],   // Spitze bei y=39 von -2..42
-    popupAnchor: [0, -size[1] + 6],
+    iconSize: [numberPx, numberPx],
+    iconAnchor: [numberPx / 2, numberPx / 2],
   })
 }
 
-// Abstand in BILDSCHIRMPUNKTEN, ab dem zwei Nadeln als „dieselbe Stelle"
-// gelten. Bewusst in Pixeln und nicht in Metern: ob zwei Nadeln einander
+// Um so viele Kartenpunkte dürfen sich zwei Nummern überdecken, bevor sie zu
+// einer zusammengefasst werden. Bewusst nicht in Metern: ob sie einander
 // verdecken, hängt am Maßstab des Ausdrucks, nicht an der Geografie.
-const GROUP_PX = 26
+const NUMBER_OVERLAP_PX = 6
 
 /**
  * Eng beieinanderliegende Stände zu einer Nadel zusammenfassen.
  *
  * Auf einem gedruckten Plan verdecken sich Nachbarn sonst gegenseitig — man
  * sieht drei Nadeln, findet aber nur zwei Nummern. Gruppen bekommen EINE
- * Nummer, die sich mehrere Tabellenzeilen teilen; das Abzeichen an der Nadel
- * sagt, wie viele Stände dort sind.
+ * Nummer, die sich mehrere Tabellenzeilen teilen; die Liste
+ * zeigt sie als einen Block.
  *
  * Die Reihenfolge ist die der (nach Straße sortierten) Liste, und eine Gruppe
  * bekommt ihre Nummer, wenn ihr ERSTES Mitglied auftaucht. Dadurch laufen die
@@ -114,7 +103,7 @@ const GROUP_PX = 26
  *
  * @returns {Array<{lat:number, lon:number, members:Array}>}
  */
-function groupNearby(staende, thresholdPx = GROUP_PX) {
+function groupNearby(staende, thresholdPx = numberPx - NUMBER_OVERLAP_PX) {
   const groups = []
   for (const s of staende) {
     if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue
@@ -170,7 +159,7 @@ function popupHtml(stand, config) {
   const nr = config.mode === 'print' ? `${esc(stand.nr)}. ` : ''
   return `<b>${nr}${esc(stand.strasse)} ${esc(stand.hausnummer)}</b>`
     + `<br>${esc(stand.anzahl)} ${esc(einheit)}`
-    + (stand.angebot ? `<br>${esc(stand.angebot)}` : '')
+    + (stand.angebot ? `<div class="hr-popup-angebot">${esc(stand.angebot)}</div>` : '')
     + link
 }
 
@@ -372,8 +361,8 @@ function updateMap(staende, config) {
     }
     seen[stand.id] = true
     const latlng = [stand.lat, stand.lon]
-    const icon = config.mode === 'print' ? numberIcon(stand.nr) : standIcon(stand.icon)
-    const title = `${config.mode === 'print' ? stand.nr + '. ' : ''}${stand.strasse} ${stand.hausnummer}`
+    const icon = standIcon(stand.icon)
+    const title = `${stand.strasse} ${stand.hausnummer}`
     const html = popupHtml(stand, config)
     let m = markersById[stand.id]
     if (m) {
@@ -442,20 +431,22 @@ function compareStreetAddress(a, b) {
  * weil die Gruppierung den Maßstab braucht. Ohne Nachzoomen: das schob früher
  * Randstände wieder aus dem Bild.
  */
-function fitToStands(staende, padding) {
+function fitToStands(staende, padding, maxZoom = 18) {
   const pts = (staende || []).filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon))
     .map(s => [s.lat, s.lon])
   if (!pts.length) return
   map.invalidateSize()
-  map.fitBounds(L.latLngBounds(pts), { padding: padding || [24, 24], maxZoom: 18 })
+  map.fitBounds(L.latLngBounds(pts), { padding: padding || [24, 24], maxZoom, animate: false })
 }
 
 /**
  * Druckansicht: Ausschnitt festlegen → gruppieren → nummerieren → zeichnen.
- * @returns {Array} die Stände in ANZEIGEREIHENFOLGE (nach Gruppe)
+ * @returns {{groups: Array, staende: Array}} Stände in ANZEIGEREIHENFOLGE (nach Gruppe)
  */
-function layoutPrint(staende, config) {
-  fitToStands(staende, [22, 22])
+function layoutPrint(staende) {
+  numberPx = staende.length > 50 ? 36 : 44
+  setPrintMapHeight(staende)
+  fitToStands(staende, [FIT_PADDING, FIT_PADDING], 19)
   const groups = groupNearby(staende)
   groups.forEach((g, i) => {
     g.nr = i + 1
@@ -466,7 +457,7 @@ function layoutPrint(staende, config) {
   for (const id in markersById) { markerLayer.removeLayer(markersById[id]); delete markersById[id] }
   for (const g of groups) {
     const m = L.marker([g.lat, g.lon], {
-      icon: numberIcon(g.nr, { count: g.members.length }),
+      icon: numberIcon(g.nr),
       title: g.members.map(s => `${s.strasse} ${s.hausnummer}`).join(' · '),
       interactive: false,
     })
@@ -480,7 +471,7 @@ function layoutPrint(staende, config) {
   // weil die Gruppen in Straßenreihenfolge nummeriert sind, bleibt die Liste
   // praktisch alphabetisch. Zusammengehörige Adressen stehen ohnehin da, wo
   // Besucher sie suchen: beieinander.
-  return groups.flatMap(g => g.members)
+  return { groups, staende: groups.flatMap(g => g.members) }
 }
 
 // Der UMD-Build von leaflet-gesture-handling (1.2.x) registriert seinen
@@ -579,7 +570,7 @@ function initHeimatRadar(client, config) {
   // (deploy/Caddyfile.template); der Kartendienst sieht dann keine Besucher.
   const TILES = 'https://tiles.openfreemap.org/'
   const viaProxy = (url) => (config.mapProxy ? url.replace(TILES, window.location.origin + '/karten/') : url)
-  L.maplibreGL({
+  if (!isPrint) L.maplibreGL({
     style: viaProxy(TILES + 'styles/liberty'),
     transformRequest: (url) => ({ url: viaProxy(url) }),
     attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
@@ -611,6 +602,7 @@ function initHeimatRadar(client, config) {
   let initialFitDone = false
   let fokusErledigt = false
   let gezeichnet = null
+  let printing = Promise.resolve()
   const render = (objects) => {
     const staende = objects.filter(o => o.type === STAND_TYPE && client.inMarket(o)).map(toStand)
     // Ein gesuchter Stand ohne Koordinaten kommt in die Ortsmitte: Nur dort
@@ -628,7 +620,16 @@ function initHeimatRadar(client, config) {
     if (isPrint) {
       // Nummern kommen aus der Gruppierung — mehrere Stände an derselben
       // Stelle teilen sich eine, und die Liste folgt dieser Reihenfolge.
-      hrStands = layoutPrint(staende, config)
+      // Vorläufige Liste mit vorläufigen Nummern: Ihre Höhe bestimmt die der Karte.
+      staende.forEach((s, i) => { s.nr = i + 1 })
+      updateTable(staende, config)
+      const layout = layoutPrint(staende)
+      hrStands = layout.staende
+      // Nacheinander: Zwei Durchläufe zugleich kämen sich in die Quere.
+      printing = printing.then(() => printBasemap(TILES, viaProxy))
+        .then(gl => updatePrintLabels(gl, layout.groups, staende))
+        .catch(err => console.error('[karte] Druckkarte:', err))
+        .finally(() => { document.getElementById('btnPrint').disabled = false })
     } else {
       // Nummern NACH dem Sortieren vergeben: Nadel und Listenzeile tragen
       // dieselbe Zahl, und die Liste läuft die Straßen entlang.
@@ -651,7 +652,7 @@ function initHeimatRadar(client, config) {
   window.addEventListener('hr:languagechange', () => {
     if (!hrStands.length) return
     updateSummary(hrStands, config)
-    updateMap(hrStands, config)
+    if (!isPrint) updateMap(hrStands, config)
     updateTable(hrStands, config)   // Spaltenbeschriftung der Stapelansicht
   })
 
@@ -662,17 +663,6 @@ function initHeimatRadar(client, config) {
     // Frisch freigeschaltete Stände lösen kein objects-Event aus (es ändert
     // sich nur die Freigabe) → zusätzlich periodisch nachladen.
     setInterval(() => client.ajna.refreshObjects().catch(() => {}), 30000)
-  } else {
-    // Vor dem Drucken neu aufbauen: Ändert der Druckdialog den Maßstab (anderes
-    // Papierformat, Skalierung), stimmt die Gruppierung sonst nicht mehr — sie
-    // hängt an Bildschirmpunkten. Danach passen Nadeln UND Nummern wieder.
-    const relayout = () => {
-      if (!hrStands.length) return
-      hrStands = layoutPrint(hrStands, config)
-      updateTable(hrStands, config)
-    }
-    window.addEventListener('beforeprint', relayout)
-    setTimeout(relayout, 1500)   // Netz, falls Daten spät eintrudeln
   }
 }
 

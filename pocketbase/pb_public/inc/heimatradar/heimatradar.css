@@ -255,6 +255,8 @@ html[data-theme="dark"] .hr-moon, html:not([data-theme="dark"]) .hr-sun { displa
 }
 .hr-table .hr-col-anzahl { width: 5rem; text-align: center; }
 .hr-table .hr-addr { white-space: nowrap; }
+/* Zeilenumbrüche aus dem Formular beibehalten, lange Wörter trotzdem umbrechen. */
+.hr-col-angebot, .hr-popup-angebot { white-space: pre-line; overflow-wrap: anywhere; }
 /* Zeilen sind mit der Karte verknüpft (Hover öffnet das Popup) — das darf man
    sehen, sonst probiert es niemand aus. */
 .hr-row-linked { cursor: pointer; }

@@ -3,6 +3,7 @@
 <head>
   <!--#include head-map-->
   <link rel="stylesheet" href="inc/heimatradar/print.css">
+  <script src="inc/heimatradar/print.js"></script>
   <script src="inc/qrcode.min.js"></script>
   <title data-i18n>Hof- und Gartenflohmarkt — Aushang</title>
 </head>
@@ -13,7 +14,7 @@
 <div class="hr-printbar" role="region" aria-label="Druckoptionen" data-i18n-attr="aria-label">
   <span data-i18n>Diese Ansicht ist für den Druck auf A4 gedacht. Die Nummern auf der Karte entsprechen den Nummern in der Liste.</span>
   <span class="hr-printbar-actions">
-    <button type="button" onclick="window.print()" data-i18n>Drucken</button>
+    <button type="button" id="btnPrint" onclick="window.print()" disabled data-i18n>Drucken</button>
     <a href="karte.html" data-i18n>zurück zur Karte</a>
   </span>
 </div>
@@ -32,13 +33,16 @@
     </figure>
   </header>
 
-  <div id="map" class="hr-sheet-map" role="img" aria-label="Übersichtskarte der Stände" data-i18n-attr="aria-label"></div>
+  <div class="hr-sheet-map">
+    <div id="map" role="img" aria-label="Übersichtskarte der Stände" data-i18n-attr="aria-label"></div>
+  </div>
+  <p class="hr-sheet-credit">© OpenStreetMap, OpenMapTiles, OpenFreeMap</p>
 
   <table class="hr-table hr-sheet-table">
     <thead>
       <tr>
         <th class="hr-col-nr">#</th>
-        <th data-i18n>Straße</th>
+        <th class="hr-col-strasse" data-i18n>Straße</th>
         <!-- Kurzform statt „Anzahl Stände": in der schmalen Spalte bricht der
              lange Kopf um und reißt die ganze Kopfzeile in die Höhe. -->
         <th class="hr-col-anzahl" data-i18n="Spalte: Stände">Stände</th>
