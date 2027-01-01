@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# HeimatRadar — Installation auf einem frischen Linux-Server (Debian/Ubuntu).
+# Ajna + HeimatRadar — Installation auf einem frischen Linux-Server (Debian/Ubuntu).
+# Ajna ist das Fundament (Datenbank, Konten, Rechte), HeimatRadar die Anwendung
+# darauf. Flohmärkte werden danach im Browser angelegt.
 #
 #   curl -fsSL https://raw.githubusercontent.com/blckwngd/HeimatRadar/main/install.sh | sudo bash
 #
@@ -8,8 +10,8 @@
 #   2. Systemnutzer „heimatradar“, Code nach /opt/heimatradar (+ Ajna nach /opt/heimatradar/ajna)
 #   3. PocketBase (Datenbank + API, eine einzige Datei) herunterladen
 #   4. Einrichtungsassistent (tools/installer.mjs): fragt Domain, Verwaltungs-
-#      Adresse, Veranstaltungsort, Google-Key, Mailversand — und richtet dann
-#      Dienste, HTTPS und Zugangsdaten ein.
+#      Adresse, Google-Key, Mailversand — und richtet dann Dienste, HTTPS und
+#      Zugangsdaten ein.
 #
 # Noch einmal ausführen ist ungefährlich: Vorhandenes wird aktualisiert, die
 # Einrichtung zeigt die bisherigen Werte als Vorgabe.

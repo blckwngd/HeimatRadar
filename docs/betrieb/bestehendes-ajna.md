@@ -4,8 +4,10 @@ HeimatRadar braucht auf dem Server **keinen eigenen Code**: Die Anmeldung legt
 über die normale Ajna-API ein Konto und den Stand an, Annehmen/Ablehnen läuft
 als Kommando über Ajnas generische Agent-Route an den HeimatRadar-Agenten. Eine
 Ajna-Instanz, die auch anderes tut, kann HeimatRadar deshalb einfach mit
-beherbergen. Diese Anleitung ist für Menschen, die eine Ajna-Instanz schon
-betreiben; die Ajna-Begriffe darin (Objekte, Rechte, Gastkonten,
+beherbergen. Diese Anleitung ist für Menschen, die eine Ajna-Instanz **schon
+betreiben**. Auf einem leeren Server nimm die [Installation](installation.md), sie
+richtet Ajna gleich mit ein. Wie Ajna, HeimatRadar und Flohmarkt zusammenhängen:
+[Aufbau](../aufbau.md); die Ajna-Begriffe darin (Objekte, Rechte, Gastkonten,
 Einstellungen) erklärt das [Ajna-Repository](https://github.com/blckwngd/Ajna).
 
 ## Was die Ajna-Instanz mitbringen muss
@@ -16,7 +18,7 @@ Ajna-Stand ab **September 2026** (Hauptzweig). Konkret:
 |---|---|---|
 | Migration `1788100000_users_guest.js` + Hooks `gastkonten.js` | Gastkonten: Anmeldung ohne Passwort, spätere Passwortvergabe per Mail | [gastkonten.md](https://github.com/blckwngd/Ajna/blob/main/docs/gastkonten.md) |
 | Migration `1788200000_settings_public.js` | öffentliche Einstellungen (`signup.*`), die das Anmeldeformular vor dem Login liest | [betrieb.md](https://github.com/blckwngd/Ajna/blob/main/docs/betrieb.md) |
-| Migrationen `1792700000_fleamarket_uploads.js` und `1792800000_fleamarket_uploads_any_file.js` aus HeimatRadars `pocketbase/pb_migrations/` | Dateien und Bilder für Mails hochladen (ohne sie geht alles andere) | [flohmaerkte.md](flohmaerkte.md) |
+| Migrationen `1792700000_fleamarket_uploads.js` und `1792800000_fleamarket_uploads_any_file.js` aus HeimatRadars `pocketbase/pb_migrations/` | Dateien und Bilder für Mails hochladen (ohne sie geht alles andere) | [Mails](../organisation/README.md#mails-anpassen) |
 | anonyme Agent-Kommandos (`/api/agents/{source}/command`) | Annehmen/Ablehnen-Links aus der Mail | [agents.md](https://github.com/blckwngd/Ajna/blob/main/docs/agents.md) |
 | SMTP und `meta.appURL` in den PocketBase-Einstellungen | Passwort-Mail an Teilnehmende | *Settings → Mail settings / Application* |
 
@@ -38,7 +40,7 @@ Die Website ist statisch (`pocketbase/pb_public/`). Drei Möglichkeiten:
   Reverse-Proxy auf PocketBase — genau wie Ajnas eigener Block in dessen
   `Caddyfile`. Vorlage: `deploy/Caddyfile.template` in diesem Repo.
 - **Ganz woanders** (Webspace, CDN): siehe
-  [Website getrennt hosten](setup-getrennt.md).
+  [Website getrennt hosten](website-getrennt.md).
 
 Eine Konfigurationsdatei ist nicht nötig. Der Agent schreibt für jeden Flohmarkt
 einen Ordner nach `pocketbase/pb_public/`. Er muss deshalb auf demselben Rechner
@@ -60,7 +62,7 @@ Caddy holt nur für Domains ein Zertifikat, die in HeimatRadar eingetragen sind.
 ## 2. Agent einrichten
 
 Der Agent geocodiert Adressen, benachrichtigt die Verwaltung und schaltet
-freigegebene Stände öffentlich. Er braucht Node 18 oder neuer:
+freigegebene Stände öffentlich. Er braucht Node 20 oder neuer:
 
 ```bash
 cd agents

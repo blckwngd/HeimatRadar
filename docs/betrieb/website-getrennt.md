@@ -36,13 +36,13 @@ Browser ──── Website (statisch, z. B. Webspace)
 PocketBase erlaubt Aufrufe von fremden Adressen (CORS `*` in der Vorgabe);
 Cookies sind nicht im Spiel, die Anmeldung läuft über Token im Browser-Speicher.
 
-Eine [eigene Domain für einen Ort](flohmaerkte.md#eine-eigene-domain-für-einen-ort)
+Eine [eigene Domain für einen Ort](flohmaerkte-verwalten.md#eine-eigene-domain-für-einen-ort)
 richtest du hier beim Webspace-Anbieter ein: Sie muss auf den Ordner `<ort>/`
 zeigen, und `inc/` und `favicon.ico` müssen auch dort liegen.
 
 ## Ajna-Instanz
 
-Wie in [HeimatRadar auf einem bestehenden Ajna-Server](setup-bestehendes-ajna.md)
+Wie in [HeimatRadar auf einem bestehenden Ajna-Server](bestehendes-ajna.md)
 beschrieben: Stand ab September 2026 mit Gastkonten und öffentlichen
 Einstellungen, SMTP und `meta.appURL` gesetzt. `meta.appURL` sollte auf die
 **Instanz** zeigen, nicht auf die Website — die Passwort-Mail verlinkt

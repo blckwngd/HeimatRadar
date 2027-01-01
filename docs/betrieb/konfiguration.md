@@ -2,7 +2,7 @@
 
 **Für den normalen Betrieb musst du hier nichts tun.** Ort, Termin, Kontakt und
 Organisation gibst du im Browser ein, siehe
-[Flohmärkte anlegen und organisieren](flohmaerkte.md). Diese Seite ist für alles
+[Flohmärkte verwalten](flohmaerkte-verwalten.md). Diese Seite ist für alles
 Übrige.
 
 | Ich möchte … | Wo |
@@ -55,7 +55,7 @@ starten. Die Werte gelten für alle Flohmärkte der Installation.
 | `languages` | alle fünf | angebotene Sprachen |
 | `initial_zoom` | `15` | Startzoom der Karte |
 | `enable_clustering`, `cluster_radius`, `cluster_max_zoom` | an, `45`, `18` | eng liegende Pins zusammenfassen |
-| `pocketbase_uri` | leer | nur bei [getrennt gehosteter Website](setup-getrennt.md) |
+| `pocketbase_uri` | leer | nur bei [getrennt gehosteter Website](website-getrennt.md) |
 
 ## Texte und Sprachen
 
@@ -69,7 +69,7 @@ letzten drei sind maschinell übersetzt und noch nicht gegengelesen.
 - **Übersetzung ändern:** im selben Ordner, zum Beispiel `en.js`. Links steht der
   deutsche Satz, rechts die Übersetzung.
 - **Mails:** Texte an Teilnehmende passt jeder Flohmarkt selbst an, siehe
-  [Flohmärkte](flohmaerkte.md). Die Standardtexte stehen in
+  [Mails anpassen](../organisation/README.md#mails-anpassen). Die Standardtexte stehen in
   `agents/mail-templates.mjs`, die übrigen Mails in `agents/heimatradar-bridge.mjs`.
   Alle sind nur auf Deutsch.
 
@@ -94,4 +94,4 @@ Einträge, die mit `heimatradar.` beginnen, pflegt der Agent. Bitte nicht von Ha
 
 In der Verwaltung liegen Stände, Kontaktdaten und Aufträge unter `objects`, die
 Konten unter `users`, die Teams unter `groups`. Was dahintersteckt, erklärt
-[Für Entwickler:innen](entwicklung.md#daten-und-rechte).
+[Für Entwickler:innen](../entwicklung/README.md#daten-und-rechte).

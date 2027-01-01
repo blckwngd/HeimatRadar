@@ -166,9 +166,15 @@ async function main() {
   const env = readEnv(ENV_PATH)
 
   console.log(`\n${C.cyan}${C.bold}══ HeimatRadar einrichten ${'═'.repeat(34)}${C.reset}`)
-  erklaere(`Dieser Assistent richtet HeimatRadar auf diesem Server ein: die Datenbank, den Hintergrund-Dienst (Agent),
-    den Webserver mit HTTPS und die Zugangsdaten für die Verwaltung. Er stellt vier Fragen
-    und erklärt jeweils, wozu die Angabe dient. Termin und Ort eines Flohmarkts gibst du danach im Browser ein.
+  erklaere(`Drei Ebenen bauen aufeinander auf. Die ersten beiden richtet dieser Assistent jetzt ein:
+
+    1. Ajna, das Fundament: Datenbank, Konten und Rechte.
+
+    2. HeimatRadar, die Anwendung: Website, Karte und Mails.
+
+    3. Flohmärkte: Ort, Termin und Team. Die legst du danach im Browser an, beliebig viele und ohne Installation.
+
+    Dazu kommen vier Fragen, jede mit einer Erklärung.
     Enter übernimmt den Wert in eckigen Klammern. Mit Strg+C kannst du jederzeit abbrechen — geändert wird erst nach der Zusammenfassung am Ende.`)
   if (Object.keys(merk).length) info('Frühere Einrichtung gefunden — die bisherigen Werte stehen als Vorgabe.')
 
@@ -184,8 +190,8 @@ async function main() {
   const domain = (await frage('domain', 'Domain (leer = nur IP, ohne HTTPS)', merk.domain || '')).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')
   let ajnaDomain = ''
   if (!OHNE_AJNA) {
-    erklaere(`Ajnas eigener Web-Client (Karte, Editor) wird unter einer zweiten Adresse eingerichtet, nur für die
-      Verwaltung. Auch diese Subdomain braucht einen A-Eintrag auf diesen Server. Leer lassen = ohne Ajna-Client.`)
+    erklaere(`Freiwillig: Ajna hat eine eigene Oberfläche (Karte, Editor). Für Flohmärkte brauchst du sie nicht. Sie
+      bekommt eine zweite Adresse und ist nur für die Verwaltung zugänglich. Auch diese Subdomain braucht einen A-Eintrag auf diesen Server. Leer lassen = ohne Ajna-Client.`)
     ajnaDomain = domain
       ? (await frage('ajnaDomain', 'Adresse des Ajna-Clients', merk.ajnaDomain || `ajna.${domain}`)).toLowerCase()
       : (await frage('ajnaDomain', 'Ajna-Client ohne Domain unter Port 8081 einrichten? (ja/nein)', merk.ajnaDomain ? 'ja' : 'ja')).toLowerCase().startsWith('j') ? ':8081' : ''
@@ -250,7 +256,8 @@ async function main() {
   // ── Zusammenfassung ──────────────────────────────────────────────────────
   header('Zusammenfassung')
   const zeilen = [
-    ['Website', publicUrl], ['Ajna-Client', mitAjna ? `${ajnaUrl} (nur Superuser)` : 'nicht eingerichtet'],
+    ['Ajna', 'Datenbank, Konten, Rechte'], ['Ajna-Client', mitAjna ? `${ajnaUrl} (nur Superuser)` : 'nicht eingerichtet'],
+    ['HeimatRadar', publicUrl],
     ['Verwaltung', `${adminEmail} (Passwort wird angezeigt)`],
     ['Kartenpins', googleKey ? 'Google-Schlüssel gesetzt' : `${C.yellow}ohne Schlüssel${C.reset}`],
     ['Mailversand', smtp.host ? `${smtp.host}:${smtp.port}` : `${C.yellow}nur Protokoll${C.reset}`],
@@ -384,7 +391,7 @@ async function main() {
   ]
   for (const [k, v] of show) console.log(`   ${C.dim}${k.padEnd(18)}${C.reset}${v}`)
   console.log('')
-  erklaere(`Nächster Schritt: „Flohmarkt anlegen“ im Browser öffnen und mit diesen Zugangsdaten anmelden.${kontoNeu ? '' : ' Dein Konto auf der Website gab es schon; dort gilt dein bisheriges Passwort.'}`)
+  erklaere(`Ajna und HeimatRadar laufen. Nächster Schritt: „Flohmarkt anlegen“ im Browser öffnen und mit diesen Zugangsdaten anmelden.${kontoNeu ? '' : ' Dein Konto auf der Website gab es schon; dort gilt dein bisheriges Passwort.'}`)
   erklaere(`Die Zugangsdaten liegen auch in ${ZUGANGSDATEN} (heimatradar zugangsdaten). Bitte das Passwort sicher
     ablegen und in der Verwaltung ändern, wenn du magst.`)
   if (domain) erklaere(`Das HTTPS-Zertifikat holt der Webserver beim ersten Aufruf der Domain. Klappt das nicht, zeigen

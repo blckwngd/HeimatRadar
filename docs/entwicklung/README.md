@@ -11,11 +11,14 @@ pocketbase/
 agents/              der Agent (Node), Einrichtungsassistent, Ajna-Bibliothek (erzeugte Kopie)
 tools/               Generatoren: Seiten, Ajna-Sync, Schema-Abzug, Legacy-Übernahme, Server-Installer
 deploy/              Vorlagen für Dienste, Caddy und den heimatradar-Befehl
-docs/                diese Dokumente
+docs/                betrieb/, organisation/, entwicklung/; screenshots/
 ```
 
 Bibliotheken von Dritten liegen in `pb_public/inc/vendor/`, nie auf fremden
 Servern einbinden: Das steht so in der Datenschutzerklärung.
+
+Wie Ajna, HeimatRadar und Flohmarkt zusammenhängen: [Aufbau](../aufbau.md). Was offen
+ist: [Arbeitspakete](arbeitspakete.md).
 
 HeimatRadar hat **keinen eigenen Server-Code**: Alles, was serverseitig
 passiert, ist Ajna (PocketBase + Ajnas Hooks). Die Anwendung besteht aus einer

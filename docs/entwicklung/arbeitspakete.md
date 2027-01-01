@@ -11,6 +11,39 @@ erst, wenn es erledigt und geprüft ist.
 - Noch nie im Ernstfall gelaufen: der Installer auf einem frischen Linux-Server,
   ein Zertifikat für die eigene Domain eines Orts.
 
+- PocketBase 0.36.4 auf die aktuelle Version heben. HeimatRadars Prüfungen laufen mit
+  0.40.6 durch (Januar 2027), Ajna selbst ist damit noch nicht geprüft.
+  `heimatradar update` tauscht PocketBase bisher nicht aus.
+
+## Später: fertiges Docker-Image
+
+**Wozu.** Ajna und HeimatRadar ohne Linux-Kenntnisse starten, auch auf einem NAS, und
+mit einem Befehl aktualisieren oder zur vorigen Version zurück.
+
+**Zuschnitt**
+
+- Ein Image für beides: PocketBase mit Ajnas Schema und Regeln, Website, Agent. Die
+  Teile passen nur in bestimmten Versionen zusammen, getrennte Images ließen sich
+  falsch mischen. Caddy als eigener, unveränderter Container.
+- `docker compose` mit zwei Diensten aus demselben Image (Datenbank, Agent).
+- Ein Datenordner außerhalb des Images: Datenbank, Mail-Dateien, Zugangsdaten und die
+  erzeugten Seiten der Flohmärkte.
+
+**Updates**
+
+- Feste Versionsnummern mit Änderungsliste, nicht nur `latest`.
+- Vor jeder Migration legt das Image selbst eine Sicherung an. Zurück auf eine ältere
+  Version geht nur zusammen mit dieser Sicherung.
+- Neue Images auch ohne eigene Änderungen bauen, wenn Node, PocketBase oder das
+  Grundsystem Lücken schließen.
+
+**Vorher nötig**
+
+- Veröffentlichungen mit Versionsnummern.
+- Ersteinrichtung im Browser oder über Umgebungsvariablen statt im Terminal.
+- Die erzeugten Seiten vom mitgelieferten Teil der Website trennen: Beides liegt heute
+  in `pb_public/`.
+
 ## Später: Standgebühr
 
 **Wozu.** Orte sollen sagen können: „Wir wollen einen Flohmarkt veranstalten und

@@ -1,36 +1,45 @@
-# Flohmärkte anlegen und organisieren
+# Für Organisator:innen
 
-Diese Anleitung ist für alle, die mit HeimatRadar arbeiten. Du brauchst dafür
-nur einen Browser. Wie HeimatRadar auf einen Server kommt, steht in der
-[Installation](installation.md).
+Du veranstaltest einen Hof- und Gartenflohmarkt? Dann ist das deine Anleitung. Du
+brauchst nur einen Browser. Um Server und Technik kümmert sich der Betreiber.
 
-## Wer macht was?
+> **Noch kein Flohmarkt angelegt?** Schreib uns Ort, Termin und ungefähre Zahl der
+> Stände an [info@rethink-ev.de](mailto:info@rethink-ev.de). Wir klären die
+> Bedingungen persönlich und richten ihn ein. Betreibst du selbst einen Server,
+> steht das Anlegen unter [Flohmärkte verwalten](../betrieb/flohmaerkte-verwalten.md).
 
-| Rolle | darf | Seite |
-|---|---|---|
-| **Betreiber** | Flohmärkte anlegen und entfernen, jede Organisation ändern | `flohmaerkte.html` |
-| **Organisation** | Anmeldungen ihres Flohmarkts prüfen, Termin und Kontakt ändern | `<ort>/orga.html` |
-| **Teilnehmende** | einen Stand anmelden, ändern, zurückziehen | `<ort>/registrierung.html` |
+## Der Ablauf im Überblick
 
-Eine Installation kann beliebig viele Flohmärkte tragen. Jeder hat seine eigene
-Adresse, zum Beispiel `https://flohmarkt.example.org/musterdorf/`, und seine
-eigene Organisation.
+| Wann | Was zu tun ist |
+|---|---|
+| **Zum Start** | Zugang aus der Mail einrichten, Termin und Kontakt prüfen, [Mails ansehen](#mails-anpassen) |
+| | Einen Teststand anmelden, freigeben und wieder löschen |
+| | Bei der Gemeinde nachfragen, ob sie etwas braucht oder vorgibt |
+| **Während der Anmeldung** | Werben: Link und QR-Code in Ortsblatt, Gruppen und Aushänge |
+| | [Anmeldungen prüfen](#anmeldungen-bearbeiten), am besten alle paar Tage |
+| **In der Woche davor** | [Anmeldung schließen](#anmeldungen-bearbeiten), *Bald geht es los* [verschicken](#mails-verschicken) |
+| | [Aushang drucken](#der-aushang) und verteilen |
+| **Am Tag selbst** | Karte nutzen. Änderungen an Ständen erscheinen sofort |
+| **Danach** | Nichts. Nach sieben Tagen [wird gelöscht](#nach-dem-flohmarkt) |
 
-## Einen Flohmarkt anlegen
+## Die Seiten deines Flohmarkts
 
-1. `https://<deine-domain>/flohmaerkte.html` öffnen und anmelden.
-2. **Neuen Flohmarkt anlegen** wählen und die Fragen beantworten: Ort, Termin,
-   Kontakt, Organisation.
-3. Fertig. Die Seiten sind sofort erreichbar, und die Organisation bekommt eine
-   Mail mit ihrem Zugang.
+Dein Flohmarkt hat eine eigene Adresse, zum Beispiel
+`https://flohmarkt.example.org/musterdorf/`.
 
-Gibt es nur einen Flohmarkt, führt die Startseite direkt dorthin. Bei mehreren
-zeigt sie eine Auswahl.
+| Seite | für wen |
+|---|---|
+| `karte.html` | alle: Karte und Liste der Stände |
+| `registrierung.html` | Teilnehmende: Stand anmelden |
+| `druck.html` | alle: Aushang für A4 |
+| `orga.html` | dein Team: Anmeldungen, Mails, Einstellungen |
 
-Weitere Betreiber nimmst du unter **Betreiber verwalten** auf. Halte diese
-Gruppe klein: Betreiber können sich in jede Organisation selbst aufnehmen.
+Zum Team gehört, wessen E-Mail-Adresse beim Anlegen oder in den Einstellungen
+eingetragen wurde.
 
 ## Anmeldungen bearbeiten
+
+<p align="center"><img src="../screenshots/anmeldungen.png" alt="Liste der Anmeldungen, drei Stände ausgewählt" width="720"></p>
 
 Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
 *Annehmen* und *Ablehnen*. Alle Anmeldungen auf einen Blick zeigt der Menüpunkt
@@ -56,8 +65,8 @@ Zu jeder neuen Anmeldung bekommt die Organisation eine Mail mit den Links
   gewählten Stände er betrifft. Suche und Filter grenzen vorher ein und heben die Auswahl auf.
 - **Mail senden:** Eine Mail an diese eine Person, siehe [Mails verschicken](#mails-verschicken).
 - **Rundmail an alle Teilnehmenden:** ebenso, an alle freigegebenen Stände.
-- **Adressen für Rundmail**, falls du lieber mit deinem eigenen Mailprogramm schreibst: Die E-Mail-Adressen aller freigegebenen Stände
-  kommen per Mail an die Organisation. Bitte immer ins **BCC** setzen.
+- **Adressen für Rundmail**, falls du lieber mit deinem eigenen Mailprogramm schreibst:
+  Die E-Mail-Adressen aller freigegebenen Stände kommen per Mail an die Organisation. Bitte immer ins **BCC** setzen.
 - **Anmeldung schließen:** Der Schalter oben auf der Seite. Er gilt nur für
   diesen Flohmarkt und lässt sich jederzeit wieder umlegen.
 
@@ -76,6 +85,8 @@ Unter **Anmeldungen → Einstellungen**. Die Seiten sind danach sofort aktuell. 
 neu ins Team kommt, bekommt eine Mail mit dem Zugang.
 
 ## Mails anpassen
+
+<p align="center"><img src="../screenshots/mails.png" alt="Editor für die Mails an Teilnehmende" width="640"></p>
 
 Unter **Anmeldungen → Einstellungen → Mails an Teilnehmende**. Anpassen lassen sich
 Betreff, Text und Dateien dieser Mails, für jeden Flohmarkt einzeln:
@@ -124,6 +135,20 @@ Auf der Seite *Anmeldungen*. Vor dem Senden siehst du die fertige Mail.
 Mail-Anbieter begrenzen, wie viele Mails am Tag oder in der Stunde rausgehen dürfen.
 Vor der ersten großen Rundmail lohnt ein Blick in deren Bedingungen.
 
+## Der Aushang
+
+<p align="center"><img src="../screenshots/druck.png" alt="Aushang mit Karte, Liste und QR-Code" width="420"></p>
+
+Auf der Kartenseite **Druckansicht / Aushang** wählen, dann *Drucken*. Der Knopf wird
+aktiv, sobald die Karte fertig geladen ist.
+
+- Die Nummern auf der Karte stehen auch in der Liste. Liegen Stände dicht beieinander,
+  teilen sie sich eine Nummer.
+- Straßen mit Ständen sind fett beschriftet. Sehr große oder weit verstreute Flohmärkte
+  passen nicht ganz auf A4, dort fehlen einzelne Namen. Auf A3 vergrößert liest es sich leichter.
+- Der QR-Code führt zur Karte im Netz. Die ist immer aktuell, das Papier nicht: also
+  erst kurz vorher drucken.
+
 ## Nach dem Flohmarkt
 
 Sieben Tage nach dem Termin werden Stände und Kontaktdaten automatisch gelöscht.
@@ -134,8 +159,7 @@ Wer bei der Anmeldung eine Erinnerung fürs nächste Mal gewünscht hat, bleibt 
 Name und E-Mail-Adresse gespeichert, höchstens fünf Jahre.
 
 **Nächstes Jahr wieder?** In den Einstellungen den neuen Termin eintragen.
-**Kein weiteres Mal?** In der Übersicht auf *entfernen*, sobald keine Stände und
-Kontaktdaten mehr da sind.
+**Kein weiteres Mal?** Dann kann der Betreiber den Flohmarkt entfernen.
 
 ## Wer sieht welche Daten?
 
@@ -150,34 +174,21 @@ E-Mail-Adresse und Passwort. Wer den Server verwaltet, kann technisch alles sehe
 
 ### Datenschutz
 
-Verantwortlich ist, wer den Flohmarkt veranstaltet. So steht es auch im
-Datenschutzhinweis auf der Anmeldeseite. Betreibst du HeimatRadar für andere
-Veranstalter, braucht ihr dafür in der Regel einen Vertrag zur
-Auftragsverarbeitung (Art. 28 DSGVO).
+Verantwortlich ist, wer den Flohmarkt veranstaltet, also deine Organisation. So steht es auch im
+Datenschutzhinweis auf der Anmeldeseite. Läuft HeimatRadar bei jemand anderem, zum
+Beispiel bei uns, braucht ihr dafür in der Regel einen Vertrag zur
+Auftragsverarbeitung (Art. 28 DSGVO). Sprich den Betreiber darauf an.
 
-## Eine eigene Domain für einen Ort
+## Eine eigene Adresse
 
-Ein Flohmarkt kann zusätzlich unter einer eigenen Adresse erreichbar sein, zum
-Beispiel `flohmarkt.bendorf.de`. Das ist freiwillig und geht auch nachträglich.
+Statt `flohmarkt.example.org/musterdorf/` kann dein Flohmarkt auch unter
+`flohmarkt.musterdorf.de` erreichbar sein. Das richtet der Betreiber zusammen mit der
+Person ein, die eure Domain verwaltet:
+[Eine eigene Domain für einen Ort](../betrieb/flohmaerkte-verwalten.md#eine-eigene-domain-für-einen-ort).
 
-1. **In HeimatRadar:** die Adresse bei **Eigene Domain** eintragen, im Assistenten
-   oder später in den Einstellungen des Flohmarkts. Das dürfen nur Betreiber.
-2. **Beim Anbieter der Domain:** einen CNAME-Eintrag anlegen. Das macht, wer die
-   Domain verwaltet, hier also `bendorf.de`.
+## Wenn etwas hakt
 
-   | Name | Typ | Ziel |
-   |---|---|---|
-   | `flohmarkt` | CNAME | `<deine-domain>` |
-
-3. **Warten.** Bis der Eintrag wirkt, können einige Stunden vergehen. In den
-   Einstellungen steht, ob die Adresse schon erreichbar ist. Um HTTPS musst du
-   dich nicht kümmern.
-
-Sobald die Adresse erreichbar ist, steht sie in den Mails und im QR-Code der
-Druckansicht. Die normale Adresse `<deine-domain>/<ort>/` funktioniert weiter. An
-jeder der beiden Adressen meldet man sich einzeln an, mit demselben Passwort.
-
-Bleibt es bei „noch nicht erreichbar“, ist meist der CNAME-Eintrag falsch
-geschrieben. Wurde HeimatRadar nicht mit dem Installer eingerichtet, fehlt
-vielleicht der passende Teil im Webserver, siehe
-[Eigene Domains im Webserver](setup-bestehendes-ajna.md#eigene-domains-im-webserver).
+- **Keine Mail bekommen:** im Spam nachsehen. Fehlt sie dort auch, beim Betreiber melden.
+- **Stand fehlt auf der Karte:** Ist er freigegeben? Steht er unter *Adresse prüfen*?
+- **Etwas anderes:** unten auf jeder Seite *Problem melden* wählen. Die Mail enthält
+  schon, was zum Nachstellen gebraucht wird.

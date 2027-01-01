@@ -1,8 +1,12 @@
-# Installation auf einem eigenen Server
+# Installation mit einem Befehl
 
-Der schnellste Weg zu einer laufenden HeimatRadar-Installation: ein kleiner
-Linux-Server (Debian oder Ubuntu, etwa ein VPS für wenige Euro im Monat), eine
-Domain, ein Befehl. Alles andere macht der Installer.
+Vom leeren Linux-Server zur fertigen Installation. Der Installer richtet beides ein:
+**Ajna** (das Fundament mit Datenbank, Konten und Rechten) und darauf
+**HeimatRadar** (Website, Karte, Mails). Eine Ajna-Instanz musst du nicht vorher
+haben. Flohmärkte legst du danach im Browser an.
+
+Die Begriffe in Ruhe: [So hängt alles zusammen](../aufbau.md). Andere Wege:
+[Übersicht für Betreiber](README.md#der-passende-weg).
 
 ## Was du brauchst
 
@@ -30,7 +34,7 @@ Das Skript erledigt vier Dinge und sagt bei jedem, was es tut:
 
 1. **Grundpakete**: git, Node.js 22, Caddy (Webserver mit automatischem HTTPS).
 2. **Nutzer und Code**: Systemnutzer `heimatradar`, HeimatRadar nach
-   `/opt/heimatradar`, Ajna nach `/opt/heimatradar/ajna`.
+   `/opt/heimatradar`, Ajnas Web-Client nach `/opt/heimatradar/ajna`.
 3. **PocketBase** (Datenbank + API, eine einzige Datei) und die Abhängigkeiten
    des Agenten und des Ajna-Clients.
 4. **Einrichtungsassistent** — vier Fragen mit Erklärtext:
@@ -44,11 +48,17 @@ Das Skript erledigt vier Dinge und sagt bei jedem, was es tut:
 
 Nach Ort und Termin fragt er nicht: Das gibst du danach im Browser ein.
 
-Nach einer Zusammenfassung richtet der Assistent alles ein: Datenbank mit
-Superuser, drei Dienste (`heimatradar-pocketbase`, `heimatradar-agent`,
-`heimatradar-ajna-api`), Caddy, den Befehl `heimatradar`
-und die Instanz-Einstellungen (Adresse, Mailversand, Proxy-Vertrauen, tägliche
-Sicherung, Ajna-Client nur für Superuser).
+Nach einer Zusammenfassung richtet der Assistent alles ein:
+
+| Ebene | Was | Dienst |
+|---|---|---|
+| **Ajna** | Datenbank mit Schema, Rechten, Verwaltungszugang und täglicher Sicherung | `heimatradar-pocketbase` |
+| | Ajnas Web-Client, nur für die Verwaltung (freiwillig) | `heimatradar-ajna-api` |
+| **HeimatRadar** | Website und Agent | `heimatradar-agent` |
+| **beide** | Webserver mit HTTPS, Befehl `heimatradar` | `caddy` |
+
+Alle Dienste heißen `heimatradar-…`, auch die von Ajna, damit sie auf dem Server
+leicht zu finden sind.
 
 Am Ende stehen die **Zugangsdaten** auf dem Bildschirm und in
 `/root/heimatradar-zugangsdaten.txt` (nur für root lesbar).
@@ -57,9 +67,11 @@ Am Ende stehen die **Zugangsdaten** auf dem Bildschirm und in
 
 `https://<Domain>/flohmaerkte.html` öffnen, mit den Zugangsdaten anmelden und dem
 Assistenten folgen. Alles Weitere:
-[Flohmärkte anlegen und organisieren](flohmaerkte.md).
+[Flohmärkte verwalten](flohmaerkte-verwalten.md).
 
-## Impressum und Datenschutz
+## Nach der Installation
+
+### Impressum und Datenschutz
 
 Jede Seite hat unten Links zu beidem. Die Angaben für das Impressum trägst du
 einmal ein: **Flohmärkte → Betreiber und Impressum**. Der Datenschutztext
@@ -71,7 +83,7 @@ Server ab (`MAP_PROXY=true` in `agents/.env`, Block `kartenbilder` im
 Caddyfile). Installationen von vor Januar 2027 brauchen dafür einmal
 `heimatradar update` und danach `heimatradar setup`.
 
-## Überwachung
+### Überwachung
 
 Der Agent schreibt alle fünf Minuten ein Lebenszeichen nach `status.json`. Prüfen
 lässt sich alles zusammen mit `node tools/monitor.mjs https://<Domain>`.
@@ -81,7 +93,7 @@ schicken. In deinem Fork unter *Settings → Secrets and variables → Actions �
 Variables* die Variable `MONITOR_URL` mit deiner Adresse anlegen. GitHub schaltet
 solche Zeitpläne ab, wenn im Repository 60 Tage lang nichts passiert.
 
-## Passwörter
+### Passwörter
 
 Die Zugangsdaten gelten für zwei getrennte Konten:
 
@@ -90,21 +102,21 @@ Die Zugangsdaten gelten für zwei getrennte Konten:
 | Website | Flohmärkte anlegen | auf der Login-Seite *Link per Mail schicken* |
 | Verwaltung (`https://<Domain>/_/`) | Datenbank, Sicherungen | dort oben rechts. **Danach** auch in `/opt/heimatradar/agents/.env` bei `HR_SU_PASSWORD` eintragen und `heimatradar neustart` ausführen, sonst kann sich der Agent nicht mehr anmelden |
 
-## Eigene Domains für einzelne Orte
+### Eigene Domains für einzelne Orte
 
 Ein Flohmarkt kann zusätzlich eine eigene Adresse bekommen, etwa
 `flohmarkt.bendorf.de`. Der Webserver ist darauf vorbereitet, siehe
-[Anleitung](flohmaerkte.md#eine-eigene-domain-für-einen-ort). Installationen von
+[Anleitung](flohmaerkte-verwalten.md#eine-eigene-domain-für-einen-ort). Installationen von
 vor Januar 2027 brauchen dafür einmal `heimatradar update` und danach
 `heimatradar setup`.
 
-## Danach: der Befehl `heimatradar`
+### Der Befehl `heimatradar`
 
 | Befehl | Wirkung |
 |---|---|
 | `heimatradar status` | Dienste, Erreichbarkeit, Adressen |
 | `heimatradar logs [pocketbase\|agent\|ajna-api\|caddy]` | Protokoll live (Strg+C beendet) |
-| `heimatradar update` | neue Version holen, bauen, Dienste neu starten |
+| `heimatradar update` | neue Version holen, bauen, Dienste neu starten. Vorher eine Sicherung anlegen |
 | `heimatradar setup` | Einrichtung erneut durchlaufen — zum Nachtragen von SMTP oder Google-Schlüssel |
 | `heimatradar neustart` | alle Dienste neu starten |
 | `heimatradar zugangsdaten` | Superuser-Zugang anzeigen (root) |
@@ -120,7 +132,7 @@ Ohne SMTP stehen die Annehmen/Ablehnen-Links im Protokoll des Agenten:
 | `/opt/heimatradar/pocketbase/pb_data` | Datenbank, Sicherungen (`backups/`), hochgeladene Dateien |
 | `/opt/heimatradar/pocketbase/pb_public/<ort>/` | Seiten der einzelnen Flohmärkte; erzeugt der Agent |
 | `/opt/heimatradar/agents/.env` | Zugangsdaten des Agenten (Superuser, Google, SMTP); nur für `heimatradar` lesbar |
-| `/opt/heimatradar/ajna` | Ajna (Git-Klon): Web-Client und Backend für `ajna.<Domain>` |
+| `/opt/heimatradar/ajna` | Ajna (Git-Klon): nur Web-Client und Backend für `ajna.<Domain>`. Ajnas Schema und Regeln liegen unter `pocketbase/` |
 | `/etc/caddy/Caddyfile` | Webserver; erzeugt aus `deploy/Caddyfile.template` |
 | `/etc/systemd/system/heimatradar-*.service` | die Dienste; erzeugt aus `deploy/*.service` |
 | `/root/heimatradar-zugangsdaten.txt` | Superuser-Zugang |
@@ -128,7 +140,8 @@ Ohne SMTP stehen die Annehmen/Ablehnen-Links im Protokoll des Agenten:
 PocketBase und das Ajna-Backend binden nur an `127.0.0.1`; nach außen spricht
 allein Caddy. Die tägliche Sicherung (3 Uhr, sieben Stück) liegt in
 `pb_data/backups` und lässt sich in der Verwaltung unter *Settings → Backups*
-wiederherstellen oder herunterladen.
+wiederherstellen oder herunterladen. Lade regelmäßig eine herunter: Fällt der Server
+aus, sind auch die Sicherungen darauf weg.
 
 ## Der Ajna-Client
 

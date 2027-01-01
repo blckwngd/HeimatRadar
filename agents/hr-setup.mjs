@@ -183,15 +183,18 @@ async function main() {
   }
 
   banner('HeimatRadar — Agent einrichten',
-    'Schreibt agents/.env. Bestehende Werte stehen als Vorgabe in eckigen Klammern; '
+    'Setzt HeimatRadar (Website, Karte, Mails) auf eine laufende Ajna-Datenbank. '
+    + 'Die muss es schon geben; Flohmärkte legst du danach im Browser an. '
+    + 'Auf einem leeren Linux-Server richtet install.sh beides zusammen ein. '
+    + 'Schreibt agents/.env. Bestehende Werte stehen als Vorgabe in eckigen Klammern; '
     + 'Enter übernimmt sie. Mit Strg+C jederzeit abbrechen — geschrieben wird erst am Ende.')
 
   const prev = readEnv()
   const val = { ...prev }
 
   // ── 1/5 PocketBase ────────────────────────────────────────────────────
-  header('Schritt 1/5 · PocketBase')
-  hint('Die HeimatRadar-Instanz, an der der Agent andockt. Muss laufen, sonst kann '
+  header('Schritt 1/5 · Ajna-Datenbank (PocketBase)')
+  hint('Die Ajna-Instanz, an der der Agent andockt. Muss laufen, sonst kann '
     + 'der Assistent nichts prüfen.')
   let pbUrl
   for (;;) {
@@ -246,6 +249,8 @@ async function main() {
   if (/127\.0\.0\.1|localhost/.test(val.PUBLIC_BASE_URL)) {
     warnLine('Die Adresse zeigt auf localhost — Links in Mails funktionieren dann nur auf diesem Rechner.')
   }
+  val.MAP_PROXY = (await confirm('Kartenbilder über den eigenen Webserver holen? Braucht den Block /karten/ im Caddyfile.',
+    val.MAP_PROXY === 'true')) ? 'true' : 'false'
   val.BETREIBER_EMAIL = await ask('E-Mail-Adresse der betreibenden Person', val.BETREIBER_EMAIL || val.ADMIN_EMAIL || '')
   if (!val.BETREIBER_EMAIL) warnLine('Ohne diese Adresse kann noch niemand Flohmärkte anlegen.')
 
